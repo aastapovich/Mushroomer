@@ -1,0 +1,80 @@
+[gd_scene format=3 uid="uid://bs2gyf6temorg"]
+
+[ext_resource type="Texture2D" uid="uid://cauonrxisg1ns" path="res://Assets/World/Collect/MonedaD.png" id="1_2f2yr"]
+[ext_resource type="Script" uid="uid://se3ak8sxcsyb" path="res://Collect/gold.gd" id="1_xqvtf"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xqvtf"]
+atlas = ExtResource("1_2f2yr")
+region = Rect2(0, 0, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tjmf3"]
+atlas = ExtResource("1_2f2yr")
+region = Rect2(16, 0, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_okssl"]
+atlas = ExtResource("1_2f2yr")
+region = Rect2(32, 0, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_b1rxg"]
+atlas = ExtResource("1_2f2yr")
+region = Rect2(48, 0, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vrixw"]
+atlas = ExtResource("1_2f2yr")
+region = Rect2(64, 0, 16, 16)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_18n70"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xqvtf")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tjmf3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_okssl")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_b1rxg")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vrixw")
+}],
+"loop": true,
+"name": &"default",
+"speed": 10.0
+}]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_xqvtf"]
+radius = 15.033297
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_u07jd"]
+radius = 10.049875
+
+[node name="Gold" type="CharacterBody2D" unique_id=1395159930]
+collision_layer = 0
+script = ExtResource("1_xqvtf")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=2125503129]
+scale = Vector2(1.8749999, 1.8749999)
+sprite_frames = SubResource("SpriteFrames_18n70")
+autoplay = "default"
+frame_progress = 0.9924146
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1779567984]
+shape = SubResource("CircleShape2D_xqvtf")
+
+[node name="PicupArea" type="Area2D" parent="." unique_id=1429521987]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PicupArea" unique_id=24518127]
+shape = SubResource("CircleShape2D_u07jd")
+
+[node name="LifeTimer" type="Timer" parent="." unique_id=1931603089]
+wait_time = 5.0
+autostart = true
+
+[connection signal="body_entered" from="PicupArea" to="." method="_on_picup_area_body_entered"]
+[connection signal="timeout" from="LifeTimer" to="." method="_on_life_timer_timeout"]

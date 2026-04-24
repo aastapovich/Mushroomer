@@ -1,0 +1,36 @@
+[gd_scene format=3 uid="uid://bo7pxglwtmidv"]
+
+[ext_resource type="Texture2D" uid="uid://by80ahglf55dn" path="res://Assets/World/Collect/sparkle.png" id="1_it3ii"]
+
+[sub_resource type="CanvasItemMaterial" id="1"]
+blend_mode = 1
+particles_animation = true
+particles_anim_h_frames = 8
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Curve" id="2"]
+_data = [Vector2(0, 0), 0.0, 1.15429, 0, 0, Vector2(0.316832, 0.342045), 0.0399209, 0.0399209, 0, 0, Vector2(1, 0.136364), -1.05591, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_uhmfb"]
+offsets = PackedFloat32Array(0.06716418, 0.14179105, 0.3880597, 0.9402985)
+colors = PackedColorArray(0.39215687, 1, 1, 1, 1, 0.9607843, 0.43137255, 1, 0.7189174, 0.007042254, 0, 1, 0.4187812, 0.4187812, 0.4187812, 1)
+
+[node name="CPUParticles2D" type="CPUParticles2D" unique_id=1215910794]
+material = SubResource("1")
+rotation = 1.5708
+scale = Vector2(2, 2)
+amount = 25
+texture = ExtResource("1_it3ii")
+speed_scale = 0.6
+explosiveness = 0.05
+randomness = 1.0
+direction = Vector2(0, 1)
+spread = 81.51
+gravity = Vector2(-25, 0)
+initial_velocity_min = 1.0
+initial_velocity_max = 5.0
+linear_accel_max = 5.0
+scale_amount_curve = SubResource("2")
+color_ramp = SubResource("Gradient_uhmfb")

@@ -1,0 +1,125 @@
+[gd_scene format=3 uid="uid://cckiolsd86kyo"]
+
+[ext_resource type="Script" uid="uid://bnq7o10ujvsm7" path="res://Player/Bullet/bullet.gd" id="1_bx8u8"]
+[ext_resource type="Texture2D" uid="uid://by80ahglf55dn" path="res://Assets/World/Collect/sparkle.png" id="2_gc56p"]
+[ext_resource type="Texture2D" uid="uid://dbi4tuuaw0n6v" path="res://Assets/World/Collect/Flame/flame_01.png" id="2_y36bq"]
+[ext_resource type="Texture2D" uid="uid://cv8me4753f3s6" path="res://Assets/World/Collect/Flame/flame_02.png" id="3_6273s"]
+[ext_resource type="Texture2D" uid="uid://2byk00rojtjx" path="res://Assets/World/Collect/Flame/flame_03.png" id="4_k2w1q"]
+[ext_resource type="Texture2D" uid="uid://n8fafjmqieu4" path="res://Assets/World/Collect/Flame/flame_04.png" id="5_ak4ii"]
+[ext_resource type="Texture2D" uid="uid://cvw4002d1s1ir" path="res://Assets/World/Decor/circle_05.png" id="7_m87v6"]
+[ext_resource type="Texture2D" uid="uid://ddmfukeaxdrkl" path="res://Assets/World/Collect/circle_02.png" id="8_518g1"]
+[ext_resource type="Texture2D" uid="uid://c57qy07owlc6h" path="res://Assets/World/Collect/star_05.png" id="9_6273s"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_y36bq"]
+radius = 7.0
+height = 42.0
+
+[sub_resource type="CanvasItemMaterial" id="1"]
+blend_mode = 1
+particles_animation = true
+particles_anim_h_frames = 8
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Curve" id="2"]
+_data = [Vector2(0, 0), 0.0, 1.15429, 0, 0, Vector2(0.316832, 0.342045), 0.0399209, 0.0399209, 0, 0, Vector2(1, 0.136364), -1.05591, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_uhmfb"]
+offsets = PackedFloat32Array(0.06716418, 0.14179105, 0.3880597, 0.9402985)
+colors = PackedColorArray(0.39215687, 1, 1, 1, 1, 0.9607843, 0.43137255, 1, 0.7189174, 0.007042254, 0, 1, 0.4187812, 0.4187812, 0.4187812, 1)
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_nmpoh"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_kpjml"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("2_y36bq")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_6273s")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_k2w1q")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_ak4ii")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_6273s")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_y36bq")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_ak4ii")
+}],
+"loop": true,
+"name": &"default",
+"speed": 8.0
+}]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_6273s"]
+radius = 10.198039
+
+[node name="Bullet" type="CharacterBody2D" unique_id=1117378667]
+collision_layer = 0
+script = ExtResource("1_bx8u8")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1203591845]
+visible = false
+shape = SubResource("CapsuleShape2D_y36bq")
+
+[node name="CPUParticles2D" type="CPUParticles2D" parent="." unique_id=1215910794]
+material = SubResource("1")
+position = Vector2(-8, 1)
+rotation = 1.5708
+scale = Vector2(2, 2)
+amount = 50
+texture = ExtResource("2_gc56p")
+speed_scale = 0.5
+explosiveness = 0.05
+randomness = 1.0
+direction = Vector2(0, 1)
+spread = 81.51
+gravity = Vector2(0, 0)
+initial_velocity_min = 1.0
+initial_velocity_max = 5.0
+linear_accel_max = 5.0
+scale_amount_curve = SubResource("2")
+color_ramp = SubResource("Gradient_uhmfb")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=122424602]
+modulate = Color(1, 0, 0, 1)
+scale = Vector2(0.058593754, 0.05859376)
+texture = ExtResource("7_m87v6")
+
+[node name="Sprite2D2" type="Sprite2D" parent="." unique_id=15983442]
+modulate = Color(0.2627451, 0, 0, 1)
+scale = Vector2(0.04296875, 0.042968754)
+texture = ExtResource("8_518g1")
+
+[node name="PointLight2D" type="PointLight2D" parent="." unique_id=414003968]
+scale = Vector2(0.23046872, 0.2304687)
+color = Color(1, 0.5176471, 0, 1)
+energy = 10.0
+texture = ExtResource("9_6273s")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=652765720]
+modulate = Color(0.9843137, 0.38039216, 0, 1)
+material = SubResource("CanvasItemMaterial_nmpoh")
+use_parent_material = true
+scale = Vector2(0.035156246, 0.035156243)
+sprite_frames = SubResource("SpriteFrames_kpjml")
+autoplay = "default"
+frame_progress = 0.8536146
+
+[node name="HitArea" type="Area2D" parent="." unique_id=1085587361]
+collision_layer = 0
+collision_mask = 64
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HitArea" unique_id=1128266177]
+shape = SubResource("CircleShape2D_6273s")
+
+[connection signal="area_entered" from="HitArea" to="." method="_on_hit_area_area_entered"]

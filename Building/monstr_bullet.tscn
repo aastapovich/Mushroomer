@@ -1,0 +1,116 @@
+[gd_scene format=3 uid="uid://62krmfdff3dk"]
+
+[ext_resource type="Script" uid="uid://cgsdv1jw4okjf" path="res://Building/monstr_bullet.gd" id="1_adj11"]
+[ext_resource type="Texture2D" uid="uid://cvw4002d1s1ir" path="res://Assets/World/Decor/circle_05.png" id="2_67rig"]
+[ext_resource type="Texture2D" uid="uid://by80ahglf55dn" path="res://Assets/World/Collect/sparkle.png" id="3_67rig"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_o25fn"]
+blend_mode = 1
+light_mode = 1
+particles_animation = true
+particles_anim_h_frames = 8
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_vyweq"]
+load_path = "res://.godot/imported/sparkle.png-609b46c5e9e4ffa9cb9b300c8c21d5e3.ctex"
+
+[sub_resource type="Curve" id="Curve_opy8x"]
+_data = [Vector2(0, 0), 0.0, 1.15429, 0, 0, Vector2(0.316832, 0.342045), 0.0399209, 0.0399209, 0, 0, Vector2(1, 0.136364), -1.05591, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_6w4n7"]
+offsets = PackedFloat32Array(0.06716418, 0.14179105, 0.3880597, 0.9402985)
+colors = PackedColorArray(0.39215687, 1, 1, 1, 1, 0.9607843, 0.43137255, 1, 0.7189174, 0.007042254, 0, 1, 0.4187812, 0.4187812, 0.4187812, 1)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_adj11"]
+radius = 18.027756
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_67rig"]
+size = Vector2(12, 223.99998)
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_o3ywp"]
+blend_mode = 1
+light_mode = 1
+particles_animation = true
+particles_anim_h_frames = 8
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Curve" id="Curve_adj11"]
+_data = [Vector2(0.004467696, 0.7642168), 0.0, 0.0, 0, 0, Vector2(1, 0), -6.466642, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Gradient" id="Gradient_67rig"]
+offsets = PackedFloat32Array(0, 0.44331563, 0.7481285, 1)
+colors = PackedColorArray(1, 1, 0, 1, 0, 0.8653843, 0.38839242, 1, 1, 0.78431374, 0.50980395, 1, 1, 1, 1, 0.5372549)
+
+[node name="MonstrBullet" type="CharacterBody2D" unique_id=633564465]
+collision_layer = 0
+script = ExtResource("1_adj11")
+
+[node name="ParticlesTail" type="CPUParticles2D" parent="." unique_id=1580781696]
+material = SubResource("CanvasItemMaterial_o25fn")
+rotation = 1.5708
+scale = Vector2(2, 2)
+amount = 100
+texture = SubResource("CompressedTexture2D_vyweq")
+lifetime = 0.5
+speed_scale = 0.5
+explosiveness = 0.05
+randomness = 1.0
+direction = Vector2(0, 1)
+gravity = Vector2(0, 0)
+initial_velocity_min = 5.0
+initial_velocity_max = 10.0
+linear_accel_max = 5.0
+scale_amount_curve = SubResource("Curve_opy8x")
+color_ramp = SubResource("Gradient_6w4n7")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=677693825]
+shape = SubResource("CircleShape2D_adj11")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=853878431]
+modulate = Color(3.3691526e-07, 0.8246464, 0.18586627, 1)
+scale = Vector2(0.11328125, 0.11328125)
+texture = ExtResource("2_67rig")
+
+[node name="HitBox" type="Area2D" parent="." unique_id=6653116]
+collision_layer = 0
+collision_mask = 32
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HitBox" unique_id=604268690]
+rotation = 1.5708
+scale = Vector2(2, 2)
+shape = SubResource("RectangleShape2D_67rig")
+
+[node name="TimerExplosion" type="Timer" parent="." unique_id=1031873506]
+wait_time = 2.0
+one_shot = true
+autostart = true
+
+[node name="Explosion" type="Node2D" parent="." unique_id=1395720850]
+
+[node name="CPUParticles2D" type="CPUParticles2D" parent="Explosion" unique_id=1949963882]
+material = SubResource("CanvasItemMaterial_o3ywp")
+emitting = false
+amount = 50
+texture = ExtResource("3_67rig")
+one_shot = true
+explosiveness = 1.0
+randomness = 1.0
+lifetime_randomness = 0.5
+direction = Vector2(1, 1)
+spread = 180.0
+gravity = Vector2(0, 50)
+initial_velocity_min = 100.0
+initial_velocity_max = 100.0
+angle_min = 180.0
+angle_max = 180.0
+scale_amount_min = 2.0
+scale_amount_max = 3.0
+scale_amount_curve = SubResource("Curve_adj11")
+color_ramp = SubResource("Gradient_67rig")
+
+[connection signal="area_entered" from="HitBox" to="." method="_on_hit_box_area_entered"]
+[connection signal="timeout" from="TimerExplosion" to="." method="_on_timer_explosion_timeout"]

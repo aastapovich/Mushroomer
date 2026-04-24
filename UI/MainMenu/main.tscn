@@ -1,0 +1,27 @@
+[gd_scene format=3 uid="uid://b1q6c3667rl1c"]
+
+[ext_resource type="Script" uid="uid://vjmx5c46e2vs" path="res://UI/MainMenu/main.gd" id="1_emhnf"]
+
+[node name="Main" type="Node2D" unique_id=1775549569]
+script = ExtResource("1_emhnf")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=757568284]
+
+[node name="Start" type="Button" parent="CanvasLayer" unique_id=1404446692]
+offset_left = 516.44
+offset_top = 223.0
+offset_right = 724.56
+offset_bottom = 298.0
+theme_override_font_sizes/font_size = 48
+text = "Start"
+
+[node name="Quit" type="Button" parent="CanvasLayer" unique_id=1344608358]
+offset_left = 518.0
+offset_top = 309.0
+offset_right = 726.0
+offset_bottom = 384.0
+theme_override_font_sizes/font_size = 48
+text = "Quit"
+
+[connection signal="pressed" from="CanvasLayer/Start" to="." method="_on_start_pressed"]
+[connection signal="pressed" from="CanvasLayer/Quit" to="." method="_on_quit_pressed"]

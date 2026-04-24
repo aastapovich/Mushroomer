@@ -1,0 +1,202 @@
+[gd_scene format=3 uid="uid://dpjt01lkdwxq3"]
+
+[ext_resource type="Script" uid="uid://bn8ay7lfnp5rv" path="res://Building/shop.gd" id="1_cyq5j"]
+[ext_resource type="Texture2D" uid="uid://cvrn786j32wt" path="res://Assets/World/Decor/Hous/shop_anim.png" id="1_k2a0o"]
+[ext_resource type="Texture2D" uid="uid://cvw4002d1s1ir" path="res://Assets/World/Decor/circle_05.png" id="3_fcrb1"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_vi5kn"]
+size = Vector2(384, 302)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fcrb1"]
+atlas = ExtResource("1_k2a0o")
+region = Rect2(0, 0, 118, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_cyq5j"]
+atlas = ExtResource("1_k2a0o")
+region = Rect2(118, 0, 118, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xtihk"]
+atlas = ExtResource("1_k2a0o")
+region = Rect2(236, 0, 118, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kup40"]
+atlas = ExtResource("1_k2a0o")
+region = Rect2(354, 0, 118, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2plqt"]
+atlas = ExtResource("1_k2a0o")
+region = Rect2(472, 0, 118, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_on1d7"]
+atlas = ExtResource("1_k2a0o")
+region = Rect2(590, 0, 118, 128)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_jhdc2"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fcrb1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_cyq5j")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xtihk")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_kup40")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2plqt")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_on1d7")
+}],
+"loop": true,
+"name": &"default",
+"speed": 8.0
+}]
+
+[sub_resource type="Animation" id="Animation_cyq5j"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Progress/DamageText:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(0.59401846, 1.6605109e-06, 3.85046e-07, 1)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Progress/DamageText:scale")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Progress/DamageText:position")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(-30, -181)]
+}
+
+[sub_resource type="Animation" id="Animation_xtihk"]
+resource_name = "TextVisual"
+length = 0.5
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Progress/DamageText:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.4, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Color(1, 0, 0, 1), Color(1, 0, 0, 1), Color(1, 0, 0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Progress/DamageText:scale")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector2(1, 1), Vector2(1e-05, 1e-05)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Progress/DamageText:position")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector2(-30, -188), Vector2(-10, -254)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_kup40"]
+_data = {
+&"RESET": SubResource("Animation_cyq5j"),
+&"TextVisual": SubResource("Animation_xtihk")
+}
+
+[node name="Shop" type="Area2D" unique_id=537439691]
+collision_layer = 64
+collision_mask = 0
+script = ExtResource("1_cyq5j")
+
+[node name="AddHealth" type="Timer" parent="." unique_id=2139767005]
+autostart = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1238240137]
+visible = false
+position = Vector2(0, -64)
+shape = SubResource("RectangleShape2D_vi5kn")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=723622179]
+position = Vector2(0, -105)
+scale = Vector2(3, 3)
+sprite_frames = SubResource("SpriteFrames_jhdc2")
+autoplay = "default"
+frame_progress = 0.08914692
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=622704483]
+libraries/ = SubResource("AnimationLibrary_kup40")
+
+[node name="Progress" type="CanvasLayer" parent="." unique_id=1674721939]
+layer = 2
+follow_viewport_enabled = true
+
+[node name="DamageText" type="Label" parent="Progress" unique_id=365169216]
+modulate = Color(0.59401846, 1.6605109e-06, 3.85046e-07, 1)
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -670.0
+offset_top = -541.0
+offset_right = -612.99976
+offset_bottom = -471.99988
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 50
+text = "20"
+
+[node name="Light" type="Node2D" parent="." unique_id=836424937]
+
+[node name="PointLight2D" type="PointLight2D" parent="Light" unique_id=1646177895]
+position = Vector2(-144, 0)
+scale = Vector2(0.30078125, 0.30078125)
+color = Color(1, 0.92941177, 0, 1)
+texture = ExtResource("3_fcrb1")
+
+[node name="PointLight2D2" type="PointLight2D" parent="Light" unique_id=1223018204]
+position = Vector2(148, 1)
+scale = Vector2(0.30078125, 0.30078125)
+color = Color(1, 0.92941177, 0, 1)
+texture = ExtResource("3_fcrb1")
+
+[connection signal="timeout" from="AddHealth" to="." method="_on_add_health_timeout"]

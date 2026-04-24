@@ -1,0 +1,162 @@
+[gd_scene format=3 uid="uid://c26wptxf3ctp5"]
+
+[ext_resource type="Texture2D" uid="uid://ckhgm23jjohfm" path="res://Assets/World/Background/Background layers/Layer_0011_0.png" id="1_kjpld"]
+[ext_resource type="Texture2D" uid="uid://bt3ivv01clyaf" path="res://Assets/World/Background/Background layers/Layer_0010_1.png" id="2_ft7a8"]
+[ext_resource type="Texture2D" uid="uid://juin8s50dcto" path="res://Assets/World/Background/Background layers/Layer_0009_2.png" id="3_u25vp"]
+[ext_resource type="Texture2D" uid="uid://bseetrrakiu24" path="res://Assets/World/Background/Background layers/Layer_0008_3.png" id="4_gu4f6"]
+[ext_resource type="Texture2D" uid="uid://bdiqxhccrqh5e" path="res://Assets/World/Background/Background layers/Layer_0007_Lights.png" id="5_1occe"]
+[ext_resource type="Texture2D" uid="uid://b1qg5pfxny5rx" path="res://Assets/World/Background/Background layers/Layer_0006_4.png" id="6_wfk6n"]
+[ext_resource type="Texture2D" uid="uid://1dy5pe5yq2os" path="res://Assets/World/Background/Background layers/Layer_0005_5.png" id="7_54v48"]
+[ext_resource type="Texture2D" uid="uid://cx6n5kjtm2oe4" path="res://Assets/World/Background/Background layers/Layer_0004_Lights.png" id="8_dsce7"]
+[ext_resource type="Texture2D" uid="uid://b0aw3yi2yy5b3" path="res://Assets/World/Background/Background layers/Layer_0003_6.png" id="9_ykb25"]
+[ext_resource type="Texture2D" uid="uid://dcw2hab1vsiof" path="res://Assets/World/Background/Background layers/Layer_0002_7.png" id="10_yco2i"]
+[ext_resource type="Texture2D" uid="uid://rsuhfmdh1lwn" path="res://Assets/World/Background/Background layers/Layer_0001_8.png" id="11_ft7a8"]
+[ext_resource type="Texture2D" uid="uid://b41jxun8e36bt" path="res://Assets/World/Background/Background layers/Layer_0000_9.png" id="12_u25vp"]
+
+[node name="BG" type="Parallax2D" unique_id=816353588]
+scroll_scale = Vector2(0, 0)
+repeat_size = Vector2(1280, 0)
+
+[node name="Layer_0" type="Parallax2D" parent="." unique_id=1088215322]
+z_index = -10
+scroll_scale = Vector2(0.1, 0.1)
+repeat_size = Vector2(1280, 0)
+follow_viewport = false
+
+[node name="Sprite2D" type="Sprite2D" parent="Layer_0" unique_id=344242855]
+position = Vector2(0, -247)
+scale = Vector2(1.38, 1.22)
+texture = ExtResource("1_kjpld")
+centered = false
+
+[node name="Layer_1" type="Parallax2D" parent="." unique_id=1246401604]
+z_index = -10
+scroll_scale = Vector2(0.2, 0.2)
+repeat_size = Vector2(1280, 0)
+follow_viewport = false
+
+[node name="Sprite2D" type="Sprite2D" parent="Layer_1" unique_id=559252423]
+position = Vector2(0, -247)
+scale = Vector2(1.38, 1.22)
+texture = ExtResource("2_ft7a8")
+centered = false
+
+[node name="Layer_2" type="Parallax2D" parent="." unique_id=1329160979]
+z_index = -10
+scroll_scale = Vector2(0.3, 0.3)
+repeat_size = Vector2(1280, 0)
+follow_viewport = false
+
+[node name="Sprite2D" type="Sprite2D" parent="Layer_2" unique_id=1855318771]
+position = Vector2(0, -247)
+scale = Vector2(1.38, 1.22)
+texture = ExtResource("3_u25vp")
+centered = false
+
+[node name="Layer_3" type="Parallax2D" parent="." unique_id=476433510]
+z_index = -10
+scroll_scale = Vector2(0.4, 0.4)
+repeat_size = Vector2(1280, 0)
+follow_viewport = false
+
+[node name="Sprite2D" type="Sprite2D" parent="Layer_3" unique_id=1648328903]
+position = Vector2(0, -247)
+scale = Vector2(1.38, 1.22)
+texture = ExtResource("4_gu4f6")
+centered = false
+
+[node name="Layer_4" type="Parallax2D" parent="." unique_id=1016338419]
+z_index = -10
+scroll_scale = Vector2(0.5, 0.5)
+repeat_size = Vector2(1280, 0)
+follow_viewport = false
+
+[node name="Light_1" type="Sprite2D" parent="Layer_4" unique_id=605654012 groups=["bg_lights"]]
+position = Vector2(0, -247)
+scale = Vector2(1.38, 1.22)
+texture = ExtResource("5_1occe")
+centered = false
+
+[node name="Layer_5" type="Parallax2D" parent="." unique_id=1414310066]
+z_index = -10
+scroll_scale = Vector2(0.6, 0.6)
+repeat_size = Vector2(1280, 0)
+follow_viewport = false
+
+[node name="Sprite2D" type="Sprite2D" parent="Layer_5" unique_id=269593618]
+position = Vector2(0, -247)
+scale = Vector2(1.38, 1.22)
+texture = ExtResource("6_wfk6n")
+centered = false
+
+[node name="Layer_6" type="Parallax2D" parent="." unique_id=1132173832]
+z_index = -10
+scroll_scale = Vector2(0.7, 0.7)
+repeat_size = Vector2(1280, 0)
+follow_viewport = false
+
+[node name="Sprite2D" type="Sprite2D" parent="Layer_6" unique_id=451254195]
+position = Vector2(0, -247)
+scale = Vector2(1.38, 1.22)
+texture = ExtResource("7_54v48")
+centered = false
+
+[node name="Layer_7" type="Parallax2D" parent="." unique_id=1139973743]
+z_index = -10
+scroll_scale = Vector2(0.8, 0.8)
+repeat_size = Vector2(1280, 0)
+follow_viewport = false
+
+[node name="Light_1" type="Sprite2D" parent="Layer_7" unique_id=38135569 groups=["bg_lights"]]
+modulate = Color(1, 1, 1, 0.47058824)
+position = Vector2(0, -247)
+scale = Vector2(1.38, 1.22)
+texture = ExtResource("8_dsce7")
+centered = false
+
+[node name="Layer_8" type="Parallax2D" parent="." unique_id=1551266374]
+z_index = -10
+scroll_scale = Vector2(0.9, 0.9)
+repeat_size = Vector2(1280, 0)
+follow_viewport = false
+
+[node name="Sprite2D" type="Sprite2D" parent="Layer_8" unique_id=2144315920]
+position = Vector2(0, -247)
+scale = Vector2(1.38, 1.22)
+texture = ExtResource("9_ykb25")
+centered = false
+
+[node name="Layer_9" type="Parallax2D" parent="." unique_id=1983168012]
+z_index = -10
+repeat_size = Vector2(1280, 0)
+follow_viewport = false
+
+[node name="Sprite2D" type="Sprite2D" parent="Layer_9" unique_id=1856506430]
+position = Vector2(0, -247)
+scale = Vector2(1.38, 1.22)
+texture = ExtResource("10_yco2i")
+centered = false
+
+[node name="Layer_10" type="Parallax2D" parent="." unique_id=245252560]
+z_index = -10
+scroll_scale = Vector2(1.1, 1.1)
+repeat_size = Vector2(1280, 0)
+follow_viewport = false
+
+[node name="Sprite2D" type="Sprite2D" parent="Layer_10" unique_id=2100315276]
+position = Vector2(0, -247)
+scale = Vector2(1.38, 1.22)
+texture = ExtResource("11_ft7a8")
+centered = false
+
+[node name="Layer_11" type="Parallax2D" parent="." unique_id=1160477089]
+z_index = 10
+scroll_scale = Vector2(1.1, 1.1)
+repeat_size = Vector2(1280, 0)
+follow_viewport = false
+
+[node name="Sprite2D" type="Sprite2D" parent="Layer_11" unique_id=1893902355]
+position = Vector2(0, -247)
+scale = Vector2(1.38, 1.22)
+texture = ExtResource("12_u25vp")
+centered = false

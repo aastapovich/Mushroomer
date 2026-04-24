@@ -1,0 +1,99 @@
+[gd_scene format=3 uid="uid://c504053xrmnbe"]
+
+[ext_resource type="Texture2D" uid="uid://btfta5nu3coko" path="res://Assets/World/Collect/diamond_mid.png" id="1_2f22q"]
+[ext_resource type="Script" uid="uid://dqe22m4hfan31" path="res://Collect/diamond.gd" id="1_de3qh"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_duyh7"]
+atlas = ExtResource("1_2f22q")
+region = Rect2(0, 0, 220, 317)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_so1vb"]
+atlas = ExtResource("1_2f22q")
+region = Rect2(220, 0, 220, 317)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8pljl"]
+atlas = ExtResource("1_2f22q")
+region = Rect2(440, 0, 220, 317)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_f8e0a"]
+atlas = ExtResource("1_2f22q")
+region = Rect2(660, 0, 220, 317)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3lkmf"]
+atlas = ExtResource("1_2f22q")
+region = Rect2(0, 317, 220, 317)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fr1ga"]
+atlas = ExtResource("1_2f22q")
+region = Rect2(220, 317, 220, 317)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_cp6mb"]
+atlas = ExtResource("1_2f22q")
+region = Rect2(440, 317, 220, 317)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_e1nws"]
+atlas = ExtResource("1_2f22q")
+region = Rect2(660, 317, 220, 317)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_xbty7"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_duyh7")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_so1vb")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_8pljl")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_f8e0a")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3lkmf")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fr1ga")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_cp6mb")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_e1nws")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_de3qh"]
+radius = 8.0
+height = 50.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_2f22q"]
+radius = 10.29563
+
+[node name="Diamond" type="CharacterBody2D" unique_id=1714094501]
+collision_layer = 0
+script = ExtResource("1_de3qh")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1063105390]
+scale = Vector2(0.15454547, 0.15454552)
+sprite_frames = SubResource("SpriteFrames_xbty7")
+frame_progress = 0.058939483
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1558274692]
+shape = SubResource("CapsuleShape2D_de3qh")
+
+[node name="PicupArea" type="Area2D" parent="." unique_id=1946541003]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PicupArea" unique_id=1694708935]
+shape = SubResource("CircleShape2D_2f22q")
+
+[node name="LifeTimer" type="Timer" parent="." unique_id=1832211078]
+
+[connection signal="body_entered" from="PicupArea" to="." method="_on_picup_area_body_entered"]
+[connection signal="timeout" from="LifeTimer" to="." method="_on_life_timer_timeout"]

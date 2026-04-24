@@ -1,0 +1,17 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Запуск игры",
+            "type": "godot",
+            "request": "launch",
+            "scene": "./game.tscn"
+        },
+        {
+            "name": "Запуск главного меню",
+            "type": "godot",
+            "request": "launch",
+            "scene": "./UI/MainMenu/main.tscn"
+        }
+    ]
+}
