@@ -14,6 +14,13 @@ func _ready():
 	# Устанавливаем фокус на кнопку "Продолжить"
 	$Background/Container/ResumeButton.grab_focus()
 
+## Esc на паузе возвращает в игру: game.gd сам стоит на паузе и клавишу не слышит.
+## Первый Esc сюда не попадает: меню ещё скрыто. Открытые настройки забирают Esc себе.
+func _input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		resume_pressed.emit()
+
 ## Настройки поверх паузы; после закрытия возвращаемся на ту же кнопку.
 func _on_settings_button_pressed() -> void:
 	SettingsScreen.open(self, $Background/Container, $Background/Container/SettingsButton)
