@@ -1,49 +1,73 @@
 [gd_scene format=3 uid="uid://bs2gyf6temorg"]
 
-[ext_resource type="Texture2D" uid="uid://cauonrxisg1ns" path="res://Assets/World/Collect/MonedaD.png" id="1_2f2yr"]
+[ext_resource type="Texture2D" path="res://Assets/World/CollectNew/coin.png" id="1_2f2yr"]
 [ext_resource type="Script" uid="uid://se3ak8sxcsyb" path="res://Collect/gold.gd" id="1_xqvtf"]
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_xqvtf"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_0"]
 atlas = ExtResource("1_2f2yr")
-region = Rect2(0, 0, 16, 16)
+region = Rect2(0, 0, 64, 64)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_tjmf3"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_1"]
 atlas = ExtResource("1_2f2yr")
-region = Rect2(16, 0, 16, 16)
+region = Rect2(64, 0, 64, 64)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_okssl"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_2"]
 atlas = ExtResource("1_2f2yr")
-region = Rect2(32, 0, 16, 16)
+region = Rect2(128, 0, 64, 64)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_b1rxg"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_3"]
 atlas = ExtResource("1_2f2yr")
-region = Rect2(48, 0, 16, 16)
+region = Rect2(192, 0, 64, 64)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_vrixw"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_4"]
 atlas = ExtResource("1_2f2yr")
-region = Rect2(64, 0, 16, 16)
+region = Rect2(256, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5"]
+atlas = ExtResource("1_2f2yr")
+region = Rect2(320, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_6"]
+atlas = ExtResource("1_2f2yr")
+region = Rect2(384, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7"]
+atlas = ExtResource("1_2f2yr")
+region = Rect2(448, 0, 64, 64)
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_glow"]
+light_mode = 1
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_18n70"]
 animations = [{
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_xqvtf")
+"texture": SubResource("AtlasTexture_0")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_tjmf3")
+"texture": SubResource("AtlasTexture_1")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_okssl")
+"texture": SubResource("AtlasTexture_2")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_b1rxg")
+"texture": SubResource("AtlasTexture_3")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_vrixw")
+"texture": SubResource("AtlasTexture_4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7")
 }],
 "loop": true,
 "name": &"default",
-"speed": 10.0
+"speed": 12.0
 }]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_xqvtf"]
@@ -57,7 +81,8 @@ collision_layer = 0
 script = ExtResource("1_xqvtf")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=2125503129]
-scale = Vector2(1.8749999, 1.8749999)
+material = SubResource("CanvasItemMaterial_glow")
+scale = Vector2(0.6, 0.6)
 sprite_frames = SubResource("SpriteFrames_18n70")
 autoplay = "default"
 frame_progress = 0.9924146

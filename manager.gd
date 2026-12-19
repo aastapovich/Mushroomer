@@ -1,1 +1,158 @@
 extends Node2D
+
+const SAVE_PATH := "user://savegame.cfg"
+
+@onready var open_button: Button = $"../UI/PauseMenu/Background/Container/OpenButton"
+@onready var save_button: Button = $"../UI/PauseMenu/Background/Container/SaveButton"
+
+@onready var _player = $"../Player/Player"
+@onready var _hud    = $"../UI/HUD"
+@onready var _game   = $".."
+@onready var _house1 = $"../House/MonsterHouse"
+@onready var _house2 = $"../House/MonsterHouse2"
+@onready var _shop   = $"../House/Shop"
+
+const HOUSE_SCENE := preload("res://Building/monster_hous.tscn")
+var loading: bool = false  # сцена запущена, чтобы загрузить сохранение
+var _house_setup := {}  # исходные параметры домов, чтобы восстановить разрушенный
+
+func _ready() -> void:
+	save_button.pressed.connect(_save_game)
+	open_button.pressed.connect(_on_open_pressed)
+	if Global.load_on_start:
+		Global.load_on_start = false
+		loading = true
+		_load_game.call_deferred()
+	for house in [_house1, _house2]:
+		_house_setup[house.name] = {"position": house.position, "home_hearth": house.home_hearth, "royal": house.royal}
+
+# Загружаем в свежую сцену: без врагов, волны и времени суток из прежней игры
+func _on_open_pressed() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	Global.load_on_start = true
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+func _save_game() -> void:
+	if not _player.alive or _player.state == _player.DEATH:
+		return  # герой уже погибает: такое сохранение нельзя было бы продолжить
+	var cfg := ConfigFile.new()
+
+	cfg.set_value("player", "health",  _player.health)
+	cfg.set_value("player", "lives",   _player.lives)
+	cfg.set_value("player", "life_fill", _player.life_fill)
+	cfg.set_value("player", "pos_x",   _player.position.x)
+	cfg.set_value("player", "pos_y",   _player.position.y)
+
+	cfg.set_value("player", "laser_unlocked", _player.laser_unlocked)
+	cfg.set_value("player", "laser_charged",  _player.laser_charged)
+	cfg.set_value("player", "laser_spare",    _player.laser_spare)
+	cfg.set_value("hud", "tokens",     _hud.tokens_count)
+
+	cfg.set_value("hud", "gold",       _hud.gold_count)
+	cfg.set_value("hud", "diamond",    _hud.diamond_count)
+	cfg.set_value("hud", "killed",     _hud.killed_count)
+	cfg.set_value("hud", "bones_bank", _hud.bones_bank_count)
+	cfg.set_value("hud", "skill",      _hud.skill_count)
+
+	cfg.set_value("trade", "upgrades", _game.upgrades)
+	cfg.set_value("world", "day",      _game.current_day)
+	cfg.set_value("world", "story",    _game.story_stage)
+
+	cfg.set_value("houses", "house1",  _house_health(_house1))
+	cfg.set_value("houses", "house2",  _house_health(_house2))
+	cfg.set_value("houses", "shop",    _shop.health)
+
+	var king = _game.king
+	var king_alive: bool = is_instance_valid(king) and king.alive
+	cfg.set_value("boss", "state",     _game.boss_state)
+	cfg.set_value("boss", "health",    king.health if king_alive else 0)
+	cfg.set_value("boss", "pos_x",     king.position.x if king_alive else _house_setup["MonsterHouse2"]["position"].x)
+
+	cfg.save(SAVE_PATH)
+
+# Разрушенный дом удалён из сцены — его здоровье 0
+func _house_health(house) -> int:
+	if not is_instance_valid(house) or house.is_destroyed:
+		return 0
+	return house.current_health
+
+# Приводит дом к сохранённому здоровью: рушит целый или отстраивает разрушенный
+func _restore_house(house, house_name: String, saved_health: int):
+	var standing: bool = is_instance_valid(house) and not house.is_destroyed
+	if saved_health <= 0:
+		if standing:
+			house.collapse()
+		return house
+	if not standing:
+		var setup: Dictionary = _house_setup[house_name]
+		for ruin in get_tree().get_nodes_in_group("house_ruins"):
+			if ruin.position.is_equal_approx(setup["position"]):
+				ruin.queue_free()
+		house = HOUSE_SCENE.instantiate()
+		house.position = setup["position"]
+		house.home_hearth = setup["home_hearth"]
+		house.royal = setup["royal"]
+		_shop.get_parent().add_child(house)
+		_game.register_house(house)
+	house.current_health = mini(saved_health, house.home_hearth)
+	house._update_zone_visuals()
+	return house
+
+
+func _load_game() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return
+
+	# --- Улучшения (раньше здоровья: они меняют максимумы) ---
+	var upgrades := {"sword": 0, "vitality": 0, "walls": 0}
+	upgrades.merge(cfg.get_value("trade", "upgrades", {}), true)
+	_game.set_upgrades(upgrades)
+
+	# --- Герой ---
+	_player.health   = clampi(cfg.get_value("player", "health", _player.max_health), 1, _player.max_health)
+	_player.lives    = cfg.get_value("player", "lives",  _player.max_lives)
+	_player.life_fill = cfg.get_value("player", "life_fill", 0.0)
+	_player.position = Vector2(
+		cfg.get_value("player", "pos_x", _player.position.x),
+		cfg.get_value("player", "pos_y", _player.position.y)
+	)
+	Signals.player_died.emit(_player.lives)  # сбрасывает полосу на максимум, поэтому раньше здоровья
+	Signals.player_health_changed.emit(_player.health)
+	Signals.life_fill_changed.emit(_player.life_fill)
+
+	# В старых сохранениях дара нет: если дом уже разрушен, считаем его полученным
+	var house_fallen: bool = cfg.get_value("houses", "house1", 1) <= 0 or cfg.get_value("houses", "house2", 1) <= 0
+	_player.laser_unlocked = cfg.get_value("player", "laser_unlocked", house_fallen)
+	_player.laser_charged  = cfg.get_value("player", "laser_charged",  house_fallen)
+	_player.laser_spare    = cfg.get_value("player", "laser_spare",    0)
+	_player.notify_laser()
+
+	# --- HUD ---
+	_hud.load_state({
+		"gold":       cfg.get_value("hud", "gold",       0),
+		"diamond":    cfg.get_value("hud", "diamond",    0),
+		"killed":     cfg.get_value("hud", "killed",     0),
+		"bones_bank": cfg.get_value("hud", "bones_bank", 0),
+		"skill":      cfg.get_value("hud", "skill",      0),
+		"tokens":     cfg.get_value("hud", "tokens",     0),
+	})
+
+	# --- День ---
+	_game.restore_day(cfg.get_value("world", "day", 1), cfg.get_value("world", "story", 0))
+
+	# --- Дома ---
+	_house1 = _restore_house(_house1, "MonsterHouse",
+		cfg.get_value("houses", "house1", _house_setup["MonsterHouse"]["home_hearth"]))
+	_house2 = _restore_house(_house2, "MonsterHouse2",
+		cfg.get_value("houses", "house2", _house_setup["MonsterHouse2"]["home_hearth"]))
+
+	# --- Босс ---
+	_game.restore_boss(cfg.get_value("boss", "state", 0),
+		cfg.get_value("boss", "health", 0), cfg.get_value("boss", "pos_x", 0.0))
+	# shop.health имеет setter → автоматически emit Signals.shop_health_progress → HUD обновится
+	var shop_health: int = cfg.get_value("houses", "shop", _shop.home_hearth)
+	# В старых сохранениях здоровье лавки могло уйти в минус — это не должно быть мгновенным поражением
+	_shop.health = shop_health if shop_health > 0 else _shop.home_hearth

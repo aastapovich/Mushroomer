@@ -12,8 +12,15 @@ extends Area2D
 
 var health = home_hearth:
 	set(value):
-		health = value
-		Signals.shop_health_progress.emit(value)
+		if is_destroyed:
+			return
+		health = maxi(value, 0)
+		Signals.shop_health_progress.emit(health)
+		if health == 0:
+			is_destroyed = true
+			Signals.shop_destroyed.emit()
+
+var is_destroyed: bool = false
 
 
 var max_value_health: int
@@ -24,6 +31,10 @@ func _ready() -> void:
 	timer.wait_time = home_remote_timer
 	max_value_health = health
 	damage_text_health.modulate.a = 255
+
+# Сердечко с домиком: не больше полного здоровья
+func repair(amount: int) -> void:
+	health = mini(health + amount, max_value_health)
 
 func animation_text(damge):
 	damage_text_health.text = str(damge)

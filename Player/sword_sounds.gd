@@ -1,0 +1,27 @@
+class_name SwordSounds
+extends Node
+## Звуки движений героя: у каждого удара серии свой взмах, у подката — скольжение.
+
+# Анимация: на какой секунде началось движение и какой звук играть
+const SWINGS := {
+	"Atack": [0.26, "Меч_взмах_1"],
+	"Atack1": [0.06, "Меч_взмах_2"],
+	"Atack2": [0.16, "Меч_взмах_3"],
+	"Slide": [0.0, "Скольжение"],
+}
+
+var animation: AnimationPlayer
+var _name: String = ""
+var _position: float = 0.0
+var _sounded: bool = false
+
+func _physics_process(_delta: float) -> void:
+	var now: String = animation.current_animation if animation.is_playing() else ""
+	var at: float = animation.current_animation_position if now != "" else 0.0
+	if now != _name or at < _position:
+		_sounded = false  # начался новый удар
+	_name = now
+	_position = at
+	if not _sounded and SWINGS.has(now) and at >= SWINGS[now][0]:
+		_sounded = true
+		Sounds.play(SWINGS[now][1], (get_parent() as Node2D).global_position)

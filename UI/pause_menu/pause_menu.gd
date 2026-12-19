@@ -14,6 +14,10 @@ func _ready():
 	# Устанавливаем фокус на кнопку "Продолжить"
 	$Background/Container/ResumeButton.grab_focus()
 
+## Настройки поверх паузы; после закрытия возвращаемся на ту же кнопку.
+func _on_settings_button_pressed() -> void:
+	SettingsScreen.open(self, $Background/Container, $Background/Container/SettingsButton)
+
 ## Испускает сигнал продолжения игры.
 func _on_resume_button_pressed():
 	resume_pressed.emit()

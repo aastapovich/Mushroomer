@@ -1,0 +1,625 @@
+extends Node
+## Бот-игрок: проходит настоящую игру, нажимая те же действия, что и человек,
+## и пишет статистику. Запускается через simulate.ps1 в отдельной копии проекта.
+## Параметры после "--": profile=strong|medium|slider|monkey  plan=full|guard  seed=1  minutes=40
+
+const PROFILES := {
+	# reaction — задержка реакции, с; jitter — ошибка во времени удара, с;
+	# miss — доля явно неудачных замахов; guard — доля вовремя закрытых щитом ударов;
+	# watch — как часто вспоминает о лавке, с; worry — при каком здоровье лавки бросает дела
+	"strong": {"reaction": 0.18, "jitter": 0.03, "miss": 0.04, "guard": 0.9, "watch": 1.0, "worry": 0.75,
+		"early": 30.0, "raid_hp": 0.7, "shopping": 1.0, "magic": 0.9, "loot": 400.0, "slide": false},
+	"medium": {"reaction": 0.35, "jitter": 0.09, "miss": 0.2, "guard": 0.4, "watch": 12.0, "worry": 0.45,
+		"early": 0.0, "raid_hp": 0.5, "shopping": 0.5, "magic": 0.35, "loot": 220.0, "slide": false},
+	# Сильный игрок, который понял, что подкат убивает скелетов бесплатно
+	"slider": {"reaction": 0.18, "jitter": 0.03, "miss": 0.04, "guard": 0.9, "watch": 1.0, "worry": 0.75,
+		"early": 30.0, "raid_hp": 0.7, "shopping": 1.0, "magic": 0.9, "loot": 400.0, "slide": true},
+}
+const SCREEN := 640.0
+const SWORD_REACH := 60.0     # уверенная дальность до центра врага
+const FIRST_HIT := 0.33       # через сколько после нажатия меч бьёт
+const ACTIONS := ["left", "right", "run", "block", "atack", "super_atack", "laser"]
+const TREE_DX := -401.0       # где у дома уязвимое дерево
+
+var cfg := {"profile": "strong", "plan": "full", "seed": "1", "minutes": "40"}
+var me: Dictionary
+var rng := RandomNumberGenerator.new()
+var g: Node
+var p: CharacterBody2D
+var hud: Node
+var rules: Node               # проверка правил игры (rules.gd)
+var shop: Node
+
+var t := 0.0                  # игровое время
+var done := false
+var goal := "farm"
+var _think := 0.0
+var _watch := 0.0
+var _shop_seen := 1.0         # доля здоровья лавки, какой её помнит бот
+var _release := {}            # действие -> когда отпустить
+var _lock := 0.0              # до этого времени бот занят начатым действием
+var _block_from := -1.0
+var _block_to := -1.0
+var _judged := {}             # замахи врагов, по которым решение уже принято
+var _miss_now := 0.0
+var _miss_until := 0.0        # ошибка относится к одному замаху, потом игрок поправляется
+var _raid_house: Node = null
+var _next_trade := 20.0
+var _night_known := false
+
+# ── статистика ──
+var s := {"hero_damage": {}, "lives_lost": 0, "kills": {"skeleton": 0, "mushroom": 0, "king": 0}, "swings": 0,
+	"balls": 0, "lasers": 0, "slides": 0, "blocks": 0, "buys": {}, "nights": [], "events": [], "minutes": []}
+var _hp_last := 0
+var _lives_last := 0
+var _shop_last := 0
+var _night := {}
+var _minute := {}
+var _trail := []
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_physics_priority = -100   # раньше героя: нажатие действует в том же кадре
+	for a in OS.get_cmdline_user_args():
+		var kv := a.split("=")
+		if kv.size() == 2:
+			cfg[kv[0]] = kv[1]
+	rules = load("res://rules.gd").new()
+	if cfg["profile"] == "monkey":
+		var monkey: Node = load("res://monkey.gd").new()
+		monkey.cfg = cfg
+		monkey.rules = rules
+		done = true
+		get_tree().root.add_child.call_deferred(rules)
+		get_tree().root.add_child.call_deferred(monkey)
+		return
+	add_child(rules)
+	me = PROFILES[cfg["profile"]]
+	seed(int(cfg["seed"]))
+	rng.seed = int(cfg["seed"]) * 7919
+	get_tree().node_added.connect(_strip_visuals)
+	g = load("res://game.tscn").instantiate()
+	_apply_what_if()
+	get_tree().root.add_child.call_deferred(g)
+	await g.ready
+	rules.watch(g)
+	p = Signals.player
+	shop = Signals.shop
+	hud = g.get_node("UI/HUD")
+	_hp_last = p.health
+	_lives_last = p.lives
+	_shop_last = shop.health
+	Signals.player_health_changed.connect(func(_v): _note_hero_damage())
+	Signals.shop_health_progress.connect(_on_shop_health)
+	Signals.skeleton_killed.connect(func(): s["kills"]["skeleton"] += 1; _minute["kills"] = _minute.get("kills", 0) + 1)
+	Signals.mushroom_killed.connect(func(): s["kills"]["mushroom"] += 1)
+	for h in get_tree().get_nodes_in_group("monster_houses"):
+		h.destroyed.connect(func(house): _event("дом разрушен: %s" % house.name))
+	_new_minute()
+
+# «А что если»: параметры игры, подменённые только на время прогона
+func _apply_what_if() -> void:
+	var game_keys := {"wave": "skeleton_wave_count", "growth": "skeleton_wave_growth", "wave_max": "skeleton_wave_max"}
+	for key in game_keys:
+		if cfg.has(key):
+			g.set(game_keys[key], int(cfg[key]))
+	for key in ["first_house_day", "first_house_health", "lair_day", "lair_health", "start_day"]:
+		if cfg.has(key):
+			g.set(key, int(cfg[key]))
+	for key in ["difficulty_start", "difficulty_step", "wanderer_interval"]:
+		if cfg.has(key):
+			g.set(key, float(cfg[key]))
+	for house in [g.find_child("MonsterHouse"), g.find_child("MonsterHouse2")]:
+		if cfg.has("house_every"):
+			house.skeleton_spawn_interval = float(cfg["house_every"])
+		if cfg.has("house_limit"):
+			house.skeleton_spawn_limit = int(cfg["house_limit"])
+	if cfg.has("mushroom_damage"):
+		get_tree().node_added.connect(func(node):
+			if node.name.begins_with("Mushroom") and "damage" in node:
+				node.damage = int(cfg["mushroom_damage"]))
+func _physics_process(delta: float) -> void:
+	if done or p == null or not is_instance_valid(p):
+		return
+	if g._defeated:
+		_finish("лавка разрушена")
+		return
+	if p.state == p.DEATH or not p.alive:
+		_finish("герой погиб")
+		return
+	if get_tree().paused:
+		for screen in g.get_children():
+			if screen is StoryScreen:
+				_event("история: " + screen.pages[0]["title"])
+				screen.close()
+		return
+	t += delta
+	_track(delta)
+	if cfg.has("trace"):
+		_trace()
+	if g.boss_state == g.Boss.DEFEATED:
+		_finish("победа")
+		return
+	if t >= float(cfg["minutes"]) * 60.0:
+		_finish("время вышло")
+		return
+	for a in _release.keys():
+		if t >= _release[a]:
+			Input.action_release(a)
+			_release.erase(a)
+	_defend()
+	if _block_to > t and t >= _block_from:
+		return
+	_continue_combo()
+	if t < _lock:
+		return
+	_think -= delta
+	if _think <= 0.0:
+		_think = me["reaction"] * rng.randf_range(0.6, 1.2)
+		_choose_goal()
+	_act()
+
+# Без экрана красота не нужна: фон, куклы персонажей, частицы и огни не считаем
+func _strip_visuals(node: Node) -> void:
+	if node is CPUParticles2D or node is SkeletonRig or node is MushroomRig or node is HeroRig \
+			or node is Light2D or node is LightOccluder2D or node.name == "BG":
+		node.process_mode = Node.PROCESS_MODE_DISABLED
+		if node is CanvasItem:
+			node.visible = false
+
+# ── Управление ──────────────────────────────────────────────────────────────
+
+func _tap(action: String, hold := 0.05) -> void:
+	Input.action_press(action)
+	_release[action] = t + hold
+
+func _walk(dir: int, run := true) -> void:
+	for a in ["left", "right"]:
+		var want: bool = (a == "left" and dir < 0) or (a == "right" and dir > 0)
+		if want:
+			Input.action_press(a)
+		else:
+			Input.action_release(a)
+	if run and dir != 0:
+		Input.action_press("run")
+	else:
+		Input.action_release("run")
+
+func _go(x: float, tolerance := 12.0) -> bool:
+	var dx := x - p.global_position.x
+	if absf(dx) <= tolerance:
+		_walk(0)
+		return true
+	_walk(1 if dx > 0 else -1, absf(dx) > 40.0)
+	return false
+
+func _face(dir: int) -> bool:
+	var now := -1 if p.anim.flip_h else 1
+	if now == dir:
+		return true
+	_walk(dir, false)
+	return false
+
+# ── Что видно ───────────────────────────────────────────────────────────────
+
+func _dx(node: Node2D) -> float:
+	return node.global_position.x - p.global_position.x
+
+func _skeletons(radius := SCREEN) -> Array:
+	return get_tree().get_nodes_in_group("skeletons").filter(func(k): return k.alive and absf(_dx(k)) <= radius)
+
+func _mushrooms(radius := SCREEN) -> Array:
+	return g.get_node("Mobs").get_children().filter(func(m):
+		return m.name.begins_with("Mushroom") and m.state != m.State.DEATH and m.flip_sprite.modulate.a > 0.5 and absf(_dx(m)) <= radius)
+
+func _king() -> Node2D:
+	if is_instance_valid(g.king) and g.king.alive and absf(_dx(g.king)) <= SCREEN:
+		return g.king
+	return null
+
+func _nearest(list: Array) -> Node2D:
+	var best: Node2D = null
+	for n in list:
+		if best == null or absf(_dx(n)) < absf(_dx(best)):
+			best = n
+	return best
+
+func _shop_x() -> float:
+	return shop.global_position.x
+
+# Сколько секунд до начала ночной волны (сильный игрок чувствует цикл дня)
+func _to_siege() -> float:
+	var phases: int = (g.NIGHT - g.state + 4) % 4
+	return g.timer.time_left + phases * g.morning_time
+
+func _siege_on() -> bool:
+	return g._siege_remaining > 0
+
+# ── Решения ─────────────────────────────────────────────────────────────────
+
+func _choose_goal() -> void:
+	_watch -= me["reaction"]
+	if _watch <= 0.0:
+		_watch = me["watch"] * rng.randf_range(0.7, 1.3)
+		_shop_seen = float(shop.health) / shop.max_value_health
+		_night_known = _siege_on()
+	var hp: float = float(p.health) / p.max_health
+	var boss_alive: bool = g.boss_state == g.Boss.ALIVE
+	var danger: bool = _night_known or _to_siege() < me["early"] or _shop_seen < me["worry"] or boss_alive
+	if danger:
+		goal = "guard"
+		return
+	if hp < 0.4 and p.lives <= 2:
+		goal = "heal"
+		return
+	if goal == "raid" and is_instance_valid(_raid_house) and not _raid_house.is_destroyed and hp > 0.3:
+		return
+	if cfg["plan"] == "full" and hp >= me["raid_hp"] and (p.lives >= 2) and t > 25.0:
+		# Идти к дому, только если до волны есть время дойти и поработать
+		var houses := get_tree().get_nodes_in_group("monster_houses").filter(func(h): return not h.is_destroyed and not h.dormant)
+		houses.sort_custom(func(a, b): return a.home_hearth < b.home_hearth)
+		if not houses.is_empty():
+			var trip := absf(_dx(houses[0])) / 200.0
+			if _to_siege() > me["early"] + trip * 2.0 + 15.0 or me["early"] == 0.0:
+				_raid_house = houses[0]
+				goal = "raid"
+				return
+	goal = "farm"
+
+func _act() -> void:
+	var foe := _pick_foe()
+	if _try_laser() or _try_trade(foe):
+		return
+	if foe:
+		_fight(foe)
+		return
+	var loot := _pick_loot()
+	if loot:
+		_go(loot.global_position.x, 6.0)
+		return
+	match goal:
+		"raid":
+			_raid()
+		"farm":
+			# Гриб рядом с лавкой — золото, алмазы и звёзды
+			var m := _nearest(_mushrooms(1400.0))
+			if m and float(p.health) / p.max_health > 0.55 and absf(m.global_position.x - _shop_x()) < 1400.0:
+				_go(m.global_position.x, 50.0)
+			else:
+				_go(_shop_x(), 60.0)
+		_:
+			_go(_shop_x() + 60.0, 70.0)
+
+func _pick_foe() -> Node2D:
+	var king := _king()
+	var list := _skeletons(SCREEN if goal != "raid" else 170.0)
+	if goal == "guard" or goal == "heal":
+		# Далеко от лавки не убегаем: сначала те, кто ближе к ней
+		list = list.filter(func(k): return absf(k.global_position.x - _shop_x()) < 750.0 or absf(_dx(k)) < 140.0)
+	var foe := _nearest(list)
+	if king and (foe == null or absf(_dx(king)) < absf(_dx(foe)) + 40.0):
+		foe = king
+	# Гриб вплотную опаснее далёкого скелета
+	var close := 130.0 if goal in ["guard", "raid", "heal"] else 420.0
+	if float(p.health) / p.max_health < (0.45 if me["miss"] < 0.1 else 0.25):
+		close = 95.0  # мало здоровья — на гриба не лезем
+	var mushroom := _nearest(_mushrooms(close))
+	if mushroom and (foe == null or absf(_dx(mushroom)) < absf(_dx(foe))):
+		foe = mushroom
+	return foe
+
+func _pick_loot() -> Node2D:
+	var best: Node2D = null
+	for n in g.get_node("Mobs").get_children() + g.get_node("House").get_children():
+		if (n is Gold or n is Diamond or n is Heart) and n.modulate.a > 0.95 and absf(_dx(n)) < me["loot"]:
+			if best == null or absf(_dx(n)) < absf(_dx(best)):
+				best = n
+	return best
+
+func _is_king(foe: Node2D) -> bool:
+	return foe.is_in_group("bosses")
+
+func _fight(foe: Node2D) -> void:
+	var dx := _dx(foe)
+	var dir := 1 if dx > 0 else -1
+	var dist := absf(dx)
+	var skeleton := foe.is_in_group("skeletons")
+	if not p.atack_cooldown:
+		# Меч ещё не готов: держим дистанцию удара, от скелета чуть отходим
+		if skeleton and dist < 90.0 and me["guard"] > 0.6:
+			_walk(-dir, false)
+		elif not skeleton and dist > 95.0:
+			_walk(dir, false)
+		else:
+			_walk(0)
+		return
+	if me["slide"] and skeleton and dist < 150.0 and p.state == p.MOVE:
+		_walk(dir, true)
+		if dist < 130.0 and absf(p.velocity.x) > 150.0:
+			_tap("block")
+			s["slides"] += 1
+			_lock = t + 0.75
+		return
+	# Магический шар: по боссу, по грибу или когда скелеты идут кучей
+	if hud.diamond_count >= p.diamond_cost and dist > 90.0 and dist < 330.0 and (not skeleton or _in_line(dir) >= 2):
+		if rng.randf() < me["magic"] * 0.15:
+			if _face(dir):
+				_walk(0)
+				_tap("super_atack")
+				s["balls"] += 1
+				_lock = t + 1.3
+			return
+	# Насколько враг приблизится, пока меч опускается
+	var closing: float = -foe.velocity.x * dir * FIRST_HIT
+	if t > _miss_until or dist < 50.0:
+		_miss_now = 0.0
+	var reach := SWORD_REACH + (14.0 if _is_king(foe) else 0.0)
+	var start := reach + clampf(closing, -20.0, 45.0) + _miss_now
+	if dist <= start:
+		if _face(dir):
+			_walk(0)
+			_swing()
+		return
+	# К идущему навстречу скелету незачем бежать: ждём его на расстоянии удара
+	if skeleton and closing > 8.0 and dist < 260.0:
+		_face(dir)
+		if (-1 if p.anim.flip_h else 1) == dir:
+			_walk(0)
+		return
+	_walk(dir, dist > 160.0)
+
+func _in_line(dir: int) -> int:
+	return _skeletons(420.0).filter(func(k): return signf(_dx(k)) == dir).size()
+
+func _swing() -> void:
+	_tap("atack", 0.03)
+	s["swings"] += 1
+	# Ошибка для следующего замаха: поспешил или опоздал
+	_miss_now = rng.randfn(0.0, me["jitter"] * 110.0)
+	if rng.randf() < me["miss"]:
+		_miss_now += 55.0 if rng.randf() < 0.5 else -30.0
+	_miss_until = t + 2.0
+	_lock = t + 0.1
+
+# Продолжение серии: второе и третье нажатия после того, как меч попал
+func _continue_combo() -> void:
+	if not (p.state in [p.ATTACK, p.ATTACK1]):
+		return
+	_lock = maxf(_lock, t + 0.05)
+	var pos: float = p.animation.current_animation_position
+	var name := str(p.animation.current_animation)
+	var ready: bool = (p.state == p.ATTACK and name == "Atack" and pos > 0.41 + me["jitter"]) \
+		or (p.state == p.ATTACK1 and name == "Atack1" and pos > 0.21)
+	if not ready or _release.has("atack") or Input.is_action_pressed("atack"):
+		return
+	var dir := -1 if p.anim.flip_h else 1
+	# Бить дальше есть смысл, только если враг ещё в пределах меча (гриба отбрасывает)
+	var anyone := func(n): return _dx(n) * dir > -10.0 and absf(_dx(n)) < 78.0 + (25.0 if me["miss"] > 0.1 else 0.0)
+	var targets: Array = _skeletons(100.0) + _mushrooms(100.0)
+	if _king():
+		targets.append(_king())
+	if targets.any(anyone) or (goal == "raid" and _at_tree()):
+		_tap("atack", 0.03)
+		s["swings"] += 1
+
+# Щит: заметил замах — закрылся. Решение по каждому замаху принимается один раз
+func _defend() -> void:
+	if _block_to > 0.0 and t >= _block_to:
+		Input.action_release("block")
+		_block_to = -1.0
+	if _block_to > 0.0:
+		if t >= _block_from and p.state == p.MOVE:
+			_walk(0)
+			if not Input.is_action_pressed("block") and absf(p.velocity.x) < 1.0:
+				Input.action_press("block")
+				s["blocks"] += 1
+		return
+	var king := _king()
+	if king and king.state == king.State.ATTACK and king._state_time < 0.1 and absf(_dx(king)) < 150.0:
+		_judge("king%d" % int(t * 2.0), 0.5, 0.2)
+	for m in _mushrooms(75.0):
+		if m.state == m.State.ATTACK and m.animation.current_animation_position < 0.3:
+			_judge("m%s%d" % [m.name, int(t)], 0.7 - m.animation.current_animation_position, 0.15)
+	# Скелет вот-вот врежется, а ударить уже не успеть: на щите он разобьётся
+	if p.state == p.MOVE:
+		for k in _skeletons(75.0):
+			var speed: float = -k.velocity.x * signf(_dx(k))
+			if speed > 5.0 and (absf(_dx(k)) < 48.0 or not p.atack_cooldown):
+				_judge("s%d" % k.get_instance_id(), maxf(absf(_dx(k)) - 31.0, 0.0) / speed, 0.15)
+	for bomb in g.get_node("House").get_children():
+		if bomb is CharacterBody2D and bomb.has_method("_explode") and bomb.sprite_on_off.visible \
+				and absf(_dx(bomb)) < 110.0 and absf(bomb.global_position.y - p.global_position.y) < 170.0:
+			_judge("b%d" % bomb.get_instance_id(), 0.2, 0.9)
+
+func _judge(key: String, hit_in: float, hold: float) -> void:
+	if _judged.has(key):
+		return
+	_judged[key] = true
+	if rng.randf() > me["guard"]:
+		return
+	var from: float = maxf(hit_in - 0.2, 0.0)
+	_block_from = t + maxf(me["reaction"] * rng.randf_range(0.8, 1.3), from)
+	_block_to = t + hit_in + hold
+	if _block_from > t + hit_in:
+		_block_to = -1.0  # не успел
+
+# ── Дом монстров ────────────────────────────────────────────────────────────
+
+func _tree_x() -> float:
+	return _raid_house.global_position.x + TREE_DX
+
+func _at_tree() -> bool:
+	return is_instance_valid(_raid_house) and absf(_tree_x() - p.global_position.x) < 70.0
+
+func _raid() -> void:
+	if not is_instance_valid(_raid_house) or _raid_house.is_destroyed:
+		goal = "farm"
+		return
+	var side := -1.0 if p.global_position.x < _tree_x() else 1.0
+	if not _go(_tree_x() + side * 34.0, 12.0):
+		return
+	if _face(int(-side)) and p.atack_cooldown and p.state == p.MOVE:
+		_walk(0)
+		_swing()
+
+# ── Лазер и торговля ────────────────────────────────────────────────────────
+
+func _try_laser() -> bool:
+	if not p.laser_unlocked or not p._has_laser_charge() or hud.skill_count < p.laser_cost:
+		return false
+	if absf(_dx(shop)) > p.laser_radius - 40.0 or p.state != p.MOVE or not p.atack_cooldown:
+		return false
+	var seen := _skeletons().filter(func(k): return absf(k.global_position.x - _shop_x()) < p.laser_radius).size()
+	if seen < 4 and not (_king() and absf(_king().global_position.x - _shop_x()) < p.laser_radius):
+		return false
+	if rng.randf() > me["magic"] * 0.1:
+		return false
+	_walk(0)
+	_tap("laser")
+	s["lasers"] += 1
+	_lock = t + 1.3
+	return true
+
+func _try_trade(foe: Node2D) -> bool:
+	if t < _next_trade or not g._near_shop or (foe and absf(_dx(foe)) < 300.0):
+		return false
+	_next_trade = t + (25.0 if me["shopping"] >= 1.0 else 60.0)
+	if rng.randf() > me["shopping"]:
+		return false
+	var order := ["sword", "vitality", "walls", "life", "charge", "diamond"]
+	if me["shopping"] < 1.0:
+		order.shuffle()
+	if float(shop.health) / shop.max_value_health < 0.6:
+		order.push_front("repair")
+	g.open_trade()
+	var screen: TradeScreen = null
+	for c in g.get_children():
+		if c is TradeScreen:
+			screen = c
+	for id in order:
+		for i in 6:
+			var before := [hud.gold_count, hud.bones_bank_count, hud.tokens_count]
+			if id == "diamond" and (hud.gold_count < 40 or hud.diamond_count >= 6):
+				break
+			screen.buy(id)
+			if before == [hud.gold_count, hud.bones_bank_count, hud.tokens_count]:
+				break
+			s["buys"][id] = s["buys"].get(id, 0) + 1
+	screen.close()
+	return true
+
+# ── Статистика ──────────────────────────────────────────────────────────────
+
+func _event(text: String) -> void:
+	s["events"].append([snappedf(t, 0.1), text])
+
+func _note_hero_damage() -> void:
+	var now: int = p.health
+	var lost := _hp_last - now
+	if p.lives < _lives_last:
+		lost += p.max_health * (_lives_last - p.lives)
+		s["lives_lost"] += _lives_last - p.lives
+		_event("потеряна жизнь, осталось %d" % p.lives)
+	_hp_last = now
+	_lives_last = p.lives
+	if lost <= 0:
+		return
+	if cfg.get("trace", "") == "hits":
+		print("HIT -%d" % lost)
+		for line in _trail:
+			print("   ", line)
+		_trail.clear()
+	var by := "skeleton"
+	var king := _king()
+	if lost == 1:
+		by = "spider"
+	elif king and king.state == king.State.ATTACK and absf(_dx(king)) < 170.0 and lost in [35, 7]:
+		by = "king"
+	elif lost in [50, 80, 10, 16] and goal == "raid" and _at_tree():
+		by = "bomb"
+	elif _mushrooms(90.0).any(func(m): return lost in [roundi(m.damage * Global.difficulty), roundi(m.damage * Global.difficulty) / 5]):
+		by = "mushroom"
+	s["hero_damage"][by] = s["hero_damage"].get(by, 0) + lost
+	_minute["hero"] = _minute.get("hero", 0) + lost
+
+func _on_shop_health(value: int) -> void:
+	if value < _shop_last:
+		_minute["shop_damage"] = _minute.get("shop_damage", 0) + _shop_last - value
+		if not _night.is_empty():
+			_night["shop_damage"] += _shop_last - value
+	_shop_last = value
+
+func _new_minute() -> void:
+	if not _minute.is_empty():
+		_minute["shop"] = shop.health
+		_minute["lives"] = p.lives
+		_minute["hp"] = p.health
+		_minute["busy"] = snappedf(_minute["busy"], 0.1)
+		_minute["goal"] = goal
+		s["minutes"].append(_minute)
+	_minute = {"max_on_screen": 0, "max_alive": 0, "busy": 0.0, "at_shop": 0}
+
+func _track(delta: float) -> void:
+	# счётчики по кадрам: сколько врагов в кадре и сколько времени есть чем заняться
+	var on_screen := _skeletons().size()
+	var alive := get_tree().get_nodes_in_group("skeletons").filter(func(k): return k.alive)
+	var at_shop := alive.filter(func(k): return absf(k.global_position.x - _shop_x()) < 420.0).size()
+	_minute["max_on_screen"] = maxi(_minute["max_on_screen"], on_screen)
+	_minute["max_alive"] = maxi(_minute["max_alive"], alive.size())
+	_minute["at_shop"] = maxi(_minute["at_shop"], at_shop)
+	if on_screen > 0 or not _mushrooms().is_empty() or _king() or (goal == "raid" and _at_tree()):
+		_minute["busy"] += delta
+	if s["minutes"].size() < int(t / 60.0):
+		_new_minute()
+	# ночь: от начала волны до последнего убитого
+	if _night.is_empty() and _siege_on():
+		_night = {"n": g._siege_night, "start": snappedf(t, 0.1), "size": g._siege_remaining, "shop_start": shop.health,
+			"shop_max": shop.max_value_health, "shop_min": shop.health, "shop_damage": 0, "peak": 0, "peak_shop": 0, "first_contact": -1.0}
+	elif not _night.is_empty():
+		_night["shop_min"] = mini(_night["shop_min"], shop.health)
+		_night["peak"] = maxi(_night["peak"], on_screen)
+		_night["peak_shop"] = maxi(_night["peak_shop"], at_shop)
+		if _night["first_contact"] < 0.0 and on_screen > 0 and alive.any(func(k): return k.speed > 90 and absf(_dx(k)) < SCREEN):
+			_night["first_contact"] = snappedf(t - _night["start"], 0.1)
+		if not _siege_on():
+			_night["cleared"] = snappedf(t - _night["start"], 0.1)
+			s["nights"].append(_night)
+			_night = {}
+	if is_instance_valid(g.king) and not s.has("king_at"):
+		s["king_at"] = snappedf(t, 0.1)
+		_event("вышел Король")
+
+func _finish(result: String) -> void:
+	done = true
+	for a in ACTIONS:
+		Input.action_release(a)
+	if not _night.is_empty():
+		s["nights"].append(_night)  # ночь не отбита
+	s.merge({"profile": cfg["profile"], "plan": cfg["plan"], "cfg": cfg, "seed": int(cfg["seed"]), "result": result, "time": snappedf(t, 0.1),
+		"day": g.day_count, "shop": shop.health, "shop_max": shop.max_value_health, "lives": p.lives, "upgrades": g.upgrades, "gold": hud.gold_count,
+		"bones": hud.bones_bank_count, "stars": hud.skill_count, "tokens": hud.tokens_count, "diamonds": hud.diamond_count})
+	if is_instance_valid(g.king):
+		s["king_hp"] = g.king.health
+	for h in get_tree().get_nodes_in_group("monster_houses"):
+		s["hp_" + h.name] = h.current_health
+	s["broken"] = rules.broken
+	print("RESULT " + JSON.stringify(s))
+	get_tree().quit()
+
+# Покадровый журнал для отладки бота: trace=200-230
+func _trace() -> void:
+	var range_: PackedStringArray = str(cfg["trace"]).split("-")
+	var hits: bool = cfg["trace"] == "hits"
+	if Engine.get_physics_frames() % (12 if hits else 9) != 0 or (not hits and (t < float(range_[0]) or t > float(range_[1]))):
+		return
+	var foes := []
+	for k in _skeletons(400.0):
+		foes.append("%d%s%d" % [_dx(k), ">" if k.velocity.x > 0 else ("<" if k.velocity.x < 0 else "="), k.health])
+	for m in _mushrooms(400.0):
+		foes.append("M%d:%s:%d" % [_dx(m), m.State.keys()[m.state], m.get_node("Mob_health").health])
+	_trail.append("%.2f %s x=%d v=%d st=%d %s %.2f face=%s cd=%s hp=%d L%d  %s" % [t, goal, p.global_position.x, p.velocity.x, p.state, p.animation.current_animation,
+		p.animation.current_animation_position if p.animation.is_playing() else -1.0, "<" if p.anim.flip_h else ">", p.atack_cooldown, p.health, p.lives, " ".join(foes)])
+	if hits:
+		_trail = _trail.slice(-7)
+	else:
+		print(_trail.pop_back())

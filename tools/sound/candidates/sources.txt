@@ -1,0 +1,38 @@
+﻿Варианты звуков с OpenGameArt.org. Лицензия у всех CC0 (проверено на страницах).
+
+1. Взмах меча — А: files\swing_1.wav — artisticdude — https://opengameart.org/content/rpg-sound-pack
+1. Взмах меча — Б: files\swing_2.wav — artisticdude — https://opengameart.org/content/swishes-sound-pack
+1. Взмах меча — В: files\swing_3.ogg — StarNinjas — https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+2. Попадание по врагу — А: files\hit_1.ogg — rubberduck — https://opengameart.org/content/80-cc0-rpg-sfx
+2. Попадание по врагу — Б: files\hit_2.ogg — rubberduck — https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+2. Попадание по врагу — В: files\hit_3.ogg — StarNinjas — https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+3. Щит — А: files\shield_1.ogg — StarNinjas — https://opengameart.org/content/10-impactshield-blocks
+3. Щит — Б: files\shield_2.ogg — StarNinjas — https://opengameart.org/content/10-impactshield-blocks
+3. Щит — В: files\shield_3.ogg — rubberduck — https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+4. Гибель скелета — А: files\bones_1.wav — AntumDeluge — https://opengameart.org/content/bones-2
+4. Гибель скелета — Б: files\bones_2.wav — Colodical — https://opengameart.org/content/skeletonsfxshortpack
+4. Гибель скелета — В: files\bones_3.wav — Colodical — https://opengameart.org/content/skeletonsfxshortpack
+5. Монета — А: files\coin_1.wav — artisticdude — https://opengameart.org/content/rpg-sound-pack
+5. Монета — Б: files\coin_2.flac — Aeva — https://opengameart.org/content/gold-coin-6
+5. Монета — В: files\coin_3.ogg — rubberduck — https://opengameart.org/content/80-cc0-rpg-sfx
+6. Магический шар — А: files\ball_1.ogg — JaggedStone — https://opengameart.org/content/magic-spell-sfx
+6. Магический шар — Б: files\ball_2.ogg — rubberduck — https://opengameart.org/content/80-cc0-rpg-sfx
+6. Магический шар — В: files\ball_3.wav — artisticdude — https://opengameart.org/content/rpg-sound-pack
+7. Удар по лавке — А: files\shop_1.ogg — rubberduck — https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+7. Удар по лавке — Б: files\shop_2.ogg — rubberduck — https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+7. Удар по лавке — В: files\shop_3.ogg — rubberduck — https://opengameart.org/content/80-cc0-rpg-sfx
+8. Ночной лес (фон) — А: files\night_1.mp3 — Wolfgang_ — https://opengameart.org/content/crickets-ambient-noise-loopable
+8. Ночной лес (фон) — Б: files\night_2.mp3 — syncopika — https://opengameart.org/content/cricket-sounds
+8. Ночной лес (фон) — В: files\night_3.wav — Luke.RUSTLTD — https://opengameart.org/content/wind1
+9. Музыка: день — А: files\mday_1.ogg — congusbongus — https://opengameart.org/content/cathedral-in-the-forest-ambient-loop
+9. Музыка: день — Б: files\mday_2.ogg — beardalaxy — https://opengameart.org/content/dark-woods-loop
+9. Музыка: день — В: files\mday_3.mp3 — cynicmusic — https://opengameart.org/content/dark-forest-theme
+10. Музыка: ночная осада — А: files\mnight_1.mp3 — cynicmusic — https://opengameart.org/content/battle-theme-a
+10. Музыка: ночная осада — Б: files\mnight_2.mp3 — cynicmusic — https://opengameart.org/content/battle-theme-b-for-rpg
+10. Музыка: ночная осада — В: files\mnight_3.mp3 — Emma_MA — https://opengameart.org/content/determined-pursuit-epic-orchestra-loop
+11. Музыка: Король — А: files\mking_1.mp3 — SubspaceAudio — https://opengameart.org/content/boss-battle-music
+11. Музыка: Король — Б: files\mking_2.mp3 — nene — https://opengameart.org/content/boss-battle-2-symphonic-metal
+
+12. Скольжение — в игре: scrape-1.wav (смягчён и обрезан) — AntumDeluge — https://opengameart.org/content/scrapes
+12. Скольжение — запасной: files\Скольжение_2.wav — AntumDeluge — https://opengameart.org/content/scrapes
+12. Скольжение — запасной: files\Скольжение_3.ogg — TinyWorlds — https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud

@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" uid="uid://c26wptxf3ctp5" path="res://BG/bg.tscn" id="1_7jktm"]
 [ext_resource type="Script" uid="uid://duasscaeucicb" path="res://game.gd" id="1_ryrav"]
+[ext_resource type="Texture2D" uid="uid://by80ahglf55dn" path="res://Assets/World/Collect/sparkle.png" id="2_215e1"]
 [ext_resource type="Script" uid="uid://n80ndhupvjhs" path="res://manager.gd" id="2_iotsf"]
 [ext_resource type="Texture2D" uid="uid://c3csshi6k84e4" path="res://Assets/World/Decor/oak_woods_tileset.png" id="2_ryrav"]
 [ext_resource type="PackedScene" uid="uid://dis17sjkv2852" path="res://Player/player.tscn" id="3_eow3j"]
@@ -10,8 +11,26 @@
 [ext_resource type="PackedScene" uid="uid://c0cpu2a0pau2k" path="res://Mobs/skeleton.tscn" id="6_iotsf"]
 [ext_resource type="PackedScene" uid="uid://ukj88f3qc7m8" path="res://Mobs/mushroom.tscn" id="6_j5wjh"]
 [ext_resource type="Script" uid="uid://c4umf1up1mjl1" path="res://UI/Hud/hud.gd" id="8_vef74"]
-[ext_resource type="Texture2D" uid="uid://ukh3vd8g5aml" path="res://Assets/UI/Menu/сердечко_mono.png" id="9_hve3p"]
+[ext_resource type="Texture2D" uid="uid://qmopf0he87cb" path="res://Assets/World/CollectNew/heart_hud.png" id="9_hve3p"]
 [ext_resource type="PackedScene" uid="uid://ctj7ydqw2xfkb" path="res://UI/pause_menu/pause_menu.tscn" id="10_hve3p"]
+[ext_resource type="Texture2D" uid="uid://ds21atocqnwrv" path="res://Assets/World/CollectNew/coin.png" id="hud_coin"]
+[ext_resource type="Texture2D" uid="uid://bsolb7uftyi2e" path="res://Assets/World/CollectNew/crystal.png" id="hud_crystal"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_7sc4i"]
+blend_mode = 1
+light_mode = 1
+particles_animation = true
+particles_anim_h_frames = 8
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="Curve" id="Curve_80cx4"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.52859414, 1), -0.06445628, -0.06445628, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_e8heu"]
+offsets = PackedFloat32Array(0, 0.55672884, 1)
+colors = PackedColorArray(0.77254903, 0, 0, 1, 1, 0.7254902, 0, 1, 1, 1, 0, 1)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_iotsf"]
 size = Vector2(20, 94)
@@ -436,6 +455,21 @@ sources/0 = SubResource("TileSetAtlasSource_hve3p")
 [sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_mfdv2"]
 polygon = PackedVector2Array(-5680, 679, -5680, 721, 5761, 721, 5761, 678)
 
+[sub_resource type="Shader" id="Shader_hidden"]
+code = "shader_type canvas_item;
+void fragment() { COLOR.a = 0.0; }"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hidden"]
+shader = SubResource("Shader_hidden")
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hud_coin"]
+atlas = ExtResource("hud_coin")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hud_crystal"]
+atlas = ExtResource("hud_crystal")
+region = Rect2(0, 0, 96, 136)
+
 [sub_resource type="Animation" id="Animation_ryrav"]
 resource_name = "Day_text_fade"
 length = 3.0
@@ -476,6 +510,30 @@ _data = {
 [node name="Game" type="Node2D" unique_id=1452784681]
 script = ExtResource("1_ryrav")
 
+[node name="Sparkle" type="CPUParticles2D" parent="." unique_id=121688748]
+material = SubResource("CanvasItemMaterial_7sc4i")
+position = Vector2(0, 250)
+amount = 25
+texture = ExtResource("2_215e1")
+lifetime = 10.0
+emission_shape = 3
+emission_rect_extents = Vector2(3200, 150)
+direction = Vector2(1, 1)
+spread = 180.0
+gravity = Vector2(0, 0)
+initial_velocity_min = 5.0
+initial_velocity_max = 10.0
+angular_velocity_min = -0.5
+angular_velocity_max = 0.6
+linear_accel_min = -3.0
+linear_accel_max = 3.0
+radial_accel_min = -5.0
+radial_accel_max = 5.0
+scale_amount_min = 0.1
+scale_amount_max = 0.4
+scale_amount_curve = SubResource("Curve_80cx4")
+color_ramp = SubResource("Gradient_e8heu")
+
 [node name="Manager" type="Node2D" parent="." unique_id=1981384061]
 script = ExtResource("2_iotsf")
 
@@ -495,11 +553,13 @@ shape = SubResource("RectangleShape2D_iotsf")
 
 [node name="House" type="Node2D" parent="." unique_id=1880424299]
 
-[node name="MonsterHous" parent="House" unique_id=372626091 instance=ExtResource("3_mfdv2")]
+[node name="MonsterHouse" parent="House" unique_id=372626091 instance=ExtResource("3_mfdv2")]
 position = Vector2(-4700, 517)
+home_hearth = 2000
 
-[node name="MonsterHous2" parent="House" unique_id=1962548754 instance=ExtResource("3_mfdv2")]
+[node name="MonsterHouse2" parent="House" unique_id=1962548754 instance=ExtResource("3_mfdv2")]
 position = Vector2(4700, 517)
+home_hearth = 2000
 
 [node name="Shop" parent="House" unique_id=537439691 instance=ExtResource("3_j5wjh")]
 position = Vector2(0, 572)
@@ -529,17 +589,17 @@ respavn_mob = true
 [node name="Mushroom2" parent="Mobs" unique_id=957073848 instance=ExtResource("6_j5wjh")]
 position = Vector2(-1133, 626)
 
-[node name="Skeleton" parent="Mobs" unique_id=783640092 instance=ExtResource("6_iotsf")]
+[node name="Skeleton_r" parent="Mobs" unique_id=783640092 instance=ExtResource("6_iotsf")]
 position = Vector2(799.75, 618)
 respawnable = true
 
-[node name="Light" parent="Mobs/Skeleton" index="1" unique_id=869969175 groups=["entity_lights"]]
+[node name="Light" parent="Mobs/Skeleton_r" index="1" unique_id=869969175 groups=["entity_lights"]]
 
-[node name="Skeleton2" parent="Mobs" unique_id=53347741 instance=ExtResource("6_iotsf")]
+[node name="Skeleton_l" parent="Mobs" unique_id=53347741 instance=ExtResource("6_iotsf")]
 position = Vector2(-1042, 618)
 respawnable = true
 
-[node name="Light" parent="Mobs/Skeleton2" index="1" unique_id=869969175 groups=["entity_lights"]]
+[node name="Light" parent="Mobs/Skeleton_l" index="1" unique_id=869969175 groups=["entity_lights"]]
 
 [node name="TimerSpavn" type="Timer" parent="Mobs" unique_id=617145904]
 wait_time = 20.0
@@ -549,7 +609,10 @@ ignore_time_scale = true
 [node name="Player" type="Node2D" parent="." unique_id=687361506]
 
 [node name="Player" parent="Player" unique_id=1039878399 instance=ExtResource("3_eow3j")]
-position = Vector2(-0.25, 629)
+position = Vector2(0, 629)
+
+[node name="AnimatedSprite2D" parent="Player/Player" index="0" unique_id=1954888863]
+material = SubResource("ShaderMaterial_hidden")
 
 [node name="Light" parent="Player/Player" index="5" unique_id=1818159427 groups=["entity_lights"]]
 
@@ -582,12 +645,12 @@ size_flags_vertical = 0
 layout_mode = 2
 
 [node name="LevelLabel" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=2126511128]
-modulate = Color(0, 0, 0.976471, 0.780392)
+modulate = Color(0.55, 0.78, 1, 1)
 layout_mode = 2
 text = "День"
 
 [node name="LevelValue" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=1538337569]
-modulate = Color(0, 0.443137, 1, 1)
+modulate = Color(0.55, 0.78, 1, 1)
 layout_mode = 2
 text = "1"
 
@@ -595,10 +658,13 @@ text = "1"
 custom_minimum_size = Vector2(8, 0)
 layout_mode = 2
 
-[node name="GoldIcon" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=1556858419]
-modulate = Color(0.9, 0.7, 0, 1)
+[node name="GoldIcon" type="TextureRect" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=1556858419]
+custom_minimum_size = Vector2(26, 26)
 layout_mode = 2
-text = "💰 "
+size_flags_vertical = 4
+texture = SubResource("AtlasTexture_hud_coin")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="Gold" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=632900225]
 modulate = Color(1, 0.843, 0, 1)
@@ -609,10 +675,13 @@ text = "0"
 custom_minimum_size = Vector2(8, 0)
 layout_mode = 2
 
-[node name="DiamondIcon" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=111111001]
-modulate = Color(0.4, 0.8, 1, 1)
+[node name="DiamondIcon" type="TextureRect" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=111111001]
+custom_minimum_size = Vector2(22, 30)
 layout_mode = 2
-text = "💎 "
+size_flags_vertical = 4
+texture = SubResource("AtlasTexture_hud_crystal")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="Diamond" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=111111002]
 modulate = Color(0.2, 0.7, 1, 1)
@@ -689,6 +758,7 @@ text = "100"
 custom_minimum_size = Vector2(50, 24)
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 4
 value = 50.0
 show_percentage = false
 
@@ -697,23 +767,19 @@ custom_minimum_size = Vector2(6, 0)
 layout_mode = 2
 
 [node name="HeartBox" type="Control" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=318277263]
-custom_minimum_size = Vector2(28, 20)
+custom_minimum_size = Vector2(40, 34)
 layout_mode = 2
 
 [node name="HeartBG" type="TextureRect" parent="UI/HUD/MarginContainer/VBoxContainer/Row1/HeartBox" unique_id=846733102]
-modulate = Color(1.0327158, 0, 0, 0.6666667)
+custom_minimum_size = Vector2(40, 34)
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 1.0
-offset_top = 1.0
-offset_right = 25.0
-offset_bottom = 22.0
 grow_horizontal = 2
 grow_vertical = 2
-scale = Vector2(0.5, 0.5)
 texture = ExtResource("9_hve3p")
+expand_mode = 1
 stretch_mode = 5
 
 [node name="LivesCount" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer/Row1/HeartBox" unique_id=361158487]
@@ -801,15 +867,16 @@ autostart = true
 
 [connection signal="timeout" from="DayNight" to="." method="_on_day_night_timeout"]
 
-[editable path="House/MonsterHous2"]
+[editable path="House/MonsterHouse2"]
 [editable path="House/Shop"]
 [editable path="Mobs/Mushroom1"]
 [editable path="Mobs/Mushroom1/AtackDirection/DamageBox"]
 [editable path="Mobs/Mushroom2"]
 [editable path="Mobs/Mushroom2/AtackDirection/DamageBox"]
-[editable path="Mobs/Skeleton"]
-[editable path="Mobs/Skeleton/AtackDirection/DamageBox"]
-[editable path="Mobs/Skeleton2"]
-[editable path="Mobs/Skeleton2/AtackDirection/DamageBox"]
+[editable path="Mobs/Skeleton_r"]
+[editable path="Mobs/Skeleton_r/AtackDirection/DamageBox"]
+[editable path="Mobs/Skeleton_l"]
+[editable path="Mobs/Skeleton_l/AtackDirection/DamageBox"]
 [editable path="Player/Player"]
 [editable path="Player/Player/AtackDirection/DamageBox"]
+[editable path="UI/PauseMenu"]

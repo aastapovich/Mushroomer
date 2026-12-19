@@ -8,20 +8,33 @@ script = ExtResource("1_emhnf")
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=757568284]
 
 [node name="Start" type="Button" parent="CanvasLayer" unique_id=1404446692]
-offset_left = 516.44
+offset_left = 480.0
 offset_top = 223.0
-offset_right = 724.56
+offset_right = 760.0
 offset_bottom = 298.0
+focus_neighbor_bottom = NodePath("../Settings")
 theme_override_font_sizes/font_size = 48
-text = "Start"
+text = "Игра"
+
+[node name="Settings" type="Button" parent="CanvasLayer"]
+offset_left = 480.0
+offset_top = 309.0
+offset_right = 760.0
+offset_bottom = 384.0
+focus_neighbor_top = NodePath("../Start")
+focus_neighbor_bottom = NodePath("../Quit")
+theme_override_font_sizes/font_size = 48
+text = "Настройки"
 
 [node name="Quit" type="Button" parent="CanvasLayer" unique_id=1344608358]
-offset_left = 518.0
-offset_top = 309.0
-offset_right = 726.0
-offset_bottom = 384.0
+offset_left = 480.0
+offset_top = 395.0
+offset_right = 760.0
+offset_bottom = 470.0
+focus_neighbor_top = NodePath("../Settings")
 theme_override_font_sizes/font_size = 48
-text = "Quit"
+text = "Выход"
 
 [connection signal="pressed" from="CanvasLayer/Start" to="." method="_on_start_pressed"]
+[connection signal="pressed" from="CanvasLayer/Settings" to="." method="_on_settings_pressed"]
 [connection signal="pressed" from="CanvasLayer/Quit" to="." method="_on_quit_pressed"]

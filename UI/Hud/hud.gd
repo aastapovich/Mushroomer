@@ -1,5 +1,6 @@
 ## HUD: прогресс костей к переходу, здоровье, жизни, тачка, золото и уровень.
 ## Подписывается на Events-сигналы и обновляет UI-элементы при каждом изменении.
+class_name GameHUD
 extends CanvasLayer
 
 @onready var level_value       = $MarginContainer/VBoxContainer/Row1/LevelValue
@@ -12,6 +13,7 @@ extends CanvasLayer
 @onready var health_bar        = $MarginContainer/VBoxContainer/Row1/HealthBar
 @onready var health_text       = $MarginContainer/VBoxContainer/Row1/HpValue
 @onready var lives_text        = $MarginContainer/VBoxContainer/Row1/HeartBox/LivesCount
+@onready var heart             = $MarginContainer/VBoxContainer/Row1/HeartBox/HeartBG
 @onready var shop_bar          = $MarginContainer/VBoxContainer2/Row2/ShoptBar
 @onready var shop_health_text  = $MarginContainer/VBoxContainer2/Row2/ShopHealth
 
@@ -20,22 +22,187 @@ var diamond_count: int      = 0
 var killed_count: int       = 0
 var bones_bank_count: int   = 0
 var skill_count: int        = 0
+var tokens_count: int       = 0
 var skeleton_kill_count: int = 0  # для отсчёта каждых 10 скелетов
+var _hint_label: Label
+var _hint_tween: Tween
+var _boss_box: Control
+var _boss_bar: ProgressBar
+var _boss_trail: ProgressBar  # светлый след: сколько сняли последними ударами
+var _boss_value: Label
+var _boss_tween: Tween
+var _laser_label: Label
+var _heart_tween: Tween
+var _heart_lives: int  # сколько жизней было: сердечко бьётся, только когда их стало больше
 
 
 func _ready() -> void:
+	_outline_labels()
 	Signals.diamond_changed.connect(_on_diamond_changed)
 	Signals.gold_changed.connect(_on_gold_changed)
 	Signals.player_health_changed.connect(_on_health_changed)
 	Signals.player_died.connect(_on_died_changed)
+	Signals.life_fill_changed.connect(_on_life_fill_changed)
+	_setup_heart()
 	Signals.skeleton_killed.connect(_on_skeleton_killed)
 	Signals.mushroom_killed.connect(_on_mushroom_killed)
 	Signals.shop_health_progress.connect(_on_shop_hearth_changed)
+	Signals.boss_health_changed.connect(_on_boss_health_changed)
+	Signals.laser_changed.connect(_on_laser_changed)
+	Signals.tokens_changed.connect(_on_tokens_changed)
 	healt_recarge()
 
 func _on_diamond_changed(d_value: int) -> void:
 	diamond_count += d_value
 	diamond.text = str(diamond_count)
+
+func try_spend_diamond(cost: int = 1) -> bool:
+	if diamond_count < cost:
+		return false
+	diamond_count -= cost
+	diamond.text = str(diamond_count)
+	return true
+
+func try_spend_gold(cost: int) -> bool:
+	if gold_count < cost:
+		return false
+	gold_count -= cost
+	gold.text = str(gold_count)
+	return true
+
+func _on_tokens_changed(t_value: int) -> void:
+	tokens_count += t_value
+	tokens.text = str(tokens_count)
+
+func try_spend_tokens(cost: int) -> bool:
+	if tokens_count < cost:
+		return false
+	tokens_count -= cost
+	tokens.text = str(tokens_count)
+	return true
+
+func try_spend_bones(cost: int) -> bool:
+	if bones_bank_count < cost:
+		return false
+	bones_bank_count -= cost
+	bones_bank.text = str(bones_bank_count)
+	return true
+
+func try_spend_skill(cost: int) -> bool:
+	if skill_count < cost:
+		return false
+	skill_count -= cost
+	skill.text = str(skill_count)
+	return true
+
+## Значок лазера рядом со звёздами: скрыт без дара, тусклый без заряда
+func _on_laser_changed(unlocked: bool, charged: bool, spare: int) -> void:
+	if not _laser_label:
+		_laser_label = Label.new()
+		skill.add_sibling(_laser_label)
+	_laser_label.text = "  ⚡ E" + (" +%d" % spare if spare > 0 else "")
+	_laser_label.visible = unlocked
+	_laser_label.modulate = Color(0.4, 0.9, 1.0) if charged or spare > 0 else Color(0.5, 0.5, 0.5, 0.5)
+
+## Большая полоса босса сверху: появляется с боссом, прячется, когда здоровье 0
+func _on_boss_health_changed(value: int, max_value: int) -> void:
+	if not _boss_box:
+		_build_boss_bar()
+	var fresh := not _boss_box.visible
+	_boss_box.visible = value > 0
+	_boss_bar.max_value = max_value
+	_boss_trail.max_value = max_value
+	_boss_bar.value = value
+	_boss_value.text = "%d / %d" % [value, max_value]
+	if _boss_tween:
+		_boss_tween.kill()
+	if fresh or value > _boss_trail.value:
+		_boss_trail.value = value
+		return
+	_boss_tween = create_tween()
+	_boss_tween.tween_interval(0.35)
+	_boss_tween.tween_property(_boss_trail, "value", value, 0.45)
+
+func _build_boss_bar() -> void:
+	_boss_box = Control.new()
+	_boss_box.visible = false
+	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_boss_box)
+	_boss_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_boss_box.offset_left = -420.0
+	_boss_box.offset_right = 420.0
+	_boss_box.offset_top = 84.0
+	_boss_box.offset_bottom = 118.0
+	_boss_trail = _add_boss_layer(_boss_style(Color(0.05, 0.02, 0.03, 0.9)), _boss_style(Color(1.0, 0.85, 0.55)))
+	_boss_bar = _add_boss_layer(StyleBoxEmpty.new(), _boss_style(Color(0.78, 0.1, 0.08)))
+	# Засечка посередине: здесь Король впадает в ярость
+	var mark := ColorRect.new()
+	mark.color = Color(0.78, 0.58, 0.22, 0.8)
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_box.add_child(mark)
+	mark.position = Vector2(419, 3)
+	mark.size = Vector2(2, 28)
+	var frame := _boss_style(Color.TRANSPARENT)
+	frame.border_color = Color(0.78, 0.58, 0.22)
+	frame.set_border_width_all(3)
+	var border := Panel.new()
+	border.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	border.add_theme_stylebox_override("panel", frame)
+	_boss_box.add_child(border)
+	border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var title := _add_boss_label(26, Color(1.0, 0.85, 0.45))
+	title.text = "👑 Король скелетов 👑"
+	title.offset_top = -38.0
+	title.offset_bottom = -36.0
+	_boss_value = _add_boss_label(18, Color(1.0, 0.95, 0.9))
+
+func _boss_style(color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(6)
+	return style
+
+func _add_boss_layer(back: StyleBox, fill: StyleBox) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.step = 0.0
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override("background", back)
+	bar.add_theme_stylebox_override("fill", fill)
+	_boss_box.add_child(bar)
+	bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return bar
+
+func _add_boss_label(font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", Color(0.05, 0.0, 0.0))
+	label.add_theme_constant_override("outline_size", 7)
+	_boss_box.add_child(label)
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return label
+## Короткая подсказка под верхней строкой HUD
+func hint(text: String) -> void:
+	if not _hint_label:
+		_hint_label = Label.new()
+		_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hint_label.add_theme_font_size_override("font_size", 28)
+		add_child(_hint_label)
+		_hint_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		_hint_label.position.y = 95.0
+	_hint_label.position.y = 130.0 if _boss_box and _boss_box.visible else 95.0  # не под полосой босса
+	_hint_label.text = text
+	_hint_label.modulate.a = 1.0
+	if _hint_tween:
+		_hint_tween.kill()
+	_hint_tween = create_tween()
+	_hint_tween.tween_interval(1.2)
+	_hint_tween.tween_property(_hint_label, "modulate:a", 0.0, 0.5)
 
 func _on_gold_changed(g_value: int) -> void:
 	gold_count += g_value
@@ -49,6 +216,7 @@ func _shop_hearth(sh_value):
 	shop_bar.value = sh_value
 
 func _on_died_changed(di_value: int) -> void:
+	_on_life_fill_changed(Signals.player.life_fill)
 	if di_value == 0:
 		lives_text.text = ""
 	else:
@@ -83,7 +251,58 @@ func healt_recarge():
 	health_bar.value = value
 	health_text.text = str(value)
 	var s_value = Signals.shop.health
-	shop_bar.max_value = s_value
+	shop_bar.max_value = Signals.shop.max_value_health  # не текущее: иначе после потери жизни полоса кажется полной
 	shop_bar.value = s_value
 	shop_health_text.text = str(s_value)
 	
+func load_state(data: Dictionary) -> void:
+	gold_count       = data.get("gold",       0)
+	diamond_count    = data.get("diamond",    0)
+	killed_count     = data.get("killed",     0)
+	bones_bank_count = data.get("bones_bank", 0)
+	skill_count      = data.get("skill",      0)
+	tokens_count     = data.get("tokens",     0)
+	tokens.text      = str(tokens_count)
+
+	gold.text        = str(gold_count)
+	diamond.text     = str(diamond_count)
+	killed.text      = str(killed_count)
+	bones_bank.text  = str(bones_bank_count)
+	skill.text       = str(skill_count)
+
+# ─── Сердечко-стакан ─────────────────────────────────────────────────────────
+
+func _setup_heart() -> void:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://UI/Hud/heart_fill.gdshader")
+	heart.material = material
+	heart.pivot_offset = heart.custom_minimum_size / 2.0
+	_set_heart_level(0.0)
+	_heart_lives = Signals.player.lives
+
+func _set_heart_level(level: float) -> void:
+	heart.material.set_shader_parameter("level", level)
+
+## Плавно доливает сердечко. Новая жизнь: наполняется доверху, бьётся и пустеет
+func _on_life_fill_changed(fill: float) -> void:
+	var now: float = heart.material.get_shader_parameter("level")
+	if _heart_tween:
+		_heart_tween.kill()
+	heart.scale = Vector2.ONE
+	_heart_tween = create_tween()
+	if Signals.player.lives > _heart_lives:
+		_heart_tween.tween_method(_set_heart_level, now, 1.0, 0.3)
+		_heart_tween.tween_property(heart, "scale", Vector2.ONE * 1.35, 0.15)
+		_heart_tween.tween_property(heart, "scale", Vector2.ONE, 0.25)
+		now = 1.0
+	_heart_lives = Signals.player.lives
+	if Signals.player.lives >= Signals.player.max_lives:
+		fill = 1.0  # жизней максимум — сердечко остаётся полным
+	_heart_tween.tween_method(_set_heart_level, now, fill, 0.6)
+
+# Тёмная обводка: мелкие цифры читаются и на дневном небе, и на ночном лесу
+func _outline_labels() -> void:
+	var style := Theme.new()
+	style.set_constant("outline_size", "Label", 5)
+	style.set_color("font_outline_color", "Label", Color(0.02, 0.03, 0.06, 0.9))
+	$MarginContainer.theme = style

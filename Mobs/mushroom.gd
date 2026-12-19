@@ -1,12 +1,13 @@
 extends CharacterBody2D
 
 @export var speed: float = 80.0          ## Скорость Моба
-@export var damage: int = 20             ## Наносимый урон
+@export var damage: int = 15             ## Наносимый урон
 @export var patrol_range: float = 450.0  ## Патрулируемая бласть
 @export var recover_time: float = 0.3    ## Время следующей атаки
 @export var pause_respawn: float = 2.0    ## Пауза перед респавном Моба
 @export var gold_coin_count: int = 5     ## Количество выпадающих монет
 @export var diamond_coin_count: int = 1  ## Количество выпадающих алмазов
+@export_range(0.0, 1.0, 0.01) var heart_chance: float = 0.12  ## Шанс уронить сердечко
 @export var respavn_mob: bool = false    ## Место спауна Моба
 
 @onready var disable_hit_box = $AtackDirection/DamageBox/HitBox/CollisionHitBox
@@ -29,6 +30,8 @@ var player_on_collision: bool = false
 var player_on_atack: bool = false
 var spavn_position_x: float = 750.0
 var spavn_position_y: float = 625.0
+var rebound: int = 200 # дальность отскока при получении урона
+var _held: bool = false # герой бьёт серией: гриб стоит под мечом, отлетит после последнего удара
 
 func _ready() -> void:
 	home_origin = position.x
@@ -36,7 +39,7 @@ func _ready() -> void:
 	flip_light.add_to_group("entity_lights")
 	state = State.DUTY
 	disable_hit_box.set_deferred("disabled", true)
-
+	self.modulate.a = 1.0 # Убираем прозрачность
 
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
@@ -66,6 +69,11 @@ func _physics_process(delta: float) -> void:
 			var dir := _dir_to_player()
 			_apply_dir(dir)
 			velocity.x = dir * speed
+		State.DAMAGE:
+			# velocity управляется tween-ом из damage_animation()
+			if _held and not _hero_swings():
+				_held = false
+				_enter_damage()
 		_:
 			velocity.x = 0.0
 
@@ -150,9 +158,14 @@ func _enter_recover() -> void:
 
 
 func _enter_damage() -> void:
-	animation.play("Damage")
+	_held = _combo_goes_on()
+	if _held:
+		velocity.x = 0.0
+	else:
+		damage_animation()
+	_play_damage.call_deferred()  # не сразу: удар приходит посреди расчёта физики
 	await animation.animation_finished
-	if state != State.DAMAGE:
+	if state != State.DAMAGE or _held:
 		return
 	if player_on_atack:
 		state = State.ATTACK
@@ -162,12 +175,20 @@ func _enter_damage() -> void:
 		state = State.DUTY
 
 
+# Новый удар начинает оглушение сначала, иначе отскок обрывается
+func _play_damage() -> void:
+	if state == State.DAMAGE:
+		animation.play("Damage")
+		animation.seek(0.0)
+
+
 func _enter_death() -> void:
 	disable_hit_box.set_deferred("disabled", true)
 	animation.play("Death")
 	await animation.animation_finished
 	Gold.spawn(get_parent(), global_position, gold_coin_count, 280.0, 480.0)
 	Diamond.spawn(get_parent(), global_position, diamond_coin_count, 120.0, 580.0)
+	Heart.try_drop(get_parent(), global_position, heart_chance)
 	Signals.mushroom_killed.emit()
 	await get_tree().create_timer(pause_respawn).timeout
 	_respawn()
@@ -200,17 +221,11 @@ func _on_hit_box_area_entered(area: Area2D) -> void:
 	# area = Enemy HurtBox -> DamageBox -> AtackDirection -> Player
 	var target = area.get_parent().get_parent().get_parent()
 	if target.has_method("take_damage"):
-		target.take_damage(damage)
-
-	#var target = area.owner
-	#if target and target.has_method("take_damage"):
-		#target.take_damage(damage)
-
+		target.take_damage(roundi(damage * Global.difficulty), global_position.x)
 
 func _on_mob_health_damage_received() -> void:
 	if state != State.DEATH:
 		state = State.DAMAGE
-
 
 func _on_mob_health_no_health() -> void:
 	if state != State.DEATH:
@@ -241,3 +256,19 @@ func _on_chase_body_exited(_body: Node2D) -> void:
 	player_on_atack = false
 	if state not in [State.DAMAGE, State.DEATH]:
 		state = State.RETURN
+
+# Первый и второй удары серии: за ними может прийти следующий. Третий отбрасывает сразу
+func _combo_goes_on() -> bool:
+	var p = Signals.player
+	return is_instance_valid(p) and p.state in [p.ATTACK, p.ATTACK1]
+
+func _hero_swings() -> bool:
+	var p = Signals.player
+	return is_instance_valid(p) and p.state in [p.ATTACK, p.ATTACK1, p.ATTACK2]
+
+func damage_animation():
+	var dir := _dir_to_player()
+	velocity.x = -dir * rebound  # отскок в противоположную от игрока сторону
+	
+	var tween = get_tree().create_tween()
+	tween.tween_property(self, "velocity:x", 0.0, 0.4)

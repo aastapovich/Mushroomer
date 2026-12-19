@@ -1,70 +1,73 @@
 [gd_scene format=3 uid="uid://c504053xrmnbe"]
 
-[ext_resource type="Texture2D" uid="uid://btfta5nu3coko" path="res://Assets/World/Collect/diamond_mid.png" id="1_2f22q"]
+[ext_resource type="Texture2D" path="res://Assets/World/CollectNew/crystal.png" id="1_2f22q"]
 [ext_resource type="Script" uid="uid://dqe22m4hfan31" path="res://Collect/diamond.gd" id="1_de3qh"]
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_duyh7"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_0"]
 atlas = ExtResource("1_2f22q")
-region = Rect2(0, 0, 220, 317)
+region = Rect2(0, 0, 96, 136)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_so1vb"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_1"]
 atlas = ExtResource("1_2f22q")
-region = Rect2(220, 0, 220, 317)
+region = Rect2(96, 0, 96, 136)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_8pljl"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_2"]
 atlas = ExtResource("1_2f22q")
-region = Rect2(440, 0, 220, 317)
+region = Rect2(192, 0, 96, 136)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_f8e0a"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_3"]
 atlas = ExtResource("1_2f22q")
-region = Rect2(660, 0, 220, 317)
+region = Rect2(288, 0, 96, 136)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_3lkmf"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_4"]
 atlas = ExtResource("1_2f22q")
-region = Rect2(0, 317, 220, 317)
+region = Rect2(384, 0, 96, 136)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_fr1ga"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_5"]
 atlas = ExtResource("1_2f22q")
-region = Rect2(220, 317, 220, 317)
+region = Rect2(480, 0, 96, 136)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_cp6mb"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_6"]
 atlas = ExtResource("1_2f22q")
-region = Rect2(440, 317, 220, 317)
+region = Rect2(576, 0, 96, 136)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_e1nws"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_7"]
 atlas = ExtResource("1_2f22q")
-region = Rect2(660, 317, 220, 317)
+region = Rect2(672, 0, 96, 136)
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_glow"]
+light_mode = 1
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_xbty7"]
 animations = [{
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_duyh7")
+"texture": SubResource("AtlasTexture_0")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_so1vb")
+"texture": SubResource("AtlasTexture_1")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_8pljl")
+"texture": SubResource("AtlasTexture_2")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_f8e0a")
+"texture": SubResource("AtlasTexture_3")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_3lkmf")
+"texture": SubResource("AtlasTexture_4")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_fr1ga")
+"texture": SubResource("AtlasTexture_5")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_cp6mb")
+"texture": SubResource("AtlasTexture_6")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_e1nws")
+"texture": SubResource("AtlasTexture_7")
 }],
 "loop": true,
 "name": &"default",
-"speed": 5.0
+"speed": 8.0
 }]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_de3qh"]
@@ -79,9 +82,10 @@ collision_layer = 0
 script = ExtResource("1_de3qh")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1063105390]
-scale = Vector2(0.15454547, 0.15454552)
+material = SubResource("CanvasItemMaterial_glow")
+scale = Vector2(0.4, 0.4)
 sprite_frames = SubResource("SpriteFrames_xbty7")
-frame_progress = 0.058939483
+autoplay = "default"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1558274692]
 shape = SubResource("CapsuleShape2D_de3qh")

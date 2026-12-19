@@ -1,0 +1,38 @@
+﻿ЗВУКИ MUSHROOMER — КАК ЗАМЕНИТЬ
+
+1. Положи свой файл в папку «Звуки» или «Музыка» с ТЕМ ЖЕ именем.
+   Подходят wav, ogg и mp3.
+2. Если расширение другое (был .wav, стал .mp3) — старый файл удали.
+3. Открой Godot: он сам подхватит новый файл.
+
+Громкость каждого звука — в начале файла Globals/sounds.gd.
+
+ЧТО ГДЕ ЗВУЧИТ
+  Меч_взмах_1            первый удар
+  Меч_взмах_2            второй удар серии
+  Меч_взмах_3            третий удар серии (два взмаха подряд)
+  Меч_попадание          меч попал по врагу или по дереву дома
+  Щит                    щит принял удар
+  Скольжение             подкат
+  Скелет_гибель          скелет рассыпался
+  Монета                 подобрал монету (алмаз — этот же звук, только выше)
+  Магический_шар         выстрел шаром
+  Удар_по_лавке          скелет или Король бьёт лавку
+  Ночной_лес             сверчки вечером и ночью
+  Музыка_день            меню и день
+  Музыка_ночная_осада    пока не отбита ночная волна
+  Музыка_Король          бой с Королём
+
+АВТОРЫ (OpenGameArt.org, лицензия CC0 — можно использовать свободно)
+  Меч_взмах_1, 3         artisticdude      opengameart.org/content/swishes-sound-pack
+  Меч_взмах_2, 3         artisticdude      opengameart.org/content/rpg-sound-pack
+  Монета                 artisticdude      opengameart.org/content/rpg-sound-pack
+  Меч_попадание          rubberduck        opengameart.org/content/80-cc0-rpg-sfx
+  Магический_шар         rubberduck        opengameart.org/content/80-cc0-rpg-sfx
+  Щит, Удар_по_лавке     rubberduck        opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+  Скелет_гибель          Colodical         opengameart.org/content/skeletonsfxshortpack
+  Скольжение             AntumDeluge       opengameart.org/content/scrapes
+  Ночной_лес             syncopika         opengameart.org/content/cricket-sounds
+  Музыка_день            cynicmusic        opengameart.org/content/dark-forest-theme
+  Музыка_ночная_осада    Emma_MA           opengameart.org/content/determined-pursuit-epic-orchestra-loop
+  Музыка_Король          Juhani Junkala (SubspaceAudio)  opengameart.org/content/boss-battle-music

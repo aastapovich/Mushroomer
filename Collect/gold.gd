@@ -32,6 +32,7 @@ func gold_out() -> void:
 
 func _on_picup_area_body_entered(_body: Node2D) -> void:
 	Signals.gold_changed.emit(value)
+	Sounds.play("Монета", global_position)
 	gold_out()
 
 # Спаун группы монет из любого моба

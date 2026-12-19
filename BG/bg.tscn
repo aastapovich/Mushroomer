@@ -1,17 +1,21 @@
 [gd_scene format=3 uid="uid://c26wptxf3ctp5"]
 
-[ext_resource type="Texture2D" uid="uid://ckhgm23jjohfm" path="res://Assets/World/Background/Background layers/Layer_0011_0.png" id="1_kjpld"]
-[ext_resource type="Texture2D" uid="uid://bt3ivv01clyaf" path="res://Assets/World/Background/Background layers/Layer_0010_1.png" id="2_ft7a8"]
-[ext_resource type="Texture2D" uid="uid://juin8s50dcto" path="res://Assets/World/Background/Background layers/Layer_0009_2.png" id="3_u25vp"]
-[ext_resource type="Texture2D" uid="uid://bseetrrakiu24" path="res://Assets/World/Background/Background layers/Layer_0008_3.png" id="4_gu4f6"]
-[ext_resource type="Texture2D" uid="uid://bdiqxhccrqh5e" path="res://Assets/World/Background/Background layers/Layer_0007_Lights.png" id="5_1occe"]
-[ext_resource type="Texture2D" uid="uid://b1qg5pfxny5rx" path="res://Assets/World/Background/Background layers/Layer_0006_4.png" id="6_wfk6n"]
-[ext_resource type="Texture2D" uid="uid://1dy5pe5yq2os" path="res://Assets/World/Background/Background layers/Layer_0005_5.png" id="7_54v48"]
-[ext_resource type="Texture2D" uid="uid://cx6n5kjtm2oe4" path="res://Assets/World/Background/Background layers/Layer_0004_Lights.png" id="8_dsce7"]
-[ext_resource type="Texture2D" uid="uid://b0aw3yi2yy5b3" path="res://Assets/World/Background/Background layers/Layer_0003_6.png" id="9_ykb25"]
-[ext_resource type="Texture2D" uid="uid://dcw2hab1vsiof" path="res://Assets/World/Background/Background layers/Layer_0002_7.png" id="10_yco2i"]
-[ext_resource type="Texture2D" uid="uid://rsuhfmdh1lwn" path="res://Assets/World/Background/Background layers/Layer_0001_8.png" id="11_ft7a8"]
-[ext_resource type="Texture2D" uid="uid://b41jxun8e36bt" path="res://Assets/World/Background/Background layers/Layer_0000_9.png" id="12_u25vp"]
+[ext_resource type="Texture2D" uid="uid://hahlwlak06pm" path="res://Assets/World/Forest/layer_00.png" id="1_kjpld"]
+[ext_resource type="Texture2D" uid="uid://cdmvnq0clmsqy" path="res://Assets/World/Forest/layer_01.png" id="2_ft7a8"]
+[ext_resource type="Texture2D" uid="uid://cebfpq3l2qcgi" path="res://Assets/World/Forest/layer_02.png" id="3_u25vp"]
+[ext_resource type="Texture2D" uid="uid://bhytcc1q4ugw8" path="res://Assets/World/Forest/layer_03.png" id="4_gu4f6"]
+[ext_resource type="Texture2D" uid="uid://cmbinmahfyjq0" path="res://Assets/World/Forest/layer_04.png" id="5_1occe"]
+[ext_resource type="Texture2D" uid="uid://da58p6qjeta60" path="res://Assets/World/Forest/layer_05.png" id="6_wfk6n"]
+[ext_resource type="Texture2D" uid="uid://e6ftu7jf3ynb" path="res://Assets/World/Forest/layer_06.png" id="7_54v48"]
+[ext_resource type="Texture2D" uid="uid://yq6306xmu0oe" path="res://Assets/World/Forest/layer_07.png" id="8_dsce7"]
+[ext_resource type="Texture2D" uid="uid://dom3mtjhd23fh" path="res://Assets/World/Forest/layer_08.png" id="9_ykb25"]
+[ext_resource type="Texture2D" uid="uid://deh7phneqbir3" path="res://Assets/World/Forest/layer_09.png" id="10_yco2i"]
+[ext_resource type="Texture2D" uid="uid://cds10xwti7dib" path="res://Assets/World/Forest/layer_10.png" id="11_ft7a8"]
+[ext_resource type="Texture2D" uid="uid://b8wgbkbbow3d8" path="res://Assets/World/Forest/layer_11.png" id="12_u25vp"]
+[ext_resource type="Texture2D" uid="uid://cwua4j67omxfk" path="res://Assets/World/Forest/moon.png" id="13_moon"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_glow"]
+light_mode = 1
 
 [node name="BG" type="Parallax2D" unique_id=816353588]
 scroll_scale = Vector2(0, 0)
@@ -19,14 +23,20 @@ repeat_size = Vector2(1280, 0)
 
 [node name="Layer_0" type="Parallax2D" parent="." unique_id=1088215322]
 z_index = -10
-scroll_scale = Vector2(0.1, 0.1)
+scroll_scale = Vector2(0.02, 0.02)
 repeat_size = Vector2(1280, 0)
 follow_viewport = false
 
 [node name="Sprite2D" type="Sprite2D" parent="Layer_0" unique_id=344242855]
 position = Vector2(0, -247)
-scale = Vector2(1.38, 1.22)
 texture = ExtResource("1_kjpld")
+centered = false
+
+[node name="Moon" type="Sprite2D" parent="Layer_0" unique_id=207293693]
+modulate = Color(0.85, 0.85, 0.85, 1)
+material = SubResource("CanvasItemMaterial_glow")
+position = Vector2(-228, -354)
+texture = ExtResource("13_moon")
 centered = false
 
 [node name="Layer_1" type="Parallax2D" parent="." unique_id=1246401604]
@@ -37,7 +47,6 @@ follow_viewport = false
 
 [node name="Sprite2D" type="Sprite2D" parent="Layer_1" unique_id=559252423]
 position = Vector2(0, -247)
-scale = Vector2(1.38, 1.22)
 texture = ExtResource("2_ft7a8")
 centered = false
 
@@ -49,7 +58,6 @@ follow_viewport = false
 
 [node name="Sprite2D" type="Sprite2D" parent="Layer_2" unique_id=1855318771]
 position = Vector2(0, -247)
-scale = Vector2(1.38, 1.22)
 texture = ExtResource("3_u25vp")
 centered = false
 
@@ -61,7 +69,6 @@ follow_viewport = false
 
 [node name="Sprite2D" type="Sprite2D" parent="Layer_3" unique_id=1648328903]
 position = Vector2(0, -247)
-scale = Vector2(1.38, 1.22)
 texture = ExtResource("4_gu4f6")
 centered = false
 
@@ -72,8 +79,8 @@ repeat_size = Vector2(1280, 0)
 follow_viewport = false
 
 [node name="Light_1" type="Sprite2D" parent="Layer_4" unique_id=605654012 groups=["bg_lights"]]
+material = SubResource("CanvasItemMaterial_glow")
 position = Vector2(0, -247)
-scale = Vector2(1.38, 1.22)
 texture = ExtResource("5_1occe")
 centered = false
 
@@ -85,7 +92,6 @@ follow_viewport = false
 
 [node name="Sprite2D" type="Sprite2D" parent="Layer_5" unique_id=269593618]
 position = Vector2(0, -247)
-scale = Vector2(1.38, 1.22)
 texture = ExtResource("6_wfk6n")
 centered = false
 
@@ -97,7 +103,6 @@ follow_viewport = false
 
 [node name="Sprite2D" type="Sprite2D" parent="Layer_6" unique_id=451254195]
 position = Vector2(0, -247)
-scale = Vector2(1.38, 1.22)
 texture = ExtResource("7_54v48")
 centered = false
 
@@ -109,8 +114,8 @@ follow_viewport = false
 
 [node name="Light_1" type="Sprite2D" parent="Layer_7" unique_id=38135569 groups=["bg_lights"]]
 modulate = Color(1, 1, 1, 0.47058824)
+material = SubResource("CanvasItemMaterial_glow")
 position = Vector2(0, -247)
-scale = Vector2(1.38, 1.22)
 texture = ExtResource("8_dsce7")
 centered = false
 
@@ -122,7 +127,6 @@ follow_viewport = false
 
 [node name="Sprite2D" type="Sprite2D" parent="Layer_8" unique_id=2144315920]
 position = Vector2(0, -247)
-scale = Vector2(1.38, 1.22)
 texture = ExtResource("9_ykb25")
 centered = false
 
@@ -133,7 +137,6 @@ follow_viewport = false
 
 [node name="Sprite2D" type="Sprite2D" parent="Layer_9" unique_id=1856506430]
 position = Vector2(0, -247)
-scale = Vector2(1.38, 1.22)
 texture = ExtResource("10_yco2i")
 centered = false
 
@@ -145,7 +148,6 @@ follow_viewport = false
 
 [node name="Sprite2D" type="Sprite2D" parent="Layer_10" unique_id=2100315276]
 position = Vector2(0, -247)
-scale = Vector2(1.38, 1.22)
 texture = ExtResource("11_ft7a8")
 centered = false
 
@@ -157,6 +159,5 @@ follow_viewport = false
 
 [node name="Sprite2D" type="Sprite2D" parent="Layer_11" unique_id=1893902355]
 position = Vector2(0, -247)
-scale = Vector2(1.38, 1.22)
 texture = ExtResource("12_u25vp")
 centered = false
