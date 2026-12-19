@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://f5bgoxg5gdag"
+path="res://.godot/imported/Алмаз_вар6.wav-376d36d9d5ac57b7b13e1af90445b45a.sample"
+
+[deps]
+
+source_file="res://Assets/Sound/Монеты и алмазы/Алмаз_вар6.wav"
+dest_files=["res://.godot/imported/Алмаз_вар6.wav-376d36d9d5ac57b7b13e1af90445b45a.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

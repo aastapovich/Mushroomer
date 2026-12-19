@@ -5,7 +5,8 @@ extends Node
 ## Сделать тише или громче: число в децибелах ниже (минус — тише, -6 — примерно вдвое).
 ## Сыграть из любого места: Sounds.play("Монета", global_position)
 
-# Громкость каждого звука, дБ. Файла нет — просто тишина, игра не сломается
+# Громкость каждого звука, дБ. Файла нет — просто тишина, игра не сломается.
+# Каких файлов не хватает, игра пишет при запуске в «Вывод» редактора
 const VOLUME := {
 	"Меч_взмах_1": -8.0,          # первый удар серии
 	"Меч_взмах_2": -5.0,          # второй
@@ -17,18 +18,51 @@ const VOLUME := {
 	"Монета": -7.0,
 	"Магический_шар": 14.0,
 	"Удар_по_лавке": -4.0,
+	"Меч_достаёт": -8.0,          # первый удар после затишья
+	"Шаг_трава": -11.0,
+	"Шаг_земля": -11.0,           # у лавки, где вытоптано
+	"Шаг_скелет": -14.0,
+	"Шаг_Король": -10.0,
+	"Скелет_ранен": -3.0,
+	"Герой_ранен": -6.0,
+	"Герой_гибель": -4.0,
+	"Король_рёв": -3.0,           # вышел на бой или впал в ярость
+	"Король_чих": -5.0,
+	"Король_удар": -7.0,
+	"Король_гибель": -3.0,
+	"Гриб_атака": -5.0,
+	"Гриб_ранен": -5.0,
+	"Гриб_гибель": -4.0,
+	"Паук_шорох": -12.0,
+	"Паук_укус": -6.0,
+	"Паук_гибель": -7.0,
+	"Бомба_выстрел": -4.0,
+	"Бомба_взрыв": -3.0,
+	"Дом_ранен": -4.0,
+	"Дом_рушится": -3.0,
+	"Лавка_разрушена": -3.0,
+	"Лазер": -5.0,
+	"Алмаз": -6.0,                # нет файла — звучит «Монета», только выше
+	"Сердечко": -6.0,
+	"Новая_жизнь": -6.0,
+	"Покупка": -7.0,
+	"Отказ": -8.0,
+	"Кнопка_нажата": -8.0,
+	"Кнопка_выбор": -8.0,
 	"Ночной_лес": 12.0,
 	"Музыка_день": -8.0,
 	"Музыка_ночная_осада": -10.0,
 	"Музыка_Король": -15.0,
 }
 # Какой ползунок в настройках чем управляет. Остальные короткие звуки — «Звуки» (бой)
-const EFFECTS := ["Монета", "Магический_шар"]
+const EFFECTS := ["Монета", "Алмаз", "Магический_шар", "Лазер", "Сердечко", "Новая_жизнь",
+	"Покупка", "Отказ", "Кнопка_нажата", "Кнопка_выбор"]
 const BUSES := ["Общий", "Музыка", "Звуки", "Эффекты", "Окружение"]
 const MAX_LEVEL := 10
 const DEFAULT_LEVEL := 8         # общий уровень сначала 10
 const FOLDERS := ["res://Assets/Sound/Звуки/", "res://Assets/Sound/Музыка/"]
 const TYPES := [".wav", ".ogg", ".mp3"]
+const UI_PLAYERS := 4            # звуков без места на карте (кнопки, торговля, рёв) сразу
 const PLAYERS := 20              # сколько звуков может звучать сразу
 const SAME_MAX := 4              # из них одинаковых: толпа скелетов не превращается в кашу
 const SAME_GAP := 0.05           # одинаковые звуки не чаще (сек)
@@ -36,11 +70,14 @@ const HEARING := 2200.0          # дальше этого расстояния 
 const FADE := 2.0                # за сколько секунд музыка сменяется
 const SILENT := -60.0
 const SETTINGS := "user://settings.cfg"
+const OWN_SOUND := "own_sound"   # метка кнопки, у которой свой звук вместо «Кнопка_нажата»
+const FOCUS_KEYS := ["ui_up", "ui_down", "ui_left", "ui_right", "ui_focus_next", "ui_focus_prev"]
 
 static var _self: Sounds
 
 var _streams := {}
 var _pool: Array[AudioStreamPlayer2D] = []
+var _ui_pool: Array[AudioStreamPlayer] = []
 var _last := {}                  # имя -> когда играли в последний раз
 var _music: AudioStreamPlayer
 var _old_music: AudioStreamPlayer
@@ -60,8 +97,14 @@ func _enter_tree() -> void:
 		if AudioServer.get_bus_index(bus) < 0:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+	var missing: Array[String] = []
 	for sound in VOLUME:
 		_streams[sound] = _find(sound)
+		if _streams[sound] == null:
+			missing.append(sound)
+	if OS.is_debug_build() and not missing.is_empty():
+		print("Звуки без файла (молчат): ", ", ".join(missing))
+	get_tree().node_added.connect(_on_node_added)
 	for i in PLAYERS:
 		var player := AudioStreamPlayer2D.new()
 		player.bus = "Звуки"
@@ -70,6 +113,8 @@ func _enter_tree() -> void:
 		player.panning_strength = 0.8
 		add_child(player)
 		_pool.append(player)
+	for i in UI_PLAYERS:
+		_ui_pool.append(_add_player("Звуки"))
 	_music = _add_player("Музыка")
 	_old_music = _add_player("Музыка")
 	_ambient = _add_player("Окружение")
@@ -94,7 +139,6 @@ func _find(sound: String) -> AudioStream:
 		for type in TYPES:
 			if ResourceLoader.exists(folder + sound + type):
 				return load(folder + sound + type)
-	push_warning("Нет звука: %s" % sound)
 	return null
 
 # ─── Короткие звуки ──────────────────────────────────────────────────────────
@@ -125,6 +169,45 @@ func _play(sound: String, at: Vector2, spread: float, pitch: float) -> void:
 	free.volume_db = VOLUME[sound]
 	free.pitch_scale = pitch * randf_range(1.0 - spread, 1.0 + spread)
 	free.play()
+
+## Есть ли файл этого звука
+static func has(sound: String) -> bool:
+	return _self != null and _self._streams.get(sound) != null
+
+## Звук без места на карте: слышно одинаково откуда угодно, в том числе на паузе
+static func ui(sound: String) -> void:
+	if _self:
+		_self._play_ui(sound)
+
+func _play_ui(sound: String) -> void:
+	var stream: AudioStream = _streams.get(sound)
+	if stream == null:
+		return
+	for player in _ui_pool:
+		if not player.playing:
+			player.stream = stream
+			player.bus = _bus_of(sound)
+			player.volume_db = VOLUME[sound]
+			player.play()
+			return
+
+# ─── Кнопки: озвучиваются сами, даже созданные на ходу ───────────────────────
+
+func _on_node_added(node: Node) -> void:
+	if not node is BaseButton or node.pressed.is_connected(_on_button_pressed):
+		return
+	node.pressed.connect(_on_button_pressed.bind(node))
+	node.focus_entered.connect(_on_button_focused)
+	node.mouse_entered.connect(ui.bind("Кнопка_выбор"))
+
+func _on_button_pressed(button: BaseButton) -> void:
+	if not button.has_meta(OWN_SOUND):
+		ui("Кнопка_нажата")
+
+# Фокус ставит и сама игра, когда открывает меню, — это не выбор игрока
+func _on_button_focused() -> void:
+	if FOCUS_KEYS.any(func(key): return Input.is_action_pressed(key)):
+		ui("Кнопка_выбор")
 
 func _bus_of(sound: String) -> String:
 	if sound == "Ночной_лес":

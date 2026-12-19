@@ -50,9 +50,10 @@ var king_scene = preload("res://Mobs/skeleton_king.tscn")
 var _defeated: bool = false
 var _near_shop: bool = false
 # Купленные улучшения (уровни) и значения без улучшений
-var upgrades := {"sword": 0, "vitality": 0, "walls": 0}
+var upgrades := {"sword": 0, "vitality": 0, "walls": 0, "magnet": 0}
 var _base_hero_health: int
 var _base_shop_health: int
+var _base_magnet_time: float
 var boss_state: int = Boss.SLEEPING
 var king: SkeletonKing = null
 var skeleton_l_r: bool          # с какого края выйдет следующий скелет
@@ -69,6 +70,7 @@ var story_stage: int = 0  # 0 — лавка, 1 — найден первый д
 var _story_wait: float = 0.0
 var _wanderers: Timer
 var _edge_warning: EdgeWarning
+var _sky: ForestSky                # луна, солнце и лучи
 
 # Выполняется раньше _ready детей: счётчик не должен переживать перезапуск сцены
 func _enter_tree() -> void:
@@ -103,6 +105,7 @@ func _ready() -> void:
 		get_tree().change_scene_to_file("res://UI/MainMenu/main.tscn"))
 	pause_menu.quit_pressed.connect(func(): get_tree().quit())
 	light.enabled = true
+	_sky = ForestSky.add(self, $BG, light)
 	day_count = start_day
 	add_day_text()
 	day_text_play()
@@ -110,6 +113,7 @@ func _ready() -> void:
 	Global.ensure_key("trade", KEY_F)
 	_base_hero_health = player.max_health
 	_base_shop_health = Signals.shop.max_value_health
+	_base_magnet_time = player.magnet_time
 	Signals.shop_destroyed.connect(_on_shop_destroyed)
 	_setup_siege()
 	for house in get_tree().get_nodes_in_group("monster_houses"):
@@ -143,11 +147,13 @@ func morning_state():
 	var tween = get_tree().create_tween()
 	tween.tween_property(light, "energy", 0.3, morning_time)
 	_tween_entity_lights(0.0, morning_time)
+	_sky.morning(morning_time)
 
 func evening_state():
 	var tween = get_tree().create_tween()
 	tween.tween_property(light, "energy", 0.9, morning_time)
 	_tween_entity_lights(1.0, morning_time)
+	_sky.evening(morning_time)
 
 func _tween_entity_lights(target_alpha: float, duration: float) -> void:
 	_lights_alpha = target_alpha
@@ -349,10 +355,11 @@ func open_trade() -> void:
 
 # Пересчитывает характеристики из уровней. Используется при покупке и при загрузке
 func set_upgrades(levels: Dictionary) -> void:
-	upgrades = levels
+	upgrades.merge(levels, true)  # в старых сохранениях нет новых улучшений
 	player.sword_bonus = upgrades["sword"] * TradeScreen.SWORD_STEP
 	player.max_health = _base_hero_health + upgrades["vitality"] * TradeScreen.VITALITY_STEP
 	Signals.shop.max_value_health = _base_shop_health + upgrades["walls"] * TradeScreen.WALLS_STEP
+	player.magnet_time = _base_magnet_time + upgrades["magnet"] * TradeScreen.MAGNET_STEP
 	$UI/HUD.healt_recarge()  # новые максимумы полос
 	Signals.player_health_changed.emit(player.health)
 
@@ -361,6 +368,7 @@ func set_upgrades(levels: Dictionary) -> void:
 func _on_shop_destroyed() -> void:
 	_defeated = true
 	Sounds.music("")  # тишина: игра на паузе, _process уже не сработает
+	Sounds.ui("Лавка_разрушена")
 	get_tree().paused = true
 	var screen := DefeatScreen.new()
 	screen.has_save = FileAccess.file_exists($Manager.SAVE_PATH)

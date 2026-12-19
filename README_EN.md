@@ -16,8 +16,9 @@ A 2D platformer built with **Godot 4.8** where the player defends a shop from wa
 - Night siege: every night a wave of skeletons marches on the shop from both edges of the map, growing each night
 - Collect gold and diamonds
 - Rare hearts dropped by enemies: red gives the hero a life, gold with a house repairs the shop
+- Magnet 🧲 — a rare drop: for 20 seconds coins and diamonds fly to the hero. The shop extends it up to 30 seconds
 - Hero health and lives system
-- Day/night cycle
+- Day/night cycle: moon and blue rays at night, a reddish sun and yellow rays by day
 
 ## Enemies
 

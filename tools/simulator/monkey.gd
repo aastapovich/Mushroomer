@@ -5,7 +5,7 @@ extends Node
 ## Правила проверяет rules.gd, а здесь — ещё и «сохранил — загрузил — всё на месте».
 
 const TAPS := ["atack", "atack", "atack", "block", "super_atack", "laser"]
-const GOODS := ["sword", "vitality", "walls", "repair", "diamond", "charge", "life"]
+const GOODS := ["sword", "vitality", "walls", "magnet", "repair", "diamond", "charge", "life"]
 
 var cfg := {}
 var rules: Node
@@ -59,7 +59,7 @@ func _on_game_ready() -> void:
 	Signals.tokens_changed.emit(rng.randi_range(0, 5))
 	g.get_node("UI/HUD").load_state({"gold": rng.randi_range(0, 300), "diamond": rng.randi_range(0, 8), "bones_bank": rng.randi_range(0, 400),
 		"skill": rng.randi_range(0, 40), "tokens": rng.randi_range(0, 5)})
-	g.set_upgrades({"sword": rng.randi_range(0, 5), "vitality": rng.randi_range(0, 5), "walls": rng.randi_range(0, 5)})
+	g.set_upgrades({"sword": rng.randi_range(0, 5), "vitality": rng.randi_range(0, 5), "walls": rng.randi_range(0, 5), "magnet": rng.randi_range(0, 5)})
 	p.health = p.max_health
 	Signals.player_health_changed.emit(p.health)
 	if rng.randf() < 0.5:

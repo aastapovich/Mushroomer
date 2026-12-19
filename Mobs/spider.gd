@@ -12,6 +12,7 @@ var alive: bool = true
 var _speed: float = randf_range(110.0, 160.0)
 var _age: float = 0.0
 var _run: float = randf() * TAU
+var _rustle_left: float = randf_range(0.0, 0.5)  # до следующего шороха
 
 func _ready() -> void:
 	add_to_group("spiders")
@@ -55,6 +56,7 @@ func _physics_process(delta: float) -> void:
 		velocity += get_gravity() * delta
 	elif alive:
 		_chase()
+		_rustle(delta)
 	_run += absf(velocity.x) * delta * 0.25
 	move_and_slide()
 	queue_redraw()
@@ -68,6 +70,7 @@ func _chase() -> void:
 		return
 	var to_hero: Vector2 = hero.global_position - global_position
 	if absf(to_hero.x) <= BITE_DISTANCE.x and absf(to_hero.y) <= BITE_DISTANCE.y:
+		Sounds.play("Паук_укус", global_position)
 		hero.take_sting(DAMAGE)
 		die()
 		return
@@ -76,7 +79,15 @@ func _chase() -> void:
 		if child is Polygon2D:
 			child.position.x = absf(child.position.x) * signf(velocity.x)
 
+func _rustle(delta: float) -> void:
+	_rustle_left -= delta
+	if _rustle_left <= 0.0:
+		_rustle_left = randf_range(0.7, 1.5)
+		Sounds.play("Паук_шорох", global_position, 0.15)
+
 func take_damage(_amount: int) -> void:
+	if alive:
+		Sounds.play("Паук_гибель", global_position)
 	die()
 
 func die() -> void:

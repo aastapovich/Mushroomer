@@ -10,16 +10,22 @@ const SWINGS := {
 	"Slide": [0.0, "Скольжение"],
 }
 
+const CALM := 8.0  # сколько секунд без ударов, чтобы меч снова «доставали»
+
 var animation: AnimationPlayer
+var _since_swing: float = CALM
 var _name: String = ""
 var _position: float = 0.0
 var _sounded: bool = false
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	var now: String = animation.current_animation if animation.is_playing() else ""
 	var at: float = animation.current_animation_position if now != "" else 0.0
 	if now != _name or at < _position:
 		_sounded = false  # начался новый удар
+		if now == "Atack" and _since_swing >= CALM:
+			Sounds.play("Меч_достаёт", (get_parent() as Node2D).global_position)
+	_since_swing = 0.0 if now.begins_with("Atack") else _since_swing + delta
 	_name = now
 	_position = at
 	if not _sounded and SWINGS.has(now) and at >= SWINGS[now][0]:

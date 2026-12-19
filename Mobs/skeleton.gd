@@ -8,6 +8,7 @@ signal died  # этот скелет убит (нужно ночной осад�
 @export var respawnable: bool = false  # true — статический скелет (2 шт. в сцене)
 @export var max_health: int = 30
 @export_range(0.0, 1.0, 0.01) var heart_chance: float = 0.04  # шанс уронить сердечко
+@export_range(0.0, 1.0, 0.01) var magnet_chance: float = 0.03  # шанс уронить магнит
 
 const SHOP_STOP_DIST: float = 150.0    # дистанция остановки у магазина
 const RETREAT_DIST_MIN: float = 100.0  # минимальный отход
@@ -40,6 +41,7 @@ func _ready() -> void:
 	self.modulate.a = 1.0 # восстанавливаем прозрачность
 	animation_player.play("RESET")
 	_home_x = position.x
+	StepSounds.add(self, $AnimatedSprite2D/Rig, func(): return "Шаг_скелет")
 	_init_direction()
 	_run_cycle()
 
@@ -141,6 +143,7 @@ func death() -> void:
 	await animation_player.animation_finished
 	Gold.spawn(get_parent(), global_position, gold_coin_count)
 	Heart.try_drop(get_parent(), global_position, heart_chance)
+	Heart.try_drop_magnet(get_parent(), global_position, magnet_chance)
 	Signals.skeleton_killed.emit()
 	died.emit()
 	animation_player.play("RESET")
@@ -187,3 +190,5 @@ func take_damage(amount: int = 0) -> void:
 	health = max(health - amount, 0)
 	if health == 0:
 		death()
+	else:
+		Sounds.play("Скелет_ранен", global_position)

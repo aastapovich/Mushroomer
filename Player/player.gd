@@ -26,6 +26,7 @@ const JUMP_VELOCITY: float = -400.0
 @export var laser_cost: int = 10             ## Цена магического лазера (звёзды ⭐)
 @export var laser_boss_damage: int = 150     ## Урон лазера боссу (скелеты гибнут сразу)
 @export var laser_radius: float = 600.0      ## Радиус действия лазера вокруг лавки
+@export var magnet_time: float = 20.0        ## Сколько секунд работает магнит (автосбор монет)
 
 
 @onready var anim = $AnimatedSprite2D
@@ -52,6 +53,7 @@ var laser_charged: bool = false    # один заряд, восстанавли
 var laser_spare: int = 0           # запасные заряды, покупаются за билеты
 var sword_bonus: int = 0           # прибавка к урону меча, покупается в лавке
 var life_fill: float = 0.0         # насколько наполнено сердечко новой жизни, 0..1
+var magnet_left: float = 0.0       # сколько секунд ещё работает магнит
 var near_shop: bool = false        # герой в зоне лавки (сообщает game.gd)
 var _stun_left: float = 0.0        # остаток оглушения после удара
 var _atack_buffered: bool = false  # атаку нажали во время оглушения
@@ -66,11 +68,20 @@ func _ready() -> void:
 	var sword_sounds := SwordSounds.new()
 	sword_sounds.animation = animation
 	add_child(sword_sounds)
+	StepSounds.add(self, $AnimatedSprite2D/Rig, _step_sound)
+
+# У лавки вытоптано, дальше трава. Нет одного файла — звучит другой
+func _step_sound() -> String:
+	var ground := "Шаг_земля" if near_shop else "Шаг_трава"
+	if Sounds.has(ground):
+		return ground
+	return "Шаг_трава" if near_shop else "Шаг_земля"
 
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 
+	magnet_left = maxf(magnet_left - delta, 0.0)
 	if alive:
 		add_health += recovery_health/10 * (shop_recovery if near_shop else 1.0) # /10 для уменьшения скорости восстановления 
 		if add_health >= 5:
@@ -116,6 +127,7 @@ func add_lives_health():
 			life_fill = 0.0
 			lives += 1
 			Signals.player_died.emit(lives)  # обновляет счётчик и сердечко в HUD
+			Sounds.ui("Новая_жизнь")
 			hud.hint("+1 жизнь ❤")
 		else:
 			Signals.life_fill_changed.emit(life_fill)
@@ -135,6 +147,11 @@ func add_life() -> void:
 		health = maxi(health, max_health)
 		hud.hint("Здоровье восстановлено ❤")
 	Signals.player_health_changed.emit(health)
+
+# Магнит: монетки сами летят к герою. Второй магнит заводит время заново
+func take_magnet() -> void:
+	magnet_left = magnet_time
+	hud.hint("Магнит: монетки летят к тебе %d сек 🧲" % roundi(magnet_time))
 
 func move_state():
 	var direction := Input.get_axis("left", "right")
@@ -285,6 +302,7 @@ func _fire_laser() -> void:
 	else:
 		laser_spare -= 1
 	notify_laser()
+	Sounds.play("Лазер", global_position, 0.0)
 	MagicLaser.fire(get_parent(), Vector2(Signals.shop.global_position.x, global_position.y), laser_radius)
 	for sk in targets:
 		if sk.is_in_group("bosses"):
@@ -332,6 +350,7 @@ func death_state():
 		return
 	alive = false
 	velocity.x = 0
+	Sounds.ui("Герой_гибель")  # доиграет и в главном меню
 	var tree = get_tree()
 	animation.play("Death")
 	await animation.animation_finished
@@ -350,6 +369,7 @@ func take_damage(enemy_damage: int, from_x: float = NAN) -> void:
 	if enemy_damage <= 0:
 		return  # щит поглотил удар целиком
 
+	var blocked := state == BLOCK
 	# Устанавливаем состояние урона
 	state = DAMAGE
 	damage_animation(from_x)
@@ -372,6 +392,8 @@ func take_damage(enemy_damage: int, from_x: float = NAN) -> void:
 	else:
 		# Если урона хватает для текущего здоровья
 		health -= enemy_damage
+	if not blocked and state != DEATH:
+		Sounds.play("Герой_ранен", global_position)
 	# Отправляем сигнал о количестве здоровья
 	Signals.player_health_changed.emit(health)
 

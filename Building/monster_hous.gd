@@ -138,7 +138,10 @@ func take_damage(amount: int) -> void:
 	damage_text.text = str(current_health)
 
 	if current_health <= 0:
+		Sounds.play("Дом_рушится", global_position, 0.0)
 		_on_destroyed()
+	else:
+		Sounds.play("Дом_ранен", Signals.player.global_position)  # бьют дерево, а не дом
 
 func _launch_bomb() -> void:
 	var bomb = preload("res://Building/monstr_bullet.tscn").instantiate()
@@ -148,6 +151,7 @@ func _launch_bomb() -> void:
 	if royal:
 		bomb.global_position += Vector2(BOMB_START.x, BOMB_START.y - HOUSE_BOTTOM) * (ROYAL_SIZE - 1.0)
 		bomb.spiders = royal_spiders
+	Sounds.play("Бомба_выстрел", bomb.global_position)
 	_halt = current_health < _half_of_life
 	bomb.spawn(_halt)
 

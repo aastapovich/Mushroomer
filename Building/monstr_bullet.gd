@@ -52,6 +52,7 @@ func _explode() -> void:
 	sprite_on_off.visible = false
 	particles_tail.emitting = false
 	particles.emitting = true
+	Sounds.play("Бомба_взрыв", global_position)
 	_release_spiders()
 	await get_tree().create_timer(2.5).timeout
 	if not is_inside_tree():

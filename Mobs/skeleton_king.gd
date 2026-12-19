@@ -67,6 +67,8 @@ func _ready() -> void:
 	lights.add_to_group("entity_lights")
 	animation_player.play("RESET")
 	_build_body()
+	StepSounds.add(self, rig, func(): return "Шаг_Король")
+	Sounds.ui("Король_рёв")  # слышно, где бы ни был герой
 	_flip(-1 if position.x > 0 else 1)
 	_check_rage()
 	_enter(State.WALK)
@@ -127,6 +129,7 @@ func _enter(new_state: State) -> void:
 			animation_player.play("Walk")
 		State.ATTACK:
 			_struck = false
+			Sounds.play("Король_удар", global_position)
 			animation_player.play("Atack")
 		State.REST:
 			animation_player.play("Idle")
@@ -181,6 +184,7 @@ func _sneeze() -> void:
 		return
 	if not _sneezed:
 		_sneezed = true
+		Sounds.play("Король_чих", global_position)
 		_release_spiders()
 		_show_sneeze_text()
 	var after := _state_time - SNEEZE_TIME
@@ -237,7 +241,10 @@ func take_damage(amount: int) -> void:
 	if health == 0:
 		_die()
 		return
+	var was_raging := raging
 	_check_rage()
+	if raging and not was_raging:
+		Sounds.ui("Король_рёв")
 	sprite.self_modulate = Color(3, 3, 3)
 	create_tween().tween_property(sprite, "self_modulate", COLOR_RAGE if raging else COLOR_NORMAL, 0.15)
 
@@ -248,6 +255,7 @@ func _check_rage() -> void:
 
 func _die() -> void:
 	alive = false
+	Sounds.play("Король_гибель", global_position, 0.0)
 	hurt_shape.set_deferred("disabled", true)
 	_enter(State.DEATH)
 	await animation_player.animation_finished

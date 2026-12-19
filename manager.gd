@@ -42,6 +42,7 @@ func _save_game() -> void:
 	cfg.set_value("player", "health",  _player.health)
 	cfg.set_value("player", "lives",   _player.lives)
 	cfg.set_value("player", "life_fill", _player.life_fill)
+	cfg.set_value("player", "magnet_left", _player.magnet_left)
 	cfg.set_value("player", "pos_x",   _player.position.x)
 	cfg.set_value("player", "pos_y",   _player.position.y)
 
@@ -107,14 +108,13 @@ func _load_game() -> void:
 		return
 
 	# --- Улучшения (раньше здоровья: они меняют максимумы) ---
-	var upgrades := {"sword": 0, "vitality": 0, "walls": 0}
-	upgrades.merge(cfg.get_value("trade", "upgrades", {}), true)
-	_game.set_upgrades(upgrades)
+	_game.set_upgrades(cfg.get_value("trade", "upgrades", {}))
 
 	# --- Герой ---
 	_player.health   = clampi(cfg.get_value("player", "health", _player.max_health), 1, _player.max_health)
 	_player.lives    = cfg.get_value("player", "lives",  _player.max_lives)
 	_player.life_fill = cfg.get_value("player", "life_fill", 0.0)
+	_player.magnet_left = cfg.get_value("player", "magnet_left", 0.0)
 	_player.position = Vector2(
 		cfg.get_value("player", "pos_x", _player.position.x),
 		cfg.get_value("player", "pos_y", _player.position.y)

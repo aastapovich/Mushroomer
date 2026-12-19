@@ -8,6 +8,7 @@ extends CharacterBody2D
 @export var gold_coin_count: int = 5     ## Количество выпадающих монет
 @export var diamond_coin_count: int = 1  ## Количество выпадающих алмазов
 @export_range(0.0, 1.0, 0.01) var heart_chance: float = 0.12  ## Шанс уронить сердечко
+@export_range(0.0, 1.0, 0.01) var magnet_chance: float = 0.1  ## Шанс уронить магнит
 @export var respavn_mob: bool = false    ## Место спауна Моба
 
 @onready var disable_hit_box = $AtackDirection/DamageBox/HitBox/CollisionHitBox
@@ -137,6 +138,7 @@ func _enter_chase() -> void:
 func _enter_atack() -> void:
 	_apply_dir(_dir_to_player())
 	animation.play("Atack")
+	Sounds.play("Гриб_атака", global_position)
 	await animation.animation_finished
 	if state != State.ATTACK:
 		return
@@ -189,6 +191,7 @@ func _enter_death() -> void:
 	Gold.spawn(get_parent(), global_position, gold_coin_count, 280.0, 480.0)
 	Diamond.spawn(get_parent(), global_position, diamond_coin_count, 120.0, 580.0)
 	Heart.try_drop(get_parent(), global_position, heart_chance)
+	Heart.try_drop_magnet(get_parent(), global_position, magnet_chance)
 	Signals.mushroom_killed.emit()
 	await get_tree().create_timer(pause_respawn).timeout
 	_respawn()
@@ -225,10 +228,12 @@ func _on_hit_box_area_entered(area: Area2D) -> void:
 
 func _on_mob_health_damage_received() -> void:
 	if state != State.DEATH:
+		Sounds.play("Гриб_ранен", global_position)
 		state = State.DAMAGE
 
 func _on_mob_health_no_health() -> void:
 	if state != State.DEATH:
+		Sounds.play("Гриб_гибель", global_position)
 		state = State.DEATH
 
 # ─── Зоны коллизий ───────────────────────────────────────────────────────────

@@ -32,6 +32,9 @@ var _boss_trail: ProgressBar  # светлый след: сколько снял
 var _boss_value: Label
 var _boss_tween: Tween
 var _laser_label: Label
+var _magnet_row: HBoxContainer
+var _magnet_bar: ProgressBar
+var _magnet_text: Label
 var _heart_tween: Tween
 var _heart_lives: int  # сколько жизней было: сердечко бьётся, только когда их стало больше
 
@@ -51,6 +54,48 @@ func _ready() -> void:
 	Signals.laser_changed.connect(_on_laser_changed)
 	Signals.tokens_changed.connect(_on_tokens_changed)
 	healt_recarge()
+
+func _process(_delta: float) -> void:
+	_update_magnet()
+
+## Полоска магнита под сердечком: сколько ещё монетки летят сами. В конце мигает
+func _update_magnet() -> void:
+	var left: float = Signals.player.magnet_left
+	if not _magnet_row:
+		if left <= 0.0:
+			return
+		_build_magnet_row()
+	_magnet_row.visible = left > 0.0
+	_magnet_bar.max_value = Signals.player.magnet_time
+	_magnet_bar.value = left
+	_magnet_text.text = str(ceili(left))
+	_magnet_row.modulate.a = 0.35 if left < 4.0 and fmod(left, 0.5) < 0.25 else 1.0
+
+func _build_magnet_row() -> void:
+	_magnet_row = HBoxContainer.new()
+	_magnet_row.alignment = BoxContainer.ALIGNMENT_END
+	_magnet_row.add_theme_constant_override("separation", 8)
+	$MarginContainer/VBoxContainer.add_child(_magnet_row)
+	_magnet_text = Label.new()
+	_magnet_text.modulate = Color(1.0, 0.7, 0.45)
+	_magnet_row.add_child(_magnet_text)
+	_magnet_bar = ProgressBar.new()
+	_magnet_bar.show_percentage = false
+	_magnet_bar.step = 0.0
+	_magnet_bar.custom_minimum_size = Vector2(160, 14)
+	_magnet_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_magnet_bar.add_theme_stylebox_override("background", _boss_style(Color(0.05, 0.02, 0.03, 0.7)))
+	_magnet_bar.add_theme_stylebox_override("fill", _boss_style(Color(0.95, 0.4, 0.25)))
+	_magnet_row.add_child(_magnet_bar)
+	var icon := TextureRect.new()
+	icon.texture = Heart.ART[Heart.Kind.MAGNET]
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size = Vector2(40, 34)
+	_magnet_row.add_child(icon)
+	var edge := Control.new()  # ровно под сердечком
+	edge.custom_minimum_size.x = 4.0
+	_magnet_row.add_child(edge)
 
 func _on_diamond_changed(d_value: int) -> void:
 	diamond_count += d_value

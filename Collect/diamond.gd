@@ -5,6 +5,7 @@ extends CharacterBody2D
 @export var lifetime: float = 15.0  # секунд до исчезновения
 @export var value: int = 1          # сколько единиц даёт при подборе
 var add_time: int
+var _gone: bool = false  # подобрана или исчезает: магнит больше не тянет
 
 func _ready() -> void:
 	add_time = randi() % 10
@@ -21,6 +22,8 @@ func _spawn_in() -> void:
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _physics_process(delta: float) -> void:
+	if not _gone and Magnet.pull(self, delta):
+		return
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 	else:
@@ -33,6 +36,7 @@ func _on_life_timer_timeout() -> void:
 
 # Эффект исчезновения
 func gold_out() -> void:
+	_gone = true
 	var tween = create_tween().set_parallel(true)
 	tween.tween_property(self, "position", position - Vector2(0, 150), 0.5)
 	tween.tween_property(self, "modulate:a", 0.0, 0.5)
@@ -40,8 +44,13 @@ func gold_out() -> void:
 	tween.chain().tween_callback(queue_free)
 
 func _on_picup_area_body_entered(_body: Node2D) -> void:
+	if _gone:
+		return
 	Signals.diamond_changed.emit(value)
-	Sounds.play("Монета", global_position, 0.04, 1.5)
+	if Sounds.has("Алмаз"):
+		Sounds.play("Алмаз", global_position, 0.04)
+	else:
+		Sounds.play("Монета", global_position, 0.04, 1.5)
 	gold_out()
 
 # Спаун группы монет из любого моба

@@ -8,15 +8,18 @@ const SWORD_STEP := 5        ## Урон меча за уровень
 const VITALITY_STEP := 20    ## Здоровье героя за уровень
 const WALLS_STEP := 250      ## Здоровье лавки за уровень
 const REPAIR_AMOUNT := 200
+const MAGNET_STEP := 2.0     ## Секунд магнита за уровень (20 → 30)
 const MAX_LEVEL := 5
+const PRICE_GROWTH := [1, 2, 5, 10, 20]  ## Во сколько раз дороже первого каждый уровень улучшения
 const MAX_SPARE_CHARGES := 3
 const ICONS := {"gold": "💰", "bones": "🦴", "tokens": "🎫"}
 
-# cost — цена; у улучшений умножается на следующий уровень
+# cost — цена; у улучшений умножается на PRICE_GROWTH
 const GOODS := [
 	{"id": "sword",    "cost": 30, "money": "gold",  "text": "⚔ Острый меч: +5 к урону"},
 	{"id": "vitality", "cost": 50, "money": "bones", "text": "❤ Костяной отвар: +20 к здоровью"},
 	{"id": "walls",    "cost": 60, "money": "bones", "text": "🏠 Крепкие стены: +250 к здоровью лавки"},
+	{"id": "magnet",   "cost": 40, "money": "gold",  "text": "🧲 Сильный магнит: +2 сек автосбора"},
 	{"id": "repair",   "cost": 20, "money": "gold",  "text": "🔨 Ремонт лавки: +200"},
 	{"id": "diamond",  "cost": 10, "money": "gold",  "text": "💎 Алмаз для магического шара"},
 	{"id": "charge",   "cost": 1,  "money": "tokens", "text": "⚡ Запасной заряд лазера"},
@@ -45,7 +48,9 @@ func _ready() -> void:
 	_add_label(box, "Лавка", 48, Color(1.0, 0.85, 0.4))
 	_money_label = _add_label(box, "", 24, Color.WHITE)
 	for item in GOODS:
-		_buttons[item["id"]] = _add_button(box, buy.bind(item["id"]))
+		var button := _add_button(box, buy.bind(item["id"]))
+		button.set_meta(Sounds.OWN_SOUND, true)  # «Покупка» или «Отказ»
+		_buttons[item["id"]] = button
 	_add_button(box, close).text = "Закрыть  [F]"
 	_refresh()
 	_buttons["sword"].grab_focus()
@@ -61,11 +66,10 @@ func close() -> void:
 
 func buy(id: String) -> void:
 	var item := _find(id)
-	if not _is_available(id):
+	if not _is_available(id) or not _pay(item["money"], _price(item)):
+		Sounds.ui("Отказ")
 		return
-	var price := _price(item)
-	if not _pay(item["money"], price):
-		return
+	Sounds.ui("Новая_жизнь" if id == "life" and Sounds.has("Новая_жизнь") else "Покупка")
 	match id:
 		"repair":
 			Signals.shop.repair(REPAIR_AMOUNT)
@@ -110,7 +114,7 @@ func _find(id: String) -> Dictionary:
 
 func _price(item: Dictionary) -> int:
 	if game.upgrades.has(item["id"]):
-		return item["cost"] * (game.upgrades[item["id"]] + 1)
+		return item["cost"] * PRICE_GROWTH[mini(game.upgrades[item["id"]], MAX_LEVEL - 1)]
 	return item["cost"]
 
 # Есть ли что покупать (деньги не учитываются)
