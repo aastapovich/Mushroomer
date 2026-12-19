@@ -14,6 +14,8 @@ A 2D platformer built with **Godot 4.8** where the player defends a shop from wa
 - Trading at the shop (`F`): sword and repairs for gold, health and walls for bones, diamonds; tickets 🎫 (earned by repelling a siege) buy a spare laser charge or a life
 - Defeat if the shop is destroyed
 - Night siege: every night a wave of skeletons marches on the shop from both edges of the map, growing each night
+- Guidance: current goal and time until night in the top left, arrows at the screen edges to the shop, monster houses and the King
+- First-day tutorial; controls are listed in the main menu and the pause menu
 - Collect gold and diamonds
 - Rare hearts dropped by enemies: red gives the hero a life, gold with a house repairs the shop
 - Magnet 🧲 — a rare drop: for 20 seconds coins and diamonds fly to the hero. The shop extends it up to 30 seconds

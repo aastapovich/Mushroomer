@@ -25,6 +25,9 @@ func _input(event: InputEvent) -> void:
 func _on_settings_button_pressed() -> void:
 	SettingsScreen.open(self, $Background/Container, $Background/Container/SettingsButton)
 
+func _on_controls_button_pressed() -> void:
+	StoryScreen.open(self, $Background/Container, $Background/Container/ControlsButton, Story.CONTROLS)
+
 ## Испускает сигнал продолжения игры.
 func _on_resume_button_pressed():
 	resume_pressed.emit()

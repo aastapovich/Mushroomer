@@ -70,6 +70,12 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Настройки"
 
+[node name="ControlsButton" type="Button" parent="Background/Container"]
+custom_minimum_size = Vector2(250, 50)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Управление"
+
 [node name="QuitButton" type="Button" parent="Background/Container" unique_id=323945665]
 custom_minimum_size = Vector2(250, 50)
 layout_mode = 2
@@ -81,4 +87,5 @@ text = "Выход"
 [connection signal="pressed" from="Background/Container/OpenButton" to="." method="_on_open_button_pressed"]
 [connection signal="pressed" from="Background/Container/SaveButton" to="." method="_on_save_button_pressed"]
 [connection signal="pressed" from="Background/Container/SettingsButton" to="." method="_on_settings_button_pressed"]
+[connection signal="pressed" from="Background/Container/ControlsButton" to="." method="_on_controls_button_pressed"]
 [connection signal="pressed" from="Background/Container/QuitButton" to="." method="_on_quit_button_pressed"]

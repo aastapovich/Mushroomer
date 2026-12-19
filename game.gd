@@ -71,6 +71,7 @@ var _story_wait: float = 0.0
 var _wanderers: Timer
 var _edge_warning: EdgeWarning
 var _sky: ForestSky                # луна, солнце и лучи
+var _tutorial: Tutorial            # только в первый день новой игры
 
 # Выполняется раньше _ready детей: счётчик не должен переживать перезапуск сцены
 func _enter_tree() -> void:
@@ -119,6 +120,13 @@ func _ready() -> void:
 	for house in get_tree().get_nodes_in_group("monster_houses"):
 		register_house(house)
 	_setup_wanderers()
+	var guide := Guide.new()
+	guide.game = self
+	$UI.add_child(guide)
+	if start_day == 1 and not $Manager.loading:
+		_tutorial = Tutorial.new()
+		_tutorial.game = self
+		$UI.add_child(_tutorial)
 	if show_story and start_day == 1 and not Global.intro_seen and not $Manager.loading:
 		Global.intro_seen = true
 		_show_story.call_deferred(Story.INTRO)
@@ -346,6 +354,8 @@ func _update_shop_zone() -> void:
 	player.near_shop = near  # возле лавки герой лечится быстрее
 
 func open_trade() -> void:
+	if is_instance_valid(_tutorial):
+		_tutorial.learn("trade")
 	get_tree().paused = true
 	var screen := TradeScreen.new()
 	screen.game = self

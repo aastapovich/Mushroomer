@@ -11,6 +11,16 @@ var _body: VBoxContainer
 var _button: Button
 var _tween: Tween
 
+## Страницы поверх меню (управление, об игре). Закрылись — меню и фокус возвращаются
+static func open(parent: Node, menu: Node, button: Control, menu_pages: Array) -> void:
+	var screen := StoryScreen.new()
+	screen.pages = menu_pages
+	menu.hide()
+	screen.closed.connect(func():
+		menu.show()
+		button.grab_focus())
+	parent.add_child(screen)
+
 func _ready() -> void:
 	layer = 11
 	process_mode = Node.PROCESS_MODE_ALWAYS  # работает на паузе
@@ -59,9 +69,12 @@ func _show_page() -> void:
 		child.queue_free()
 	var page: Dictionary = pages[_page]
 	_add_label(page["title"], 46, Color(1.0, 0.85, 0.4))
-	_add_label(page["text"], 23, Color(0.88, 0.92, 0.95))
+	if page["text"] != "":
+		_add_label(page["text"], 23, Color(0.88, 0.92, 0.95))
 	if page.has("keys"):
 		_add_keys(page["keys"])
+	if page.get("link", "") != "":
+		_add_link(page["link"])
 	_button.text = "Дальше" if _page < pages.size() - 1 else page.get("button", "В бой!")
 	# Короткая задержка: герой бьёт пробелом, а пробел нажимает кнопку в фокусе
 	_button.release_focus()
@@ -79,6 +92,15 @@ func _add_label(text: String, font_size: int, color: Color) -> void:
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	_body.add_child(label)
+
+func _add_link(url: String) -> void:
+	var link := LinkButton.new()
+	link.text = url.trim_prefix("https://")
+	link.uri = url
+	link.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	link.add_theme_font_size_override("font_size", 23)
+	link.add_theme_color_override("font_color", Color(0.45, 0.9, 1.0))
+	_body.add_child(link)
 
 func _add_keys(keys: Array) -> void:
 	var grid := GridContainer.new()

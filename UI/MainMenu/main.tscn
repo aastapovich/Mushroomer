@@ -9,32 +9,54 @@ script = ExtResource("1_emhnf")
 
 [node name="Start" type="Button" parent="CanvasLayer" unique_id=1404446692]
 offset_left = 480.0
-offset_top = 223.0
-offset_right = 760.0
-offset_bottom = 298.0
+offset_top = 140.0
+offset_right = 800.0
+offset_bottom = 215.0
 focus_neighbor_bottom = NodePath("../Settings")
 theme_override_font_sizes/font_size = 48
 text = "Игра"
 
 [node name="Settings" type="Button" parent="CanvasLayer"]
 offset_left = 480.0
-offset_top = 309.0
-offset_right = 760.0
-offset_bottom = 384.0
+offset_top = 226.0
+offset_right = 800.0
+offset_bottom = 301.0
 focus_neighbor_top = NodePath("../Start")
-focus_neighbor_bottom = NodePath("../Quit")
+focus_neighbor_bottom = NodePath("../Controls")
 theme_override_font_sizes/font_size = 48
 text = "Настройки"
 
+[node name="Controls" type="Button" parent="CanvasLayer"]
+offset_left = 480.0
+offset_top = 312.0
+offset_right = 800.0
+offset_bottom = 387.0
+focus_neighbor_top = NodePath("../Settings")
+focus_neighbor_bottom = NodePath("../About")
+theme_override_font_sizes/font_size = 48
+text = "Управление"
+
+[node name="About" type="Button" parent="CanvasLayer"]
+offset_left = 480.0
+offset_top = 398.0
+offset_right = 800.0
+offset_bottom = 473.0
+focus_neighbor_top = NodePath("../Controls")
+focus_neighbor_bottom = NodePath("../Quit")
+theme_override_font_sizes/font_size = 48
+text = "Об игре"
+
 [node name="Quit" type="Button" parent="CanvasLayer" unique_id=1344608358]
 offset_left = 480.0
-offset_top = 395.0
-offset_right = 760.0
-offset_bottom = 470.0
-focus_neighbor_top = NodePath("../Settings")
+offset_top = 484.0
+offset_right = 800.0
+offset_bottom = 559.0
+focus_neighbor_top = NodePath("../About")
 theme_override_font_sizes/font_size = 48
 text = "Выход"
 
 [connection signal="pressed" from="CanvasLayer/Start" to="." method="_on_start_pressed"]
 [connection signal="pressed" from="CanvasLayer/Settings" to="." method="_on_settings_pressed"]
+[connection signal="pressed" from="CanvasLayer/Controls" to="." method="_on_controls_pressed"]
+[connection signal="pressed" from="CanvasLayer/About" to="." method="_on_about_pressed"]
 [connection signal="pressed" from="CanvasLayer/Quit" to="." method="_on_quit_pressed"]
