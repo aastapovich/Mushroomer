@@ -8,8 +8,9 @@ signal closed
 
 const ICONS := {"gold": "💰", "bones": "🦴", "diamond": "💎", "red": "♦️"}
 
-# Вкладка тускнеет, когда в ней нечего купить. «Обмен» появляется после победы над войском Короля
-const TABS := [["hero", "❤ Умения"], ["weapon", "⚔ Оружие"], ["shop", "🏠 Лавка"], ["exchange", "⚖ Обмен"]]
+# Вкладка тускнеет, когда в ней нечего купить
+const TABS := [["hero", "❤ Умения"], ["weapon", "⚔ Оружие"], ["shop", "🏠 Лавка"]]
+const EXCHANGE := ["bones_gold", "bones_red"]  # обмен: в лавке появляется только после победы над войском Короля
 
 # tab — вкладка; вместо %d подставляется шаг улучшения
 const GOODS := [
@@ -24,8 +25,8 @@ const GOODS := [
 	{"id": "charge",   "tab": "weapon", "text": "⚡ Запасной заряд лазера"},
 	{"id": "walls",    "tab": "shop",   "text": "🏠 Перестроить лавку: +%d"},
 	{"id": "repair",   "tab": "shop",   "text": "🔨 Ремонт лавки: +%d"},
-	{"id": "bones_gold", "tab": "exchange", "text": "💰 Кости на золото: +%d"},
-	{"id": "bones_red",  "tab": "exchange", "text": "♦️ Кости на красный алмаз: +%d"},
+	{"id": "bones_gold", "tab": "shop", "text": "💰 Обмен костей на золото: +%d"},
+	{"id": "bones_red",  "tab": "shop", "text": "♦️ Обмен костей на красный алмаз: +%d"},
 ]
 const ROW := Vector2(720, 56)
 const GAP := 9
@@ -65,7 +66,7 @@ func _ready() -> void:
 	_about = Wood.text(box, " ", 23)
 	Wood.button(box, "Закрыть  [F]", 26, Vector2(230, 46)).pressed.connect(close)
 	_refresh()
-	show_tab(_last_tab if _tabs.has(_last_tab) else "hero")
+	show_tab(_last_tab)
 
 func _add_tabs(box: Node) -> void:
 	var row := HBoxContainer.new()
@@ -74,8 +75,6 @@ func _add_tabs(box: Node) -> void:
 	box.add_child(row)
 	Wood.text(row, "← A", 22, Color(Wood.CREAM, 0.7))
 	for pair in TABS:
-		if pair[0] == "exchange" and not _exchange_open():
-			continue
 		var button := Wood.button(row, pair[1], 25, Vector2(196, 48))
 		button.sway = false
 		button.focus_mode = Control.FOCUS_NONE  # вверх-вниз ходят только по товарам
@@ -91,6 +90,9 @@ func show_tab(id: String) -> void:
 	var first := ""
 	var rows := {}
 	for item in GOODS:
+		if item["id"] in EXCHANGE and not _exchange_open():
+			_buttons[item["id"]].visible = false
+			continue
 		rows[item["tab"]] = rows.get(item["tab"], 0) + 1
 		_buttons[item["id"]].visible = item["tab"] == id
 		if first == "" and item["tab"] == id:
