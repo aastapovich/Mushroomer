@@ -690,7 +690,9 @@ func _on_horde_finished() -> void:
 		if screen:
 			screen.closed.connect(func():
 				if screen.choice == 0:
-					_play_farewell.call_deferred())
+					_play_farewell.call_deferred()
+				else:
+					$UI/HUD.hint("В лавке открылся обмен: кости на золото и красные алмазы ⚖"))
 
 # Вызывается из manager.gd при загрузке сохранения
 func restore_boss(new_state: int, saved_health: int, x: float, horde_left := Vector2i(-1, -1)) -> void:

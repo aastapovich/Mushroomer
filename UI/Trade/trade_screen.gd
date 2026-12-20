@@ -8,8 +8,8 @@ signal closed
 
 const ICONS := {"gold": "💰", "bones": "🦴", "diamond": "💎", "red": "♦️"}
 
-# Вкладка тускнеет, когда в ней нечего купить
-const TABS := [["hero", "❤ Умения"], ["weapon", "⚔ Оружие"], ["shop", "🏠 Лавка"]]
+# Вкладка тускнеет, когда в ней нечего купить. «Обмен» появляется после победы над войском Короля
+const TABS := [["hero", "❤ Умения"], ["weapon", "⚔ Оружие"], ["shop", "🏠 Лавка"], ["exchange", "⚖ Обмен"]]
 
 # tab — вкладка; вместо %d подставляется шаг улучшения
 const GOODS := [
@@ -24,6 +24,8 @@ const GOODS := [
 	{"id": "charge",   "tab": "weapon", "text": "⚡ Запасной заряд лазера"},
 	{"id": "walls",    "tab": "shop",   "text": "🏠 Перестроить лавку: +%d"},
 	{"id": "repair",   "tab": "shop",   "text": "🔨 Ремонт лавки: +%d"},
+	{"id": "bones_gold", "tab": "exchange", "text": "💰 Кости на золото: +%d"},
+	{"id": "bones_red",  "tab": "exchange", "text": "♦️ Кости на красный алмаз: +%d"},
 ]
 const ROW := Vector2(720, 56)
 const GAP := 9
@@ -63,7 +65,7 @@ func _ready() -> void:
 	_about = Wood.text(box, " ", 23)
 	Wood.button(box, "Закрыть  [F]", 26, Vector2(230, 46)).pressed.connect(close)
 	_refresh()
-	show_tab(_last_tab)
+	show_tab(_last_tab if _tabs.has(_last_tab) else "hero")
 
 func _add_tabs(box: Node) -> void:
 	var row := HBoxContainer.new()
@@ -72,6 +74,8 @@ func _add_tabs(box: Node) -> void:
 	box.add_child(row)
 	Wood.text(row, "← A", 22, Color(Wood.CREAM, 0.7))
 	for pair in TABS:
+		if pair[0] == "exchange" and not _exchange_open():
+			continue
 		var button := Wood.button(row, pair[1], 25, Vector2(196, 48))
 		button.sway = false
 		button.focus_mode = Control.FOCUS_NONE  # вверх-вниз ходят только по товарам
@@ -129,6 +133,10 @@ func buy(id: String) -> void:
 			game.player.notify_laser()
 		"life":
 			game.player.add_life()
+		"bones_gold":
+			Signals.gold_changed.emit(Balance.EXCHANGE_GOLD_GETS)
+		"bones_red":
+			Signals.red_changed.emit(1)
 		_:
 			var levels: Dictionary = game.upgrades.duplicate()
 			levels[id] += 1
@@ -149,7 +157,12 @@ func _cost(id: String) -> Dictionary:
 func _title(item: Dictionary) -> String:
 	if not item["text"].contains("%d"):
 		return item["text"]
-	var step: Variant = Balance.REPAIR_HEALTH if item["id"] == "repair" else Balance.step(item["id"])
+	var step: Variant
+	match item["id"]:
+		"repair": step = Balance.REPAIR_HEALTH
+		"bones_gold": step = Balance.EXCHANGE_GOLD_GETS
+		"bones_red": step = 1
+		_: step = Balance.step(item["id"])
 	if item["text"].contains("%%"):
 		step *= 100.0  # доля — в проценты
 	return item["text"] % roundi(step)
@@ -171,7 +184,12 @@ func _is_available(id: String) -> bool:
 			return game.player.laser_unlocked and game.player.laser_spare < Balance.MAX_SPARE_CHARGES
 		"life":
 			return game.player.lives < game.player.max_lives
+		"bones_gold", "bones_red":
+			return _exchange_open()
 	return true
+
+func _exchange_open() -> bool:
+	return game.boss_state == game.Boss.DEFEATED
 
 func _can_buy(id: String) -> bool:
 	return _is_available(id) and hud.can_pay(_cost(id))
@@ -224,6 +242,10 @@ func _show_about(id: String) -> void:
 			now = "Запасных зарядов: %d из %d" % [hero.laser_spare, Balance.MAX_SPARE_CHARGES]
 		"life":
 			now = "Жизней: %d из %d" % [hero.lives, hero.max_lives]
+		"bones_gold":
+			now = "Курс невыгодный: обмен — для тех, у кого всё уже куплено"
+		"bones_red":
+			now = "Красный алмаз — жизнь, заряд лазера или верхний уровень улучшения"
 	_about.text = "%s  →  %s" % [now, next] if grows else now
 	if _sieges_left(id) > 0:
 		_about.text = "%s.  Дальше — за отбитые осады" % now

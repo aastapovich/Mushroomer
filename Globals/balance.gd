@@ -49,6 +49,12 @@ const REPAIR_BONES_PER_DAY := 3  ## …и на сколько дорожает �
 const MAX_SPARE_CHARGES := 3
 const BALL_DIAMONDS := 1         ## Синих алмазов за каждый шар в броске
 
+# ── Обмен: открывается в лавке после победы над войском Короля ──────────────
+# Курс нарочно невыгодный: со скелета падает 5 костей и 2 золота, а здесь 50 костей — 10 золота
+const EXCHANGE_GOLD := {"bones": 50}   ## Столько костей…
+const EXCHANGE_GOLD_GETS := 10         ## …меняется на столько золота
+const EXCHANGE_RED := {"bones": 300}   ## А столько — на один красный алмаз
+
 # ── Лавка ────────────────────────────────────────────────────────────────────
 const SHOP_HEALTH := 500         ## Здоровье лавки в первый день
 const SHOP_PER_SIEGE := 150      ## На сколько крепче она после каждой отбитой осады
@@ -83,6 +89,8 @@ static func cost(id: String, level: int = 0) -> Dictionary:
 		"charge": return CHARGE
 		"life": return LIFE
 		"repair": return {"bones": _scaled(REPAIR_BONES + REPAIR_BONES_PER_DAY * Global.day)}
+		"bones_gold": return EXCHANGE_GOLD
+		"bones_red": return EXCHANGE_RED
 	var price := {}
 	for money in ["gold", "bones"]:
 		if UPGRADES[id].has(money):
