@@ -31,7 +31,7 @@ enum State { DUTY, PATROL_TURN, RETURN, CHASE, ATTACK, RECOVER, DAMAGE, DEATH, B
 const BLINK_TIME := 0.18      # приседает, а сам прыжок мгновенный
 const BLINK_DIST := 240.0     # дальше от героя не прыгает
 const BEHIND := 52.0          # где встаёт: в пределах своего удара
-const GAS_TIME := 1.1         # раздувается перед выдохом: время отбежать или сбить ударом
+const GAS_TIME := 1.1         # раздувается перед выдохом: время отбежать. Ударом газ не остановить
 const GAS_LENGTH := 1.5
 const GAS_SIZE := 0.35        # на сколько вырастает: 0.35 — на треть
 const GAS_TINT := Color(0.6, 1.35, 0.5)
@@ -54,6 +54,8 @@ var _state_time: float = 0.0
 var _blink_left: float = 1.0  # сколько осталось до следующего прыжка и до газа
 var _gas_left: float = 3.0
 var _gassed: bool = false
+var _jolt: float = 0.0       # раздутого ударили: дёрнулся, 1 — только что
+var _jolt_dir: float = 0.0
 var _held: bool = false # герой бьёт серией: гриб стоит под мечом, отлетит после последнего удара
 
 func _ready() -> void:
@@ -216,9 +218,11 @@ func _enter_damage() -> void:
 
 # Новый удар начинает оглушение сначала, иначе отскок обрывается
 func _play_damage() -> void:
-	if state == State.DAMAGE:
+	if state == State.DAMAGE or _swelling():
 		animation.play("Damage")
 		animation.seek(0.0)
+	if state == State.GAS:
+		animation.queue("Idle")
 
 
 # ─── Приёмы: прыжок за спину и газ ───────────────────────────────────────────
@@ -277,17 +281,25 @@ func _show_blink(from: Vector2, to: Vector2) -> void:
 
 func _enter_gas() -> void:
 	_gassed = false
+	_jolt = 0.0
 	disable_hit_box.set_deferred("disabled", true)
 	animation.play("Idle")
 	Juice.ground(GroundFx.WARNING, Vector2(global_position.x, Gib.GROUND - 3.0), gas_radius, Juice.POISON, GAS_TIME)
 
-# Растёт, зеленеет и дрожит всё сильнее, потом выдыхает газ и сдувается. Удар героя сбивает
+# Начал раздуваться — газ выйдет в любом случае: бьют его, убили или герой убежал
+func _swelling() -> bool:
+	return state == State.GAS and not _gassed
+
+# Растёт, зеленеет и дрожит всё сильнее, потом выдыхает газ и сдувается.
+# От удара дёргается, но не отлетает: газ должен выйти там, где нарисован круг
 func _gas() -> void:
+	_jolt = move_toward(_jolt, 0.0, get_physics_process_delta_time() / 0.25)
+	rig.rotation = _jolt_dir * _jolt * 0.2
 	if _state_time < GAS_TIME:
 		var k := smoothstep(0.0, GAS_TIME * 0.85, _state_time)
 		var pulse := sin(_state_time * 14.0) * 0.05 * k        # раздувается толчками, как шарик
 		var shiver := sin(_state_time * 60.0) * 0.03 * k
-		rig.squash = Vector2.ONE * (1.0 + GAS_SIZE * k + pulse) + Vector2(shiver + 0.1 * k, 0.0)
+		rig.squash = Vector2.ONE * (1.0 + GAS_SIZE * k + pulse) + Vector2(shiver + 0.1 * k, 0.0) + Vector2(0.16, -0.16) * _jolt
 		rig.cap_hop = absf(sin(_state_time * 28.0)) * 1.5 * k
 		rig.modulate = Color.WHITE.lerp(GAS_TINT, k)
 		if randf() < 0.25 * k:  # из-под шляпки уже сочится
@@ -295,15 +307,26 @@ func _gas() -> void:
 		return
 	if not _gassed:
 		_gassed = true
-		GasCloud.release(get_parent(), Vector2(global_position.x, Gib.GROUND - 3.0), gas_radius)
-		Juice.spray(global_position + Vector2(0, -55), Spray.GOO, 22, Vector2.UP)
-		Juice.shake_at(global_position, 0.25)
+		_release_gas()
 	var back := 1.0 - smoothstep(0.0, GAS_LENGTH - GAS_TIME, _state_time - GAS_TIME)
 	rig.squash = Vector2(1.0 + 0.25 * back, 1.0 - 0.35 * back)  # сдулся
 	rig.modulate = Color.WHITE.lerp(GAS_TINT, back * 0.5)
 	rig.cap_hop = 9.0 * back
 	if _state_time >= GAS_LENGTH:
 		_next_move()
+
+func _release_gas() -> void:
+	GasCloud.release(get_parent(), Vector2(global_position.x, Gib.GROUND - 3.0), gas_radius)
+	Juice.spray(global_position + Vector2(0, -55), Spray.GOO, 22, Vector2.UP)
+	Juice.shake_at(global_position, 0.25)
+
+# Раздутого убили: газ выйдет из упавшего, когда круг на земле заполнится
+func _burst(left: float) -> void:
+	rig.modulate = GAS_TINT
+	await get_tree().create_timer(left, false).timeout
+	_release_gas()
+	rig.modulate = Color.WHITE
+	create_tween().tween_property(rig, "squash", Vector2.ONE, 0.2)
 
 # Что делать, когда удар, приём или оглушение закончились
 func _next_move() -> void:
@@ -368,8 +391,13 @@ func _on_mob_health_damage_received() -> void:
 		Sounds.play("Гриб_ранен", global_position)
 		var dir := Juice.away_from_hero(global_position)
 		Juice.flash(rig)
-		Juice.squash(rig, dir)
 		Juice.spray(global_position + Vector2(0, -40), Spray.SPORES, 10, Vector2(dir, -0.6))
+		if _swelling():
+			_jolt = 1.0
+			_jolt_dir = dir
+			_play_damage.call_deferred()
+			return
+		Juice.squash(rig, dir)
 		state = State.DAMAGE
 
 func _on_mob_health_no_health() -> void:
@@ -378,7 +406,10 @@ func _on_mob_health_no_health() -> void:
 		rig.capped(false, Juice.away_from_hero(global_position))
 		Juice.spray(global_position + Vector2(0, -45), Spray.SPORES, 40, Vector2.UP)
 		Juice.kill(global_position, 1.2)
+		var gas_in := GAS_TIME - _state_time if _swelling() else -1.0
 		state = State.DEATH
+		if gas_in >= 0.0:
+			_burst(gas_in)
 
 # ─── Зоны коллизий ───────────────────────────────────────────────────────────
 
@@ -403,7 +434,7 @@ func _on_chase_body_entered(_body: Node2D) -> void:
 func _on_chase_body_exited(_body: Node2D) -> void:
 	player_on_collision = false
 	player_on_atack = false
-	if state not in [State.DAMAGE, State.DEATH]:
+	if state not in [State.DAMAGE, State.DEATH, State.GAS]:
 		state = State.RETURN
 
 # Первый и второй удары серии: за ними может прийти следующий. Третий отбрасывает сразу

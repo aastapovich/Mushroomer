@@ -23,6 +23,7 @@ const ACTION_ANIMATION := {
 	ATTACK3: "Atack3", LASER: "Atack3", SLIDE: "Slide",
 }
 const POISON_SPEED: float = 0.4       # какая доля скорости остаётся у отравленного газом
+const POISON_ATTACK: float = 0.6      # и какая доля быстроты ударов, бросков и лазера
 const PRESS_MEMORY: float = 0.2        # столько помнится нажатие, сделанное чуть раньше времени
 const SLIDE_DUST: float = 0.05         # как часто из-под подката летит пыль
 
@@ -133,6 +134,8 @@ func _physics_process(delta: float) -> void:
 		LASER:
 			laser_state()
 	
+	var slow := poison_left > 0.0 and state in [ATTACK, ATTACK1, ATTACK2, ATTACK3, LASER]
+	animation.speed_scale = POISON_ATTACK if slow else 1.0
 	if velocity.y > 0:
 		animation.play("Fall")
 		
@@ -181,12 +184,12 @@ func take_magnet() -> void:
 	magnet_left = magnet_time
 	hud.hint("Магнит: монетки летят к тебе %d сек 🧲" % roundi(magnet_time))
 
-## Газ Короля или гриба: ноги не слушаются, но бить и закрываться корзиной можно
+## Газ Короля или гриба: герой еле идёт и бьёт медленнее. Подкат и корзина — как обычно
 func poison(time: float) -> void:
 	if not alive:
 		return
 	poison_left = maxf(poison_left, time)
-	hud.hint("Ядовитый газ! Ноги не слушаются ☠")
+	hud.hint("Ядовитый газ! Руки и ноги не слушаются ☠")
 	Juice.screen_flash(Juice.POISON, 0.15)
 
 func _update_poison(delta: float) -> void:

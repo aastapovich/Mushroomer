@@ -34,7 +34,7 @@ A 2D platformer built with **Godot 4.8** where the player defends a shop from wa
 
 | Enemy | Behavior |
 |-------|----------|
-| Mushroom | Patrols, chases and attacks the hero. From day 3 blinks behind his back, from day 6 does it more often and also releases slowing green gas |
+| Mushroom | Patrols, chases and attacks the hero. From day 3 blinks behind his back, from day 6 does it more often and also releases slowing green gas (once he starts swelling, hits no longer stop it) |
 | Skeleton | Walks to the shop, attacks, retreats, repeats |
 | Monster House | Launches bombs and spawns skeleton guards. A stick cannot harm its walls: search carefully, its life is hidden somewhere near. Left alone, a wounded house slowly heals. The closer it is to falling, the thicker the volleys: one, two and finally three bombs. A circle on the ground marks each blast; damage fades towards its edge |
 | Skeleton King | Boss. Arrives once both houses are destroyed. Attacks the shop and the hero, enrages at half health. Punishes backstabbing with a stomp: a circular blow plus green gas that slows the hero for 2–3 seconds (block, slide or run out of the green circle). Every 10–15 seconds he leaps and lands on both feet, raising skeletons that hunt the hero |
