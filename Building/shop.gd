@@ -1,6 +1,6 @@
 extends Area2D
 
-@export var home_hearth: int         = 400    # Здоровье Магазина в первый день, дальше растёт (game.gd, shop_night_bonus)
+var home_hearth: int = Balance.SHOP_HEALTH    # здоровье лавки в первый день
 @export var home_remote: int         = 2      # Количество восстанавливаемого здоровья за один раз
 @export var home_remote_timer: float = 0.5    # Время последующего восстановления
 

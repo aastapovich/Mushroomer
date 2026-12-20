@@ -37,7 +37,6 @@ const SLIDE_DUST: float = 0.05         # как часто из-под подк�
 @export var away_recovery: float = 0.5       ## Лечение вдали от лавки в первый день: доля от лечения возле неё
 @export var away_recovery_night: float = 0.05 ## Сколько к этой доле прибавляет каждая ночь (до 1.0)
 @export var hit_stun: float = 0.2            ## Сколько секунд герой не управляется после удара
-@export var diamond_cost: int = 1            ## Цена магического шара (алмазы)
 @export var laser_cost: int = 10             ## Цена магического лазера (звёзды ⭐)
 @export var laser_boss_damage: int = 150     ## Урон лазера боссу (скелеты гибнут сразу)
 @export var laser_radius: float = 600.0      ## Радиус действия лазера вокруг лавки
@@ -67,7 +66,7 @@ var add_health: float = 0.1
 var dir
 var laser_unlocked: bool = false   # дар Лунного Шара получен (пал первый дом)
 var laser_charged: bool = false    # один заряд, восстанавливается с наступлением ночи
-var laser_spare: int = 0           # запасные заряды, покупаются за билеты
+var laser_spare: int = 0           # запасные заряды, покупаются за красные алмазы
 var sword_bonus: int = 0           # прибавка к урону меча, покупается в лавке
 var extra_balls: int = 0           # шаров в броске сверх первого: большая корзина из лавки
 var ball_reach: float = 1.0        # во сколько раз дальше они летят
@@ -241,10 +240,10 @@ func move_state(delta: float):
 		state = ATTACK
 	_atack_buffered = false
 	if Input.is_action_just_pressed("super_atack") and atack_cooldown:
-		if hud.diamond_count >= diamond_cost:
+		if balls_to_throw() > 0:
 			state = ATTACK3
 		else:
-			hud.hint("Для шара нужен алмаз: %d 💎" % diamond_cost)
+			hud.hint("Для шара нужен алмаз: %d 💎" % Balance.BALL_DIAMONDS)
 	if Input.is_action_just_pressed("laser") and atack_cooldown and _can_cast_laser():
 		state = LASER
 
@@ -488,17 +487,19 @@ func bullet_damage() -> void:
 	if state == LASER:
 		_fire_laser()
 		return
-	if not hud.try_spend_diamond(diamond_cost):
+	var balls := balls_to_throw()
+	if balls == 0:
 		return
+	hud.pay({"diamond": balls * Balance.BALL_DIAMONDS})
 	Sounds.play("Корзина_бросок", global_position)
 	Sounds.play("Магический_шар", global_position)
 	var bullet_dir := -1 if anim.flip_h else 1
 	var from := Vector2(global_position.x, rig.to_global(HeroRig.AIM).y)  # на высоте корзины
 	var from_y := from.y - global_position.y
 	_spill_ball(0, bullet_dir, from_y)
-	if extra_balls > 0:  # остальные высыпаются следом, а не все разом
+	if balls > 1:  # остальные высыпаются следом, а не все разом
 		var spill := create_tween()
-		for i in range(1, extra_balls + 1):
+		for i in range(1, balls):
 			spill.tween_interval(BALL_GAP)
 			spill.tween_callback(_spill_ball.bind(i, bullet_dir, from_y))
 	# Отдача выстрела
@@ -506,6 +507,10 @@ func bullet_damage() -> void:
 	Juice.kick(Vector2(-bullet_dir * 12.0, 0.0))
 	Juice.squash(rig, -bullet_dir, 0.15)
 	Juice.spray(from + Vector2(bullet_dir * 62.0, 0.0), Spray.EMBERS, 26, Vector2(bullet_dir, -0.35))
+
+## Сколько шаров вылетит: полная корзина или на сколько хватит алмазов
+func balls_to_throw() -> int:
+	return mini(extra_balls + 1, floori(float(hud.diamond_count) / Balance.BALL_DIAMONDS))
 
 func _spill_ball(number: int, bullet_dir: int, from_y: float) -> void:
 	Bullet.bullet_spawn(get_parent(), global_position, bullet_dir, from_y, number, ball_reach)

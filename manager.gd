@@ -13,7 +13,8 @@ signal saved(path: String)
 @onready var _shop   = $"../House/Shop"
 
 const HOUSE_SCENE := preload("res://Building/monster_hous.tscn")
-const OLD_SHOP_BONUS := 600  # раньше лавка сразу имела 1000, а не 400: в старых сохранениях так и останется
+const OLD_SHOP_BONUS := 500  # раньше лавка сразу имела 1000: в старых сохранениях так и останется
+const OLD_NIGHT_BONUS := 200  # и столько прибавляла каждая осада
 var loading: bool = false  # сцена запущена, чтобы загрузить сохранение
 var _house_setup := {}  # исходные параметры домов, чтобы восстановить разрушенный
 
@@ -55,7 +56,7 @@ func _save_game(path: String = Saves.MANUAL) -> bool:
 	cfg.set_value("player", "laser_unlocked", _player.laser_unlocked)
 	cfg.set_value("player", "laser_charged",  _player.laser_charged)
 	cfg.set_value("player", "laser_spare",    _player.laser_spare)
-	cfg.set_value("hud", "tokens",     _hud.tokens_count)
+	cfg.set_value("hud", "red",        _hud.red_count)
 
 	cfg.set_value("hud", "gold",       _hud.gold_count)
 	cfg.set_value("hud", "diamond",    _hud.diamond_count)
@@ -138,8 +139,11 @@ func _load_game() -> void:
 	# --- Улучшения (раньше здоровья: они меняют максимумы) ---
 	_game.shop_bonus = cfg.get_value("houses", "shop_bonus", OLD_SHOP_BONUS)
 	# В старых сохранениях осады не считали, но за каждую лавка крепла
-	_game.sieges_won = cfg.get_value("world", "sieges_won", roundi(float(_game.shop_bonus) / _game.shop_night_bonus))
-	_game.set_upgrades(cfg.get_value("trade", "upgrades", {}))
+	_game.sieges_won = cfg.get_value("world", "sieges_won", roundi(float(_game.shop_bonus) / OLD_NIGHT_BONUS))
+	var upgrades: Dictionary = cfg.get_value("trade", "upgrades", {})
+	if not upgrades.has("reach"):
+		upgrades["reach"] = upgrades.get("basket", 0)  # раньше дальность броска давала корзина
+	_game.set_upgrades(upgrades)
 
 	# --- Герой ---
 	_player.health   = clampi(cfg.get_value("player", "health", _player.max_health), 1, _player.max_health)
@@ -168,7 +172,7 @@ func _load_game() -> void:
 		"killed":     cfg.get_value("hud", "killed",     0),
 		"bones_bank": cfg.get_value("hud", "bones_bank", 0),
 		"skill":      cfg.get_value("hud", "skill",      0),
-		"tokens":     cfg.get_value("hud", "tokens",     0),
+		"red":        cfg.get_value("hud", "red", cfg.get_value("hud", "tokens", 0)),  # раньше это были билеты
 	})
 
 	# --- День ---

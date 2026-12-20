@@ -68,7 +68,7 @@ func _check() -> void:
 	_rule("лавка разрушена, а поражения нет", shop.is_destroyed and not g._defeated, 0.5)
 	# Кошелёк и надписи
 	for pair in [["золото", hud.gold_count, hud.gold], ["алмазы", hud.diamond_count, hud.diamond], ["кости", hud.bones_bank_count, hud.bones_bank],
-			["звёзды", hud.skill_count, hud.skill], ["билеты", hud.tokens_count, hud.tokens]]:
+			["звёзды", hud.skill_count, hud.skill], ["красные алмазы", hud.red_count, hud.red]]:
 		_rule("%s ушли в минус" % pair[0], pair[1] < 0, 0.0, str(pair[1]))
 		_rule("%s на экране не те, что в кошельке" % pair[0], str(pair[1]) != pair[2].text, 0.1, "%s / %s" % [pair[1], pair[2].text])
 	_rule("здоровье на экране не то, что у героя", hud.health_text.text != str(p.health) and p.alive, 0.2, "%s / %d" % [hud.health_text.text, p.health])
@@ -122,7 +122,7 @@ func _check_mobs(p: Node) -> void:
 		_rule("мёртвый скелет стоит как живой", not sk.alive and sk.visible and sk.anim_flip.modulate.a > 0.5 and anim != "Death", 0.2, about, id)
 		_rule("скелет без здоровья жив", sk.alive and sk.health <= 0, 0.1, about, id)
 		_rule("живой скелет застыл на месте", sk.alive and absf(sk.velocity.x) < 1.0, 5.0, about, id)
-		_rule("скелет прошёл сквозь героя", sk.alive and p.alive and p.state != p.SLIDE and sk.global_position.distance_to(p.global_position) < 18.0, 0.5, about, id)
+		_rule("скелет прошёл сквозь героя", sk.alive and not sk.from_door and p.alive and p.state != p.SLIDE and sk.global_position.distance_to(p.global_position) < 18.0, 0.5, about, id)
 	_rule("счётчик скелетов сбился", counted != Global.sceleton_count, 0.2, "на карте %d, в счётчике %d" % [counted, Global.sceleton_count])
 	_rule("счётчик осады сбился", siege + g._siege_to_spawn != g._siege_remaining, 0.2,
 		"живых %d, ещё выйдут %d, в счётчике %d" % [siege, g._siege_to_spawn, g._siege_remaining])

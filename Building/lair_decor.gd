@@ -2,8 +2,11 @@ class_name LairDecor
 extends Node2D
 ## Королевское убранство логова: корона на крыше, рваные знамёна, паутина,
 ## колья с черепами и красный свет в окнах. Рисуется кодом поверх дома.
-## Координаты — в пикселях картинки дома (235 x 267, центр в нуле).
+## Координаты — в сетке 235 x 268 с центром в середине дома; GRID переводит её в пиксели картинки.
 
+const GRID := Vector2(3.0736, 2.6768)
+const GLASS := [Rect2(-58.5, 36.5, 12, 21.5), Rect2(-43, 36, 15.5, 22.5), Rect2(-58.5, 63.5, 12, 20.5), Rect2(-43, 64, 15.5, 20),  # окно внизу
+	Rect2(-21, -59.5, 20, 21), Rect2(-21, -33.5, 20, 20.5)]  # и на чердаке
 const INK := Color(0.03, 0.03, 0.04)
 const CLOTH := Color(0.42, 0.05, 0.06)
 const CLOTH_DARK := Color(0.25, 0.03, 0.04)
@@ -16,6 +19,7 @@ var _time: float = randf() * 10.0
 var _glow: Node2D
 
 func _ready() -> void:
+	scale = GRID
 	_add_sprite(CROWN, Vector2(-10, -134), 0.5, -0.1)
 	for stake in [[-150.0, 62.0], [-128.0, 84.0], [140.0, 70.0]]:
 		_add_sprite(SKULL, Vector2(stake[0], stake[1]), 0.2, 0.0)
@@ -86,8 +90,8 @@ func _draw_web(corner: Vector2, side: Vector2) -> void:
 func _draw_glow() -> void:
 	var pulse := 0.75 + sin(_time * 2.3) * 0.15 + sin(_time * 7.1) * 0.06
 	var red := Color(0.9, 0.12, 0.05, 0.55 * pulse)
-	_glow.draw_rect(Rect2(-62, 35, 36, 50), red)          # окно внизу
-	_glow.draw_rect(Rect2(-22, -63, 24, 54), red)         # окно на чердаке
+	for glass in GLASS:
+		_glow.draw_rect(glass, red)
 	for stake in [[-150.0, 62.0], [-128.0, 84.0], [140.0, 70.0]]:
 		for x in [1.0, 6.0]:
 			_glow.draw_circle(Vector2(stake[0] + x, stake[1] + 1.0), 1.8, Color(1.0, 0.3, 0.1, pulse))

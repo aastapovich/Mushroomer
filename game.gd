@@ -9,10 +9,6 @@ extends Node2D
 @export var siege_spawn_interval: float = 1.0 ## Пауза между скелетами волны (сек)
 @export var siege_spawn_x: float = 5400.0  ## Откуда идёт волна (± от магазина)
 @export var siege_speed: int = 110         ## Скорость скелетов волны
-@export var siege_gold: int = 20           ## Золото за отбитую осаду (x номер ночи)
-@export var siege_tokens: int = 1          ## Билеты за отбитую осаду
-@export var siege_diamonds: int = 2        ## Алмазы за отбитую осаду
-@export var shop_night_bonus: int = 200    ## На сколько крепче лавка после каждой отбитой осады
 @export var boss_skeleton_limit: int = 20  ## Король не призывает свиту, если скелетов уже столько
 @export var boss_skeleton_health: int = 10  ## Здоровье скелета из свиты: падает от первого-второго удара
 @export var boss_skeleton_speed: int = 100   ## Скорость свиты (герой шагом 100, бегом 200)
@@ -21,7 +17,9 @@ extends Node2D
 @export var horde_spiders: int = 30        ## И паучков
 @export var horde_health: int = 15         ## Здоровье такого скелета: вдвое слабее обычного
 @export var horde_speed: int = 130         ## Скорость
-@export var horde_interval: float = 0.5    ## Пауза между вылетами из каждой могилы (сек)
+@export var horde_interval: float = 0.5    ## Пауза между вылетами из могилы (сек)
+@export var horde_from_grave: int = 16     ## Столько вырывается из могилы, остальные выходят из-за краёв экрана
+@export var horde_limit: int = 24          ## Больше живых сразу не бывает: погиб один — выходит следующий
 @export_group("История")
 @export var first_house_day: int = 4       ## В какой день находится первый Дом монстров
 @export var first_house_health: int = 1100 ## Его здоровье
@@ -67,7 +65,7 @@ var king_scene = preload("res://Mobs/skeleton_king.tscn")
 var _defeated: bool = false
 var _near_shop: bool = false
 # Купленные улучшения (уровни) и значения без улучшений
-var upgrades := {"sword": 0, "vitality": 0, "walls": 0, "magnet": 0, "slide": 0, "basket": 0}
+var upgrades := {"sword": 0, "vitality": 0, "walls": 0, "magnet": 0, "slide": 0, "basket": 0, "reach": 0}
 var _base_hero_health: int
 var _base_shop_health: int
 var shop_bonus: int = 0         # сколько здоровья лавка набрала за отбитые осады
@@ -106,8 +104,8 @@ func _enter_tree() -> void:
 	if Global.load_on_start:
 		Global.level = Levels.saved(Saves.chosen)  # раньше всего: от уровня зависит здоровье домов
 	# Дома спят, пока не придёт их день
-	$House/MonsterHouse.home_hearth = roundi(first_house_health * Levels.now()["boss"])
-	$House/MonsterHouse2.home_hearth = roundi(lair_health * Levels.now()["boss"])
+	$House/MonsterHouse.home_hearth = roundi(first_house_health * Balance.difficulty("boss"))
+	$House/MonsterHouse2.home_hearth = roundi(lair_health * Balance.difficulty("boss"))
 	$House/MonsterHouse2.royal = true
 	_place_houses()
 	for house in [$House/MonsterHouse, $House/MonsterHouse2]:
@@ -161,7 +159,7 @@ func _ready() -> void:
 	_base_hero_health = player.max_health
 	_base_shop_health = Signals.shop.max_value_health
 	if start_day > 1:  # проверка с середины игры: как будто все ночи отбиты
-		shop_bonus = (start_day - 1) * shop_night_bonus
+		shop_bonus = (start_day - 1) * Balance.SHOP_PER_SIEGE
 		sieges_won = start_day - 1
 		set_upgrades({})
 		Signals.shop.repair(shop_bonus)
@@ -278,7 +276,7 @@ func add_day_text():
 # ─── История и сложность ─────────────────────────────────────────────────────
 
 # Первые дни легче обычного, каждые difficulty_days дней враги крепнут,
-# а после Levels.SLOW_AFTER_DAY — медленнее
+# а после Balance.SLOW_AFTER_DAY — медленнее
 func _update_difficulty() -> void:
 	Global.day = current_day
 	var steps := floori((Levels.growth_day(current_day) - 1.0) / difficulty_days)
@@ -402,7 +400,7 @@ func start_siege() -> void:
 	_siege_night = current_day
 	var growth := roundi((Levels.growth_day(_siege_night) - 1.0) * skeleton_wave_growth)
 	var count := mini(skeleton_wave_count + growth, skeleton_wave_max)
-	count = maxi(roundi(count * Global.difficulty * Levels.now()["wave"]), 1)
+	count = maxi(roundi(count * Global.difficulty * Balance.difficulty("wave")), 1)
 	_siege_to_spawn += count
 	_second_wave = floori(count / 2.0)
 	_siege_remaining += count
@@ -448,16 +446,16 @@ func _spawn_from_edge(walk_speed: int) -> Node2D:
 func _on_siege_skeleton_died() -> void:
 	_siege_remaining -= 1
 	if _siege_remaining == 0:
-		var gold := siege_gold * _siege_night
+		var gold := Balance.SIEGE_GOLD * _siege_night
 		Signals.gold_changed.emit(gold)
-		Signals.diamond_changed.emit(siege_diamonds)
-		Signals.tokens_changed.emit(siege_tokens)
-		shop_bonus += shop_night_bonus
+		Signals.diamond_changed.emit(Balance.SIEGE_DIAMONDS)
+		Signals.red_changed.emit(Balance.SIEGE_RED)
+		shop_bonus += Balance.SHOP_PER_SIEGE
 		sieges_won += 1
 		set_upgrades({})
-		Signals.shop.repair(shop_night_bonus)
-		_show_siege_text("Осада отбита!\n+%d 💰   +%d 💎   +%d 🎫   +%d 🏠" % [gold, siege_diamonds, siege_tokens, shop_night_bonus]
-			+ ("\nВ лавке открыт %d-й уровень улучшений" % TradeScreen.open_level(sieges_won) if sieges_won in TradeScreen.SIEGES_FOR_LEVEL else ""))
+		Signals.shop.repair(Balance.SHOP_PER_SIEGE)
+		_show_siege_text("Осада отбита!\n+%d 💰   +%d 💎   +%d ♦️   +%d 🏠" % [gold, Balance.SIEGE_DIAMONDS, Balance.SIEGE_RED, Balance.SHOP_PER_SIEGE]
+			+ ("\nВ лавке открыт %d-й уровень улучшений" % Balance.open_level(sieges_won) if sieges_won in Balance.SIEGES_FOR_LEVEL else ""))
 
 func _show_siege_text(text: String) -> void:
 	_siege_text.text = text
@@ -490,14 +488,14 @@ func open_trade() -> void:
 # Пересчитывает характеристики из уровней. Используется при покупке и при загрузке
 func set_upgrades(levels: Dictionary) -> void:
 	upgrades.merge(levels, true)  # в старых сохранениях нет новых улучшений
-	player.sword_bonus = upgrades["sword"] * TradeScreen.SWORD_STEP
-	player.max_health = _base_hero_health + upgrades["vitality"] * TradeScreen.VITALITY_STEP
-	Signals.shop.max_value_health = _base_shop_health + shop_bonus + upgrades["walls"] * TradeScreen.WALLS_STEP
+	player.sword_bonus = upgrades["sword"] * Balance.step("sword")
+	player.max_health = _base_hero_health + upgrades["vitality"] * Balance.step("vitality")
+	Signals.shop.max_value_health = _base_shop_health + shop_bonus + upgrades["walls"] * Balance.step("walls")
 	Signals.shop.visual.set_level(upgrades["walls"])  # крепче — значит наряднее
-	player.slide_power = _base_slide_power + upgrades["slide"] * TradeScreen.SLIDE_STEP
-	player.extra_balls = upgrades["basket"] * TradeScreen.BASKET_BALLS
-	player.ball_reach = 1.0 + upgrades["basket"] * TradeScreen.BASKET_REACH
-	player.magnet_time = _base_magnet_time + upgrades["magnet"] * TradeScreen.MAGNET_STEP
+	player.slide_power = _base_slide_power + upgrades["slide"] * Balance.step("slide")
+	player.extra_balls = upgrades["basket"] * Balance.step("basket")
+	player.ball_reach = 1.0 + upgrades["reach"] * Balance.step("reach")
+	player.magnet_time = _base_magnet_time + upgrades["magnet"] * Balance.step("magnet")
 	$UI/HUD.healt_recarge()  # новые максимумы полос
 	Signals.player_health_changed.emit(player.health)
 
@@ -555,9 +553,9 @@ func _give_moon_gift(house: Node2D) -> void:
 
 func _spawn_king(x: float, saved_health: int = 0) -> void:
 	king = king_scene.instantiate()
-	king.king_health = roundi(king.king_health * Levels.now()["boss"])
-	king.damage = roundi(king.damage * Levels.now()["king_damage"])
-	king.stomp_damage = roundi(king.stomp_damage * Levels.now()["king_damage"])
+	king.king_health = roundi(king.king_health * Balance.difficulty("boss"))
+	king.damage = roundi(king.damage * Balance.difficulty("king_damage"))
+	king.stomp_damage = roundi(king.stomp_damage * Balance.difficulty("king_damage"))
 	king.health = saved_health
 	king.position = Vector2(x, SkeletonKing.FLOOR_Y)
 	king.summon_requested.connect(_on_king_summon)
@@ -604,8 +602,10 @@ func _release_horde(x: float, skeletons: int = -1, spiders: int = -1) -> void:
 	horde.game = self
 	horde.grave_x = x
 	horde.interval = horde_interval
-	horde.skeletons = skeletons if skeletons >= 0 else roundi(horde_skeletons * Levels.now()["wave"])
-	horde.spiders = spiders if spiders >= 0 else roundi(horde_spiders * Levels.now()["wave"])
+	horde.from_grave = horde_from_grave
+	horde.limit = horde_limit
+	horde.skeletons = skeletons if skeletons >= 0 else roundi(horde_skeletons * Balance.difficulty("wave"))
+	horde.spiders = spiders if spiders >= 0 else roundi(horde_spiders * Balance.difficulty("wave"))
 	horde.finished.connect(_on_horde_finished)
 	add_child(horde)
 

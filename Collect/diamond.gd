@@ -4,6 +4,7 @@ extends CharacterBody2D
 @onready var timer_set = $LifeTimer
 @export var lifetime: float = 15.0  # секунд до исчезновения
 @export var value: int = 1          # сколько единиц даёт при подборе
+@export var red: bool = false       # красный: за него берут редкие товары
 var add_time: int
 var _gone: bool = false  # подобрана или исчезает: магнит больше не тянет
 
@@ -46,7 +47,7 @@ func gold_out() -> void:
 func _on_picup_area_body_entered(_body: Node2D) -> void:
 	if _gone:
 		return
-	Signals.diamond_changed.emit(value)
+	(Signals.red_changed if red else Signals.diamond_changed).emit(value)
 	if Sounds.has("Алмаз"):
 		Sounds.play("Алмаз", global_position, 0.04)
 	else:
@@ -55,8 +56,8 @@ func _on_picup_area_body_entered(_body: Node2D) -> void:
 
 # Спаун группы монет из любого моба
 static func spawn(parent: Node, pos: Vector2, count: int,
-		min_power: float = 120.0, max_power: float = 480.0) -> void:
-	var scene: PackedScene = load("res://Collect/diamond.tscn")
+		min_power: float = 120.0, max_power: float = 480.0, is_red: bool = false) -> void:
+	var scene: PackedScene = load("res://Collect/red_diamond.tscn" if is_red else "res://Collect/diamond.tscn")
 	for i in count:
 		var coin: CharacterBody2D = scene.instantiate()
 		parent.add_child(coin)

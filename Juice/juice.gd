@@ -29,6 +29,7 @@ const MOON := Color(0.55, 0.9, 1.0)
 const FIRE := Color(1.0, 0.5, 0.15)
 const POISON := Color(0.4, 1.0, 0.3)
 const GRAVE := Color(0.65, 0.35, 1.0)
+const GHOST := Color(1.1, 0.8, 1.5)     # оттенок скелетов Короля: видно, что это не обычные
 
 static var _self: Juice
 

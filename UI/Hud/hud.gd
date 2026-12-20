@@ -6,7 +6,7 @@ extends CanvasLayer
 @onready var level_value       = $MarginContainer/VBoxContainer/Row1/LevelValue
 @onready var gold              = $MarginContainer/VBoxContainer/Row1/Gold
 @onready var diamond           = $MarginContainer/VBoxContainer/Row1/Diamond
-@onready var tokens            = $MarginContainer/VBoxContainer/Row1/Tokens
+@onready var red               = $MarginContainer/VBoxContainer/Row1/Red
 @onready var bones_bank        = $MarginContainer/VBoxContainer/Row1/BonesBank
 @onready var skill             = $MarginContainer/VBoxContainer/Row1/Skill
 @onready var killed            = $MarginContainer/VBoxContainer/Row1/Killed
@@ -22,7 +22,7 @@ var diamond_count: int      = 0
 var killed_count: int       = 0
 var bones_bank_count: int   = 0
 var skill_count: int        = 0
-var tokens_count: int       = 0
+var red_count: int          = 0  # красные алмазы
 var skeleton_kill_count: int = 0  # для отсчёта каждых 10 скелетов
 var _hint_label: WoodLabel
 var _hint_tween: Tween
@@ -56,7 +56,7 @@ func _ready() -> void:
 	Signals.boss_health_changed.connect(_on_boss_health_changed)
 	Signals.horde_changed.connect(_on_horde_changed)
 	Signals.laser_changed.connect(_on_laser_changed)
-	Signals.tokens_changed.connect(_on_tokens_changed)
+	Signals.red_changed.connect(_on_red_changed)
 	healt_recarge()
 
 func _process(_delta: float) -> void:
@@ -105,36 +105,29 @@ func _on_diamond_changed(d_value: int) -> void:
 	diamond_count += d_value
 	diamond.text = str(diamond_count)
 
-func try_spend_diamond(cost: int = 1) -> bool:
-	if diamond_count < cost:
-		return false
-	diamond_count -= cost
-	diamond.text = str(diamond_count)
-	return true
+func _on_red_changed(value: int) -> void:
+	red_count += value
+	red.text = str(red_count)
 
-func try_spend_gold(cost: int) -> bool:
-	if gold_count < cost:
+## Сколько в кошельке: "gold", "bones", "diamond" или "red"
+func balance(money: String) -> int:
+	return {"gold": gold_count, "bones": bones_bank_count, "diamond": diamond_count, "red": red_count}[money]
+
+## Цена — словарь вроде {"gold": 370, "red": 1}, см. Balance.cost()
+func can_pay(cost: Dictionary) -> bool:
+	return cost.keys().all(func(money): return balance(money) >= cost[money])
+
+func pay(cost: Dictionary) -> bool:
+	if not can_pay(cost):
 		return false
-	gold_count -= cost
+	gold_count -= cost.get("gold", 0)
+	bones_bank_count -= cost.get("bones", 0)
+	diamond_count -= cost.get("diamond", 0)
+	red_count -= cost.get("red", 0)
 	gold.text = str(gold_count)
-	return true
-
-func _on_tokens_changed(t_value: int) -> void:
-	tokens_count += t_value
-	tokens.text = str(tokens_count)
-
-func try_spend_tokens(cost: int) -> bool:
-	if tokens_count < cost:
-		return false
-	tokens_count -= cost
-	tokens.text = str(tokens_count)
-	return true
-
-func try_spend_bones(cost: int) -> bool:
-	if bones_bank_count < cost:
-		return false
-	bones_bank_count -= cost
 	bones_bank.text = str(bones_bank_count)
+	diamond.text = str(diamond_count)
+	red.text = str(red_count)
 	return true
 
 func try_spend_skill(cost: int) -> bool:
@@ -292,7 +285,7 @@ func _on_shop_hearth_changed(value: int):
 func _on_skeleton_killed() -> void:
 	killed_count += 1
 	killed.text = str(killed_count)
-	bones_bank_count += 5
+	bones_bank_count += Balance.SKELETON_BONES
 	bones_bank.text = str(bones_bank_count)
 	skeleton_kill_count += 1
 	if skeleton_kill_count % 10 == 0:
@@ -322,14 +315,14 @@ func load_state(data: Dictionary) -> void:
 	killed_count     = data.get("killed",     0)
 	bones_bank_count = data.get("bones_bank", 0)
 	skill_count      = data.get("skill",      0)
-	tokens_count     = data.get("tokens",     0)
-	tokens.text      = str(tokens_count)
+	red_count        = data.get("red",        0)
 
 	gold.text        = str(gold_count)
 	diamond.text     = str(diamond_count)
 	killed.text      = str(killed_count)
 	bones_bank.text  = str(bones_bank_count)
 	skill.text       = str(skill_count)
+	red.text         = str(red_count)
 
 # ─── Сердечко-стакан ─────────────────────────────────────────────────────────
 

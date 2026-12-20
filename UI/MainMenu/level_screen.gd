@@ -1,6 +1,6 @@
 class_name LevelScreen
 extends CanvasLayer
-## Выбор сложности перед новой игрой. Сами уровни — в Globals/levels.gd.
+## Выбор сложности перед новой игрой. Названия — в Globals/levels.gd, числа — в Globals/balance.gd.
 
 signal chosen
 

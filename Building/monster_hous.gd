@@ -27,19 +27,19 @@ signal destroyed(house: Node2D)
 const HOME_CRASH_SCENE := preload("res://Building/home_crash.tscn")
 # Позиции бомбы в локальных координатах MonsterHouse
 const BOMB_START := Vector2(55.0, -90.0)    # Труба дома
+const DOOR := Vector2(78.0, 101.0)          # Проём двери: отсюда выходят скелеты
 const BOMB_GAP := 0.22                      # Между бомбами одного залпа (сек)
 const ROYAL_SIZE := 1.3                     # Во сколько раз логово больше обычного дома
-const HOUSE_SCALE := Vector2(1.2294371, 1.0707285)  # размер картинки в сцене
+const HOUSE_SCALE := Vector2(0.4, 0.4)      # размер картинки в сцене: она нарисована в 2,5 раза крупнее
 const HOUSE_BOTTOM := 143.0                 # От центра дома до земли
 
-var diamond_coin_count: int =5
-var gold_coin_count: int = 30 
 var current_health: int
 var player_in_zone: bool = false
 var _half_of_life: int
 var _bombs_left: int = 0   # ещё не вылетели из этого залпа
 var is_destroyed: bool = false
 var _recoil: Tween
+var _inside := HouseInside.new()  # свет в окне и тень того, кто сейчас выйдет
 var heart_found: bool = false  # герой нашёл, куда бить: теперь можно показывать дорогу (guide.gd)
 var _since_damage: float = 0.0
 var _regen_pool: float = 0.0  # накопленные доли HP
@@ -54,6 +54,7 @@ func _ready() -> void:
 	damage_text.visible  = false
 	effects.visible      = false
 	_update_zone_visuals()
+	$AnimatedSprite2D.add_child(_inside)
 	if royal:
 		_dress_as_lair()
 	if dormant:
@@ -230,8 +231,9 @@ func _on_destroyed() -> void:
 	fall.heart = $AtackDirection/DamageBox/HurtBox.global_position
 	fall.chimney = _chimney()
 	fall.burst.connect(func():
-		Gold.spawn(get_parent(), global_position, gold_coin_count, 250.0, 600.0)
-		Diamond.spawn(get_parent(), global_position, diamond_coin_count, 200.0, 600.0)
+		Gold.spawn(get_parent(), global_position, Balance.HOUSE_GOLD, 250.0, 600.0)
+		Diamond.spawn(get_parent(), global_position, Balance.HOUSE_DIAMONDS, 200.0, 600.0)
+		Diamond.spawn(get_parent(), global_position, Balance.LAIR_RED if royal else Balance.HOUSE_RED, 200.0, 600.0, true)
 		_leave_ruins())
 	add_child.call_deferred(fall)  # удар приходит посреди расчёта физики, новые тела в этот момент добавлять нельзя
 	destroyed.emit(self)
@@ -270,12 +272,18 @@ func _on_skeleton_timer_timeout() -> void:
 	else :
 		spawn()
 
+# Сначала в окне проходит тень, потом из двери выходит сам скелет
 func spawn() -> void:
+	if not is_destroyed and not dormant and not _inside.busy:
+		_inside.stroll(_let_out)
+
+func _let_out() -> void:
 	if is_destroyed or dormant:
 		return
 	var sk = skeleton_scene.instantiate()
 	# Позиция — до add_child: в _ready скелет выбирает по ней направление
-	sk.position = position + Vector2(100, 100)
+	sk.position = position + Vector2(DOOR.x * (ROYAL_SIZE if royal else 1.0), DOOR.y)
+	sk.from_door = true
 	get_parent().add_child(sk)
 
 	if sk.has_node("Light"):

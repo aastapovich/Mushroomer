@@ -127,7 +127,7 @@ func _last_stand(x: float) -> void:
 	p.health = p.max_health
 	Signals.player_health_changed.emit(p.health)
 	p.unlock_laser()
-	hud.load_state({"gold": 0, "diamond": 0, "killed": 0, "bones_bank": 0, "skill": int(cfg.get("stars", 10)), "tokens": 0})
+	hud.load_state({"gold": 0, "diamond": 0, "killed": 0, "bones_bank": 0, "skill": int(cfg.get("stars", 10)), "red": 0})
 	p.position.x = float(cfg.get("hero_x", x - 60.0 * signf(x)))
 	p.lives = int(cfg.get("lives", p.lives))
 	Signals.player_died.emit(p.lives)
@@ -140,7 +140,7 @@ func _last_stand(x: float) -> void:
 
 # «А что если»: параметры игры, подменённые только на время прогона
 func _apply_what_if() -> void:
-	var game_keys := {"wave": "skeleton_wave_count", "growth": "skeleton_wave_growth", "wave_max": "skeleton_wave_max", "shop_bonus": "shop_night_bonus"}
+	var game_keys := {"wave": "skeleton_wave_count", "growth": "skeleton_wave_growth", "wave_max": "skeleton_wave_max"}
 	for key in game_keys:
 		if cfg.has(key):
 			g.set(game_keys[key], int(cfg[key]))
@@ -390,7 +390,7 @@ func _fight(foe: Node2D) -> void:
 			_lock = t + 0.75
 		return
 	# Магический шар: по боссу, по грибу или когда скелеты идут кучей
-	if hud.diamond_count >= p.diamond_cost and dist > 90.0 and dist < 330.0 and (not skeleton or _in_line(dir) >= 2):
+	if p.balls_to_throw() > 0 and dist > 90.0 and dist < 330.0 and (not skeleton or _in_line(dir) >= 2):
 		if rng.randf() < me["magic"] * 0.15:
 			if _face(dir):
 				_walk(0)
@@ -552,7 +552,7 @@ func _try_trade(foe: Node2D) -> bool:
 	_next_trade = t + (25.0 if me["shopping"] >= 1.0 else 60.0)
 	if rng.randf() > me["shopping"]:
 		return false
-	var order := ["sword", "vitality", "walls", "slide", "basket", "magnet", "life", "charge", "diamond"]
+	var order := ["sword", "vitality", "walls", "slide", "basket", "reach", "magnet", "life", "charge", "diamond"]
 	if me["shopping"] < 1.0:
 		order.shuffle()
 	if float(shop.health) / shop.max_value_health < 0.6:
@@ -564,11 +564,11 @@ func _try_trade(foe: Node2D) -> bool:
 			screen = c
 	for id in order:
 		for i in 6:
-			var before := [hud.gold_count, hud.bones_bank_count, hud.tokens_count]
-			if id == "diamond" and (hud.gold_count < 40 or hud.diamond_count >= 6):
+			var before := [hud.gold_count, hud.bones_bank_count, hud.red_count]
+			if id == "diamond" and (hud.gold_count < 40 or hud.diamond_count >= maxi(6, 2 * (p.extra_balls + 1))):
 				break
 			screen.buy(id)
-			if before == [hud.gold_count, hud.bones_bank_count, hud.tokens_count]:
+			if before == [hud.gold_count, hud.bones_bank_count, hud.red_count]:
 				break
 			s["buys"][id] = s["buys"].get(id, 0) + 1
 	screen.close()
@@ -670,7 +670,7 @@ func _finish(result: String) -> void:
 		s["nights"].append(_night)  # ночь не отбита
 	s.merge({"profile": cfg["profile"], "plan": cfg["plan"], "cfg": cfg, "seed": int(cfg["seed"]), "result": result, "time": snappedf(t, 0.1),
 		"day": g.day_count, "shop": shop.health, "shop_max": shop.max_value_health, "lives": p.lives, "upgrades": g.upgrades, "gold": hud.gold_count,
-		"bones": hud.bones_bank_count, "stars": hud.skill_count, "tokens": hud.tokens_count, "diamonds": hud.diamond_count})
+		"bones": hud.bones_bank_count, "stars": hud.skill_count, "red": hud.red_count, "diamonds": hud.diamond_count})
 	if is_instance_valid(g.king):
 		s["king_hp"] = g.king.health
 	for h in get_tree().get_nodes_in_group("monster_houses"):

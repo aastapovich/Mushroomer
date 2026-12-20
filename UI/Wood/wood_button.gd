@@ -18,10 +18,6 @@ var right_text: String = "":             ## вторая надпись, у пр
 	set(value):
 		right_text = value
 		queue_redraw()
-var right_note: String = "":             ## приглушённая часть перед ней
-	set(value):
-		right_note = value
-		queue_redraw()
 var dim: bool = false:                   ## тусклая, но выбирается: нет денег или уже куплено
 	set(value):
 		dim = value
@@ -34,7 +30,6 @@ var chosen: bool = false:                ## открытая вкладка: с�
 
 var _main := WoodText.new()
 var _right := WoodText.new()
-var _note := WoodText.new()
 var _time: float = 0.0
 var _swing: float = 0.0    # качнулась, когда её выбрали
 var _seed: int = 0
@@ -85,7 +80,7 @@ func _draw() -> void:
 	var bright := (1.0 if lit else 0.88) * (0.6 if shade < 1.0 else 1.0)
 	var color := Color(base.r * bright, base.g * bright, base.b * bright)
 	_main.write(text, letter_size, carved)
-	if right_text == "" and right_note == "":
+	if right_text == "":
 		_main.draw(self, center, color, turn)
 	else:
 		_draw_row(center, color, turn)
@@ -101,6 +96,3 @@ func _draw_row(center: Vector2, color: Color, turn: float) -> void:
 	_main.draw(self, center + Vector2(_main.width / 2.0 - edge, 0).rotated(turn), color, turn)
 	_right.write(right_text, letter_size, carved)
 	_right.draw(self, center + Vector2(edge - _right.width / 2.0, 0).rotated(turn), color, turn)
-	if right_note != "":
-		_note.write(right_note, letter_size, carved)
-		_note.draw(self, center + Vector2(edge - _right.width - _note.width / 2.0, 0).rotated(turn), Color(color, 0.45), turn)

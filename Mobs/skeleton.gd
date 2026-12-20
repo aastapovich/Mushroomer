@@ -20,6 +20,7 @@ const FALL_LIMIT_Y: float = 900.0      # ниже этой точки скеле
 const STRIKE_TIME: float = 0.54        # момент внутри "Atack", когда меч касается стены лавки (см. STRIKE в skeleton_rig.gd)
 const BLADE_STUCK: float = 0.09        # на столько клинок застревает в стене
 const AFTER_SLIDE: float = 0.4         # столько после подката герой может стоять вплотную без удара
+const STEP_OUT: float = 0.9            # столько выходит из двери дома монстров
 const FLOOR_Y: float = 610.0           # высота, на которую его возвращаем
 
 @onready var animation_player = $AnimationPlayer
@@ -32,6 +33,7 @@ const FLOOR_Y: float = 610.0           # высота, на которую ег�
 var hunter: bool = false   # из свиты Короля: встаёт из могилы и гонится за героем, а не идёт к лавке
 var rise_time: float = 0.7 # сколько секунд вылезает; всё это время безопасен
 var thrown := Vector2.ZERO # вылетел из могилы Короля с такой скоростью; в полёте безопасен
+var from_door: bool = false # выходит из дома монстров; пока он в проёме, безопасен
 var shop_ref = null
 var alive = true
 var health: int
@@ -64,12 +66,30 @@ func _ready() -> void:
 		if not alive or not is_inside_tree():
 			return
 	_init_direction()
+	if from_door:
+		await _step_out()
+		from_door = false
+		if not alive:
+			return
 	_run_cycle()
+
+# Выступает из темноты проёма: сначала видны одни глаза, потом и он сам
+func _step_out() -> void:
+	disable_hit_box.disabled = true
+	animation_player.play("Walk")
+	anim_flip.self_modulate = Color(0.03, 0.05, 0.03, 0.0)
+	rig.squash = Vector2.ONE * 0.86  # в глубине дома, потому и меньше
+	var tween := create_tween()
+	tween.tween_property(anim_flip, "self_modulate", Color(0.1, 0.13, 0.1, 1.0), STEP_OUT * 0.4)
+	tween.tween_property(anim_flip, "self_modulate", Color.WHITE, STEP_OUT * 0.6)
+	tween.parallel().tween_property(rig, "squash", Vector2.ONE, STEP_OUT * 0.6)
+	await tween.finished
+	if alive:
+		disable_hit_box.disabled = false
 
 # Летит кувырком, пока не приземлится
 func _fly() -> void:
 	disable_hit_box.disabled = true
-	anim_flip.self_modulate = Color(1.1, 0.8, 1.5)  # призрачный, как и свита Короля
 	_flip(1 if thrown.x >= 0.0 else -1)
 	animation_player.play("Walk")
 	velocity = thrown
@@ -100,7 +120,7 @@ func _grow_up() -> void:
 func _apply_difficulty() -> void:
 	_full_health = roundi(max_health * Global.difficulty)
 	health = _full_health
-	shop_damage = maxi(roundi((_base_shop_damage + randi_range(-5, 5)) * Global.difficulty * Levels.now()["skeleton_damage"]), 1)
+	shop_damage = maxi(roundi((_base_shop_damage + randi_range(-5, 5)) * Global.difficulty * Balance.difficulty("skeleton_damage")), 1)
 
 # Вычисляет начальное направление к магазину
 func _init_direction() -> void:
@@ -143,7 +163,7 @@ func _safeguard() -> void:
 func _rise() -> void:
 	add_to_group("hunters")
 	disable_hit_box.disabled = true
-	anim_flip.self_modulate = Color(1.1, 0.8, 1.5)  # призрачный оттенок: видно, что это не обычный скелет
+	anim_flip.self_modulate = Juice.GHOST
 	_flip(_to_hero())
 	animation_player.play("Pause")
 	rig.squash = Vector2(0.5, 0.02)  # вырастает из земли
@@ -308,7 +328,7 @@ func _on_hit_box_area_entered(area: Area2D) -> void:
 func _crash_into(player: Node) -> void:
 	# Скелет разбивается о героя и забирает столько HP, сколько осталось у него самого,
 	# а на средней и высокой сложности — вдвое и больше (levels.gd)
-	player.take_damage(roundi(health * Levels.now()["skeleton_damage"]), global_position.x)
+	player.take_damage(roundi(health * Balance.difficulty("skeleton_damage")), global_position.x)
 	death()
 
 # Подкат закончился внутри скелета, и герой не ушёл: сталкиваются как обычно

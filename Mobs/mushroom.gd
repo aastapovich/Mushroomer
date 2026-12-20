@@ -75,7 +75,7 @@ func _ready() -> void:
 	disable_hit_box.set_deferred("disabled", true)
 	self.modulate.a = 1.0 # Убираем прозрачность
 
-# Гриб крепнет с каждым днём (на сколько — в levels.gd). Мёртвый — когда вернётся
+# Гриб крепнет с каждым днём (на сколько — в balance.gd). Мёртвый — когда вернётся
 func grow() -> void:
 	if state != State.DEATH:
 		$Mob_health.set_max(Levels.mushroom_health())

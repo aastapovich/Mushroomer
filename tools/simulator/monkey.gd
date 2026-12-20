@@ -65,10 +65,10 @@ func _on_game_ready() -> void:
 	p.position.x = [0.0, 300.0, -4950.0, 4250.0, -5500.0, 5500.0].pick_random()
 	Signals.gold_changed.emit(rng.randi_range(0, 300))
 	Signals.diamond_changed.emit(rng.randi_range(0, 8))
-	Signals.tokens_changed.emit(rng.randi_range(0, 5))
+	Signals.red_changed.emit(rng.randi_range(0, 5))
 	g.get_node("UI/HUD").load_state({"gold": rng.randi_range(0, 300), "diamond": rng.randi_range(0, 8), "bones_bank": rng.randi_range(0, 400),
-		"skill": rng.randi_range(0, 40), "tokens": rng.randi_range(0, 5)})
-	g.set_upgrades({"sword": rng.randi_range(0, 5), "vitality": rng.randi_range(0, 5), "walls": rng.randi_range(0, 5), "magnet": rng.randi_range(0, 5), "slide": rng.randi_range(0, 5)})
+		"skill": rng.randi_range(0, 40), "red": rng.randi_range(0, 5)})
+	g.set_upgrades({"sword": rng.randi_range(0, 5), "vitality": rng.randi_range(0, 5), "walls": rng.randi_range(0, 5), "magnet": rng.randi_range(0, 5), "slide": rng.randi_range(0, 5), "basket": rng.randi_range(0, 5), "reach": rng.randi_range(0, 5)})
 	p.health = p.max_health
 	Signals.player_health_changed.emit(p.health)
 	if rng.randf() < 0.5:
@@ -245,7 +245,7 @@ func _snapshot() -> Dictionary:
 	var hud := g.get_node("UI/HUD")
 	var p = Signals.player
 	return {"золото": hud.gold_count, "алмазы": hud.diamond_count, "кости": hud.bones_bank_count, "звёзды": hud.skill_count,
-		"билеты": hud.tokens_count, "убито": hud.killed_count, "жизни": p.lives, "здоровье": p.health, "место героя": roundi(p.position.x / 60.0),
+		"красные алмазы": hud.red_count, "убито": hud.killed_count, "жизни": p.lives, "здоровье": p.health, "место героя": roundi(p.position.x / 60.0),
 		"улучшения": str(g.upgrades), "день": g.current_day, "осады": g.sieges_won, "дома": [g.houses_swapped, g._lair_x], "грибницы": g._mycelia.size(), "глава": g.story_stage, "босс": g.boss_state,
 		"лазер": [p.laser_unlocked, p.laser_charged, p.laser_spare], "лавка": Signals.shop.health, "запас лавки": Signals.shop.max_value_health, "сложность": Global.level}
 

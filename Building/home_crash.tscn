@@ -207,7 +207,8 @@ color = Color(0, 0.6627451, 0, 0.4509804)
 color_ramp = SubResource("Gradient_lov62")
 
 [node name="Home" type="Sprite2D" parent="." unique_id=1732637804]
-scale = Vector2(1.247, 1.076)
+texture_filter = 4
+scale = Vector2(0.4, 0.4)
 texture = ExtResource("2_7ph6f")
 
 [node name="Sprite" type="Sprite2D" parent="." unique_id=804680537]

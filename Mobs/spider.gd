@@ -72,9 +72,11 @@ func _physics_process(delta: float) -> void:
 		_rustle(delta)
 	_run += absf(velocity.x) * delta * 0.25
 	move_and_slide()
-	queue_redraw()
 	if alive and ((_age > LIFETIME and not raider) or position.y > FALL_LIMIT_Y):
 		die()
+
+func _process(_delta: float) -> void:
+	queue_redraw()  # не в физике: там при тормозах он рисовался бы по нескольку раз за кадр
 
 func _chase() -> void:
 	var hero = Signals.player
@@ -145,12 +147,15 @@ func die() -> void:
 func _draw() -> void:
 	var ink := Color(0.04, 0.05, 0.06)
 	var side := _side
+	# Все ножки одним вызовом и без сглаживания: со сглаживанием 20 паучков съедали 150 мс на кадр
+	var legs := PackedVector2Array()
 	for i in 4:
 		var swing := sin(_run + i * PI / 2.0) * 2.5
 		for dir in [-1.0, 1.0]:
 			var knee := Vector2(dir * (6.0 + i * 1.3), -8.0 + i * 1.2)
 			var foot := Vector2(dir * (9.0 + i * 2.2) + swing * dir, 6.0)
-			draw_polyline(PackedVector2Array([Vector2(dir * 2.0, -2.0), knee, foot]), ink, 1.6, true)
+			legs.append_array([Vector2(dir * 2.0, -2.0), knee, knee, foot])
+	draw_multiline(legs, ink, 1.6)
 	draw_circle(Vector2(-4.0 * side, -3.5), 6.0, ink)
 	draw_circle(Vector2(-4.5 * side, -4.5), 3.2, Color(0.22, 0.3, 0.2))
 	draw_circle(Vector2(4.0 * side, -2.0), 4.0, ink)

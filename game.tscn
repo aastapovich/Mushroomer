@@ -16,6 +16,7 @@
 [ext_resource type="Script" uid="uid://do1pnewteilrf" path="res://UI/Wood/wood_label.gd" id="11_wood"]
 [ext_resource type="Texture2D" uid="uid://ds21atocqnwrv" path="res://Assets/World/CollectNew/coin.png" id="hud_coin"]
 [ext_resource type="Texture2D" uid="uid://bsolb7uftyi2e" path="res://Assets/World/CollectNew/crystal.png" id="hud_crystal"]
+[ext_resource type="Texture2D" path="res://Assets/World/CollectNew/crystal_red.png" id="hud_crystal_red"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_7sc4i"]
 blend_mode = 1
@@ -471,6 +472,10 @@ region = Rect2(0, 0, 64, 64)
 atlas = ExtResource("hud_crystal")
 region = Rect2(0, 0, 96, 136)
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_hud_crystal_red"]
+atlas = ExtResource("hud_crystal_red")
+region = Rect2(0, 0, 96, 136)
+
 [sub_resource type="Animation" id="Animation_ryrav"]
 resource_name = "Day_text_fade"
 length = 3.0
@@ -695,17 +700,20 @@ text = "0"
 custom_minimum_size = Vector2(8, 0)
 layout_mode = 2
 
-[node name="TokensIcon" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=111111004]
-modulate = Color(1, 0.75, 0.2, 1)
+[node name="RedIcon" type="TextureRect" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=111111004]
+custom_minimum_size = Vector2(22, 30)
 layout_mode = 2
-text = "🎫 "
+size_flags_vertical = 4
+texture = SubResource("AtlasTexture_hud_crystal_red")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="Tokens" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=111111005]
-modulate = Color(1, 0.65, 0, 1)
+[node name="Red" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=111111005]
+modulate = Color(1, 0.4, 0.36, 1)
 layout_mode = 2
 text = "0"
 
-[node name="SpTokens" type="Control" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=111111006]
+[node name="SpRed" type="Control" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=111111006]
 custom_minimum_size = Vector2(8, 0)
 layout_mode = 2
 
