@@ -32,6 +32,7 @@ const GRAVE := Color(0.65, 0.35, 1.0)
 const GHOST := Color(1.1, 0.8, 1.5)     # оттенок скелетов Короля: видно, что это не обычные
 
 static var _self: Juice
+static var view_drop: float = 0.0  # сценки опускают взгляд камеры, чтобы герой был над нижней чёрной полосой
 
 var _level: int = DEFAULT_LEVEL
 var _stop_left: float = 0.0
@@ -305,5 +306,6 @@ func _update_camera(real: float) -> void:
 		offset = Vector2(sin(_time * 71.0) + sin(_time * 47.0 + 1.3), sin(_time * 83.0 + 0.7) + sin(_time * 53.0)) * 0.5 * size
 		offset = (offset + _kick) * strength()
 		offset.y = -absf(offset.y)  # только вверх: под землёй рисунка нет
+	offset.y += view_drop  # что открылось под землёй, закрыто полосой сценки
 	if camera.offset != offset:
 		camera.offset = offset

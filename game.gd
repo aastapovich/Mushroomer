@@ -97,6 +97,8 @@ var _wanderers: Timer
 var _edge_warning: EdgeWarning
 var _sky: ForestSky                # луна, солнце и лучи
 var _tutorial: Tutorial            # только в первый день новой игры
+var cutscene: Cutscene = null     # идёт сюжетная сценка: сутки стоят, пауза и лавка недоступны
+var _hidden_ui: Array[CanvasLayer] = []
 
 # Выполняется раньше _ready детей: счётчик не должен переживать перезапуск сцены
 func _enter_tree() -> void:
@@ -128,6 +130,8 @@ func _place_houses() -> void:
 	_lair_x = $House/MonsterHouse2.position.x
 
 func _input(event: InputEvent) -> void:
+	if cutscene:
+		return
 	if event.is_action_pressed("ui_cancel"):
 		_toggle_pause()
 	elif event.is_action_pressed("trade") and _near_shop and not _defeated and not get_tree().paused:
@@ -178,7 +182,8 @@ func _ready() -> void:
 		$UI.add_child(_tutorial)
 	if show_story and start_day == 1 and not Global.intro_seen and not $Manager.loading:
 		Global.intro_seen = true
-		_show_story.call_deferred(Story.INTRO)
+		timer.paused = true  # первое утро настанет после заставки
+		_play_intro.call_deferred()
 
 	
 func _on_day_night_timeout() -> void:
@@ -232,16 +237,20 @@ func _tween_entity_lights(target_alpha: float, duration: float) -> void:
 		var t = create_tween()
 		t.tween_property(node, "modulate:a", target_alpha, duration)
 func _process(delta: float) -> void:
+	_update_sound()
+	if cutscene:
+		return
 	if state == NIGHT and not _siege_coming and timer.time_left <= _walk_time():
 		start_siege()  # вечер: выходят заранее, чтобы прийти к лавке с наступлением ночи
 	_update_story(delta)
-	_update_sound()
 	_update_edge_fade()
 	_update_shop_zone()
 
 # Музыка идёт за событиями: день, осада, Король. Вечером и ночью поют сверчки
 func _update_sound() -> void:
-	if _defeated:
+	if cutscene:
+		Sounds.music("")
+	elif _defeated:
 		Sounds.music("")
 	elif (is_instance_valid(king) and king.alive) or boss_state == Boss.LAST_STAND:
 		Sounds.music("Музыка_Король")
@@ -312,14 +321,65 @@ func _awaken_houses() -> void:
 		if house:
 			house.awaken()
 
-func _show_story(pages: Array) -> void:
-	if get_tree().paused or _defeated:
-		return
+func _show_story(pages: Array) -> StoryScreen:
+	if get_tree().paused or _defeated or cutscene:
+		return null
 	get_tree().paused = true
 	var screen := StoryScreen.new()
 	screen.pages = pages
 	screen.closed.connect(func(): get_tree().paused = false)
 	add_child(screen)
+	return screen
+
+# ─── Сюжетные сценки ─────────────────────────────────────────────────────────
+
+func _play_intro() -> void:
+	var intro := IntroScene.new()
+	intro.game = self
+	intro.finished.connect(func():
+		end_cutscene()
+		day_text_play()
+		_show_story(Story.INTRO))
+	begin_cutscene(intro)
+
+func _play_farewell() -> void:
+	var farewell := FarewellScene.new()
+	farewell.game = self
+	begin_cutscene(farewell)
+
+## Сценка идёт прямо в игре: сутки и волны стоят, интерфейс спрятан, герой идёт сам
+func begin_cutscene(scene: Cutscene) -> void:
+	cutscene = scene
+	for t in [timer, timer_spavn, _wanderers]:
+		t.paused = true
+	player.state = player.MOVE
+	player.puppet = true
+	player.puppet_walk = 0.0
+	_hidden_ui.clear()
+	for layer: CanvasLayer in [$UI] + $UI.find_children("*", "CanvasLayer", true, false):
+		if layer.visible:
+			layer.visible = false
+			_hidden_ui.append(layer)
+	add_child(scene)
+
+func end_cutscene() -> void:
+	cutscene = null
+	for t in [timer, timer_spavn, _wanderers]:
+		t.paused = false
+	player.puppet = false
+	player.puppet_walk = 0.0
+	for layer in _hidden_ui:
+		layer.visible = true
+	_hidden_ui.clear()
+
+## Для сценок: наступает ночь (или день) за столько секунд
+func set_night(night: bool, time: float) -> void:
+	create_tween().tween_property(light, "energy", 0.9 if night else 0.3, time)
+	_tween_entity_lights(1.0 if night else 0.0, time)
+	if night:
+		_sky.evening(time)
+	else:
+		_sky.morning(time, morning_time * 3.0)
 
 # Вызывается из manager.gd при загрузке: день начинается с утра
 func restore_day(day: int, stage: int) -> void:
@@ -394,6 +454,17 @@ func _begin_night() -> void:
 	_siege_coming = false
 	_show_siege_text("Ночь %d: скелеты идут!" % _siege_night)
 	player.recharge_laser()
+	if current_day > 1:
+		get_tree().create_timer(randf_range(15.0, night_time * 0.6), false).timeout.connect(_shop_stretches)
+
+# Намёк на финал: раз за ночь лавка привстаёт на курьи ножки, но только у героя на глазах
+func _shop_stretches() -> void:
+	if not is_night() or cutscene or _defeated:
+		return
+	if absf(player.global_position.x - Signals.shop.global_position.x) > 600.0:
+		get_tree().create_timer(5.0, false).timeout.connect(_shop_stretches)
+		return
+	Signals.shop.stretch()
 
 ## Запускает волну: половина сразу, половина после передышки. Недобитые с прошлой ночи остаются в счёте.
 func start_siege() -> void:
@@ -592,6 +663,7 @@ func _grave_x(center: float, number: int) -> float:
 func _on_king_died() -> void:
 	_show_siege_text("Король пал!\nНо его войско рвётся к лавке")
 	_release_horde(king.global_position.x)
+	$Manager.save_horde()
 
 # Победа — только когда лавка выстоит: разрушат её сейчас, и это обычное поражение.
 # Числа заданы при загрузке сохранения: столько ещё не было убито
@@ -614,7 +686,11 @@ func _on_horde_finished() -> void:
 	_show_siege_text("Войско Короля разбито!\nЛавка выстояла")
 	await get_tree().create_timer(4.0, false).timeout
 	if show_story and player.alive:
-		_show_story(Story.ENDING)
+		var screen := _show_story(Story.ENDING)
+		if screen:
+			screen.closed.connect(func():
+				if screen.choice == 0:
+					_play_farewell.call_deferred())
 
 # Вызывается из manager.gd при загрузке сохранения
 func restore_boss(new_state: int, saved_health: int, x: float, horde_left := Vector2i(-1, -1)) -> void:

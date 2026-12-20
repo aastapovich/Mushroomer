@@ -1,10 +1,11 @@
 class_name Saves
 extends RefCounted
 ## Где лежат сохранения. Ручное одно, утренних несколько: если последнее утро
-## уже не спасти, можно вернуться на день-два раньше. Отдельно — перед боем с Королём.
+## уже не спасти, можно вернуться на день-два раньше. Отдельно — перед боем с Королём и после его гибели.
 
 const MANUAL := "user://savegame.cfg"
 const KING := "user://autosave_king.cfg"
+const HORDE := "user://autosave_horde.cfg"
 const MORNING := "user://autosave_%d.cfg"
 const MORNINGS := 3   ## Сколько последних утр помнить
 
@@ -15,6 +16,7 @@ static func list() -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	_add(found, MANUAL, "Сохранено вами")
 	_add(found, KING, "Перед боем с Королём")
+	_add(found, HORDE, "После гибели Короля")
 	for i in MORNINGS:
 		_add(found, MORNING % i, "Утро")
 	found.sort_custom(func(a, b): return a["time"] > b["time"])

@@ -18,7 +18,7 @@ var _log := []
 var _saved := {}              # файл сохранения -> что было в тот момент
 var _prepare := false
 var _raze_at := -1.0          # когда логово падёт само, чтобы обезьянка чаще встречала Короля
-var stats := {"games": 0, "deaths": 0, "defeats": 0, "saves": 0, "auto": 0, "loads": 0, "trades": 0, "pauses": 0, "kings": 0, "hordes": 0, "endings": 0, "actions": 0, "days": {}}
+var stats := {"games": 0, "deaths": 0, "defeats": 0, "saves": 0, "auto": 0, "loads": 0, "trades": 0, "pauses": 0, "kings": 0, "hordes": 0, "endings": 0, "farewells": 0, "actions": 0, "days": {}}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -183,6 +183,10 @@ func _poke_screen(screen: Node) -> void:
 	elif screen is StoryScreen:
 		if screen.pages == Story.ENDING:
 			stats["endings"] += 1
+			if screen._choices and rng.randf() < 0.4:   # проводить лавку: финальная сценка и главное меню
+				stats["farewells"] += 1
+				_do("проводить лавку", screen._choices[0].pressed.emit)
+				return
 		_do("дальше", screen.next)
 	elif _poke_load(screen):
 		return

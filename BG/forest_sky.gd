@@ -80,8 +80,9 @@ func _process(delta: float) -> void:
 	_sun.position.y = SUN_EDGE - sin(path * PI) * (SUN_EDGE - SUN_TOP)
 
 ## length — сколько длится одна часть суток: день — это утро, день и вечер
-func morning(length: float) -> void:
-	_day_length = length * 3.0
+## day — сколько солнце идёт по небу, если не три таких части (для сценок)
+func morning(length: float, day: float = -1.0) -> void:
+	_day_length = day if day > 0.0 else length * 3.0
 	_day_time = 0.0
 	_go(1.0, length)
 

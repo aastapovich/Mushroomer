@@ -41,6 +41,11 @@ func save_king() -> void:
 	if _save_game(Saves.KING):
 		_hud.hint("Игра сохранена")
 
+## Король пал: проиграл его войску — начинай с последнего боя, а не с Короля
+func save_horde() -> void:
+	if _save_game(Saves.HORDE):
+		_hud.hint("Игра сохранена")
+
 func _save_game(path: String = Saves.MANUAL) -> bool:
 	if not _player.alive or _player.state == _player.DEATH:
 		return false  # герой уже погибает: такое сохранение нельзя было бы продолжить

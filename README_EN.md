@@ -23,7 +23,7 @@ A 2D platformer built with **Godot 4.8** where the player defends a shop from wa
 - Night siege: every night a wave of skeletons marches on the shop from both edges of the map, growing each night. The night lasts 90 seconds and the wave comes in two parts with a breather; skeletons set out in the evening and reach the shop as the night begins
 - Upgrade levels in the shop unlock for repelled sieges: level 2 after two, 3 after four, 4 after six, 5 after eight
 - After day 6 enemies grow stronger and more numerous at half the pace (`Globals/balance.gd`)
-- Autosave: every morning (the last three are kept) and right before the Skeleton King fight, separate from the manual save. Any of them can be loaded from the main menu, the pause menu or the defeat screen (`Globals/saves.gd`)
+- Autosave: every morning (the last three are kept), right before the Skeleton King fight and right after his death, before the fight with his army. All are separate from the manual save. Any of them can be loaded from the main menu, the pause menu or the defeat screen (`Globals/saves.gd`)
 - Guidance: current goal and time until night in the top left, arrows at the screen edges to the shop and the King. A monster house is marked only after the hero finds its weak spot
 - First-day tutorial; controls are listed in the main menu and the pause menu
 - All menus and messages are carved on wooden boards (`UI/Wood`; the art is drawn by `tools/menu/wood_generator.py`). Fonts: Ruslan Display and Kurale, OFL license
@@ -32,6 +32,8 @@ A 2D platformer built with **Godot 4.8** where the player defends a shop from wa
 - Magnet 🧲 — a rare drop: for 20 seconds coins and diamonds fly to the hero. The shop extends it up to 30 seconds
 - Hero health and lives system. Health recovers fastest at the shop; away from it at half speed, plus 5% every night
 - Day/night cycle: moon and blue rays at night, a reddish sun and yellow rays by day
+- Story cutscenes played live on the game engine, with black bars and captions (`UI/Story/cutscene.gd`; Space — next, Esc — skip). Before day one, an intro: Lukyan wanders into the mushroom fog at dusk, skeletons tag along, and he reaches the shop (`intro_scene.gd`). After the King's army is beaten the player can see the shop off: it stands up on chicken legs and walks into the forest, dropping coins (`farewell_scene.gd`), or stay and keep playing
+- The shop's chicken legs (`Building/chicken_legs.gd`, art drawn by `tools/shop/chicken_legs.py`): at night, when the hero is near, the shop sometimes rises on them and creaks, a hint at the ending
 
 ## Enemies
 
@@ -62,9 +64,9 @@ All sounds and music come from OpenGameArt.org under CC0. Authors: artisticdude,
 ```
 Player/       — hero, bullet
 Mobs/         — mushroom, skeleton, HP bar
-Building/     — shop, monster house, projectile
+Building/     — shop and its chicken legs, monster house, projectile
 Collect/      — gold, diamond
-UI/           — HUD, main menu, pause menu
+UI/           — HUD, main menu, pause menu, story and cutscenes
 Globals/      — global signals, global variables
 Juice/        — combat feedback: shake, hit-stop, sparks, debris, damage numbers
 BG/           — parallax background

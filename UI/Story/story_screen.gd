@@ -5,11 +5,14 @@ extends CanvasLayer
 
 signal closed
 
+var choice: int = -1           # какую кнопку выбрали на странице с "buttons"; -1 — закрыли иначе
+
 var pages: Array = []
 var _page: int = 0
 var _title: WoodLabel
 var _body: VBoxContainer
 var _button: Button
+var _choices: Array[Button] = []
 var _tween: Tween
 
 ## Страницы поверх меню (управление, об игре). Закрылись — меню и фокус возвращаются
@@ -44,6 +47,8 @@ func _input(event: InputEvent) -> void:
 		close()
 
 func next() -> void:
+	if _choices and _page == pages.size() - 1:
+		choice = _choices.size() - 1
 	_page += 1
 	if _page >= pages.size():
 		close()
@@ -69,6 +74,7 @@ func _show_page() -> void:
 	if page.get("link", "") != "":
 		_add_link(page["link"])
 	_button.text = "Дальше" if _page < pages.size() - 1 else page.get("button", "В бой!")
+	_add_choices(page.get("buttons", []))
 	# Короткая задержка: герой бьёт пробелом, а пробел нажимает кнопку в фокусе
 	_button.release_focus()
 	_body.modulate.a = 0.0
@@ -76,7 +82,20 @@ func _show_page() -> void:
 		_tween.kill()
 	_tween = create_tween()
 	_tween.tween_property(_body, "modulate:a", 1.0, 0.6)
-	_tween.tween_callback(_button.grab_focus)
+	_tween.tween_callback((_choices[0] if _choices else _button).grab_focus)
+
+# Последняя страница с выбором: вместо «Дальше» — свои кнопки. «Дальше» и Esc выбирают последнюю
+func _add_choices(words: Array) -> void:
+	for old in _choices:
+		old.queue_free()
+	_choices.clear()
+	_button.visible = words.is_empty()
+	for i in words.size():
+		var button := Wood.button(_button.get_parent(), words[i], 30, Vector2(300, 50))
+		button.pressed.connect(func():
+			choice = i
+			close())
+		_choices.append(button)
 
 func _add_link(url: String) -> void:
 	var link := LinkButton.new()

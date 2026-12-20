@@ -14,8 +14,10 @@ const HIT_COLOR := Color(1.12, 0.82, 0.78)  # чем подкрашиваетс�
 const HIT_LIGHT := 0.35                    # сила красного света вокруг
 const HIT_FADE := 0.4                      # за сколько секунд проходит
 const WALL := 119.0                        # от середины лавки до стены
+const PEEK := 48.0                         # на сколько лавка привстаёт ночью
 
 var _hit_light := PointLight2D.new()
+var legs := ChickenLegs.new()             # курьи ножки: до финала их почти не видно
 var _hit_tween: Tween
 var _visual_x: float
 
@@ -48,6 +50,8 @@ func _ready() -> void:
 	_hit_light.energy = 0.0
 	_hit_light.enabled = false
 	add_child(_hit_light)
+	visual.add_child(legs)
+	visual.move_child(legs, 0)  # позади стен
 
 ## Лавку ударили: глухой звук, красный отсвет, пыль со стены. from_x — где стоит враг,
 ## heavy — удар Короля: ниже и с тряской, blade — где меч скелета коснулся стены
@@ -64,6 +68,32 @@ func take_hit(amount: int, from_x: float, heavy: bool = false, blade := Vector2.
 		Juice.glint(blade, 15.0, Color(0.6, 1.0, 0.55))
 	animation_text(amount)
 	health -= amount  # последним: лавка может рухнуть, и игра встанет на паузу
+
+## Ночью лавка иногда привстаёт на курьи ножки, скребёт землю и садится обратно: намёк на финал
+func stretch() -> void:
+	if is_destroyed or legs.visible:
+		return
+	Sounds.play("Лавка_скрип", global_position, 0.05)
+	legs.plant()
+	var tween := create_tween()
+	tween.tween_property(legs, "lift", PEEK, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(legs, "wiggle", 1.0, 0.15)
+	tween.tween_interval(1.0)
+	tween.tween_property(legs, "wiggle", 0.0, 0.15)
+	tween.tween_property(legs, "lift", 0.0, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_callback(func():
+		Sounds.play("Лавка_шаг", global_position, 0.05, 1.1)
+		Juice.spray(global_position + Vector2(0.0, 80.0), Spray.DUST, 10, Vector2.UP))
+
+## Финал: лавка встаёт на курьи ножки во весь рост
+func stand_up(time: float = 1.4) -> void:
+	legs.plant()
+	Sounds.play("Лавка_скрип", global_position, 0.0, 0.9)
+	var tween := create_tween()
+	tween.tween_property(legs, "lift", ChickenLegs.STAND, time).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for side in [-1.0, 1.0]:
+		Juice.spray(global_position + Vector2(side * WALL, 80.0), Spray.DUST, 14, Vector2(side * 0.3, -1.0))
+	await tween.finished
 
 ## Паучок грызёт стену: тихо, без вспышки — их много
 func nibble(amount: int, from_x: float) -> void:

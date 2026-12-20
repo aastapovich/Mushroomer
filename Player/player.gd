@@ -81,6 +81,8 @@ var _press_left: float = 0.0       # сколько ещё помнить наж
 var _strike_queued: bool = false   # следующий удар серии уже нажат
 var _dust_left: float = 0.0
 var poison_left: float = 0.0       # сколько секунд ещё действует ядовитый газ
+var puppet: bool = false           # сюжетная сценка: герой идёт сам, клавиши не слушает
+var puppet_walk: float = 0.0       # куда идёт в сценке: -1 влево, 1 вправо, 0 стоит
 var _bubble_left: float = 0.0
 
 func _ready() -> void:
@@ -205,7 +207,7 @@ func _update_poison(delta: float) -> void:
 		Juice.spray(global_position + Vector2(randf_range(-12.0, 12.0), 15.0), Spray.GOO, 1, Vector2.UP)
 
 func move_state(delta: float):
-	var direction := Input.get_axis("left", "right")
+	var direction := puppet_walk if puppet else Input.get_axis("left", "right")
 	if direction:
 		dir = direction
 		velocity.x = direction * SPEED * run_speed * (POISON_SPEED if poison_left > 0.0 else 1.0)
@@ -221,6 +223,9 @@ func move_state(delta: float):
 		velocity.x = move_toward(velocity.x, 0, SPEED)
 		if velocity.y == 0:
 			animation.play("Idle")
+	if puppet:
+		run_speed = 1
+		return
 	if Input.is_action_pressed("run"):
 		run_speed = 2
 	else:

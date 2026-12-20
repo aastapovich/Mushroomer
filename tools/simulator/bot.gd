@@ -83,6 +83,7 @@ func _ready() -> void:
 	if cfg.has("load"):   # продолжить с сохранения: load=autosave_king.cfg
 		Saves.chosen = "user://" + str(cfg["load"])
 		Global.load_on_start = true
+	Global.intro_seen = true   # заставку бот не смотрит
 	g = load("res://game.tscn").instantiate()
 	_apply_what_if()
 	get_tree().root.add_child.call_deferred(g)
