@@ -9,13 +9,13 @@ A 2D platformer built with **Godot 4.8** where the player defends a shop from wa
 - The hero, a bearded mushroom picker in bast shoes, runs across the level, strikes with a stick, hides behind a wicker basket and hurls magic balls out of it
 - Enemies — mushrooms and skeletons — march toward the shop and attack it
 - Monster houses periodically spawn skeletons and launch bombs
-- Magic ball (`Q`) — flung out of the basket like water from a bucket, costs 1 diamond
+- Magic ball (`Q`) — flung out of the basket like water from a bucket, costs 1 diamond. A bigger basket from the shop adds balls in a fan (up to six) and range; the first ball deals 60, the others 20
 - Magic laser (`E`) — a gift of the Moon Orb, unlocked when the first monster house falls. One charge per night; a shot costs 10 ⭐ and burns every skeleton near the shop
 - Three difficulty levels, chosen before a new game
 - Slide (`S` while moving) takes half of a skeleton's health while the hero slips past; can be upgraded at the shop
 - Combat feedback (the `Juice/` folder): hit-stop and camera shake, sparks, damage numbers, skeletons bursting into bones, a hit streak counter. Shake and flash strength is in Settings → Бой (Combat), 0 turns it off
 - Three-hit combo: mash attack and every strike still lands
-- Trading at the shop (`F`): stick and repairs for gold (the stick also costs diamonds from day 4), health, walls and slide for bones, diamonds; tickets 🎫 (earned by repelling a siege) buy a spare laser charge or a life
+- Trading at the shop (`F`): three tabs — skills, weapons, shop (switch with `A` and `D`). Stick, basket and repairs for gold (the stick also costs diamonds from day 4), health, walls and slide for bones, diamonds; tickets 🎫 (earned by repelling a siege) buy a spare laser charge or a life
 - The shop looks better with every rebuild: from a ramshackle thatched hut to a carved tower house with a golden rooster, six looks in all (`tools/shop/shop_levels.py`)
 - Defeat if the shop is destroyed
 - Night siege: every night a wave of skeletons marches on the shop from both edges of the map, growing each night

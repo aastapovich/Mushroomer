@@ -4,14 +4,36 @@ extends CharacterBody2D
 @export var bullet_damage_amount: int = 60   # урон грибу (скелету — смерть)
 @export var bullet_speed: float = 400.0
 
+const SIDE_DAMAGE := 20        ## урон остальных шаров веера: первый бьёт в полную силу
+const SIDE_SIZE := 0.8
+const SIDE_LIGHTS := 2         ## лампы есть только у первых: шесть в одном месте — уже прожектор
+
+var _number: int = 0           # который в броске: 0 — главный, остальные летят дугами всё выше
+var _reach: float = 1.0
 var _direction: int = 1
 var _start_x: float
 var _travel_distance: float
 
 
 func _ready() -> void:
-	_travel_distance = randf_range(400.0, 500.0)
-	velocity.x = _direction * bullet_speed
+	_travel_distance = randf_range(400.0, 500.0) * _reach
+	velocity.x = _direction * bullet_speed * sqrt(_reach)  # иначе не докатится: земля тормозит
+	if _number == 0:
+		return
+	bullet_damage_amount = SIDE_DAMAGE
+	velocity.x *= 1.0 - 0.07 * _number + randf_range(-0.02, 0.02)  # чем выше дуга, тем ближе упадёт: веер
+	velocity.y = -70.0 - 85.0 * _number
+	var glow := CanvasItemMaterial.new()
+	glow.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED  # без своей лампы ночью были бы чёрными
+	for part in get_children():
+		if part is Node2D and part.name not in ["HitArea", "CollisionShape2D"]:
+			part.scale *= SIDE_SIZE
+			if part is Sprite2D:
+				part.material = glow
+	$PointLight2D.visible = _number < SIDE_LIGHTS
+	if _number >= SIDE_LIGHTS:
+		$Sprite2D.modulate = Color(1.0, 0.55, 0.15)
+		$Sprite2D2.modulate = Color(0.95, 0.15, 0.05)
 
 
 func _physics_process(_delta: float) -> void:
@@ -20,7 +42,7 @@ func _physics_process(_delta: float) -> void:
 		velocity += get_gravity() * _delta
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, 100.0 * _delta)  # торможение
-		if abs(global_position.x - _start_x) >= _travel_distance:
+		if abs(global_position.x - _start_x) >= _travel_distance or is_zero_approx(velocity.x):
 			bullet_out()
 	move_and_slide()
 
@@ -38,13 +60,16 @@ func bullet_out() -> void:
 	tween.chain().tween_callback(queue_free)
 
 ## from_y — насколько выше вылетает рисунок шара (из корзины). Сам шар летит низко, чтобы
-## не проскочить над пауком или грибом, стоящим вплотную
-static func bullet_spawn(parent: Node, pos: Vector2, direction: int, from_y: float = 0.0) -> void:
+## не проскочить над пауком или грибом, стоящим вплотную. number — который шар в веере
+static func bullet_spawn(parent: Node, pos: Vector2, direction: int, from_y: float = 0.0,
+		number: int = 0, reach: float = 1.0) -> void:
 	if not is_instance_valid(parent) or not parent.is_inside_tree():
 		return
 	var scene: PackedScene = load("res://Player/Bullet/bullet.tscn")
 	var bullet = scene.instantiate()
 	bullet._direction = direction
+	bullet._number = number
+	bullet._reach = reach
 	parent.add_child(bullet)
 	var spawn_pos = pos + Vector2(direction * 40.0, 0.0)
 	bullet.global_position = spawn_pos
@@ -56,5 +81,5 @@ func _on_hit_area_area_entered(area: Area2D) -> void:
 		return
 	var target = area.get_parent().get_parent().get_parent()
 	if is_instance_valid(target) and target.has_method("take_damage"):
-		Juice.explosion(global_position, 0.6)
+		Juice.explosion(global_position, 0.6 if _number == 0 else 0.3)
 		target.take_damage(bullet_damage_amount)

@@ -66,6 +66,8 @@ var laser_unlocked: bool = false   # дар Лунного Шара получе
 var laser_charged: bool = false    # один заряд, восстанавливается с наступлением ночи
 var laser_spare: int = 0           # запасные заряды, покупаются за билеты
 var sword_bonus: int = 0           # прибавка к урону меча, покупается в лавке
+var extra_balls: int = 0           # шаров в броске сверх первого: большая корзина из лавки
+var ball_reach: float = 1.0        # во сколько раз дальше они летят
 var life_fill: float = 0.0         # насколько наполнено сердечко новой жизни, 0..1
 var magnet_left: float = 0.0       # сколько секунд ещё работает магнит
 var near_shop: bool = false        # герой в зоне лавки (сообщает game.gd)
@@ -484,7 +486,8 @@ func bullet_damage() -> void:
 	Sounds.play("Магический_шар", global_position)
 	var bullet_dir := -1 if anim.flip_h else 1
 	var from := Vector2(global_position.x, rig.to_global(HeroRig.AIM).y)  # на высоте корзины
-	Bullet.bullet_spawn(get_parent(), global_position, bullet_dir, from.y - global_position.y)
+	for i in extra_balls + 1:
+		Bullet.bullet_spawn(get_parent(), global_position, bullet_dir, from.y - global_position.y, i, ball_reach)
 	# Отдача выстрела
 	Juice.shake(0.35)
 	Juice.kick(Vector2(-bullet_dir * 12.0, 0.0))

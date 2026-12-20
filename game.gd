@@ -30,7 +30,7 @@ extends Node2D
 @export var start_day: int = 1             ## Для проверки: начать сразу с этого дня
 @export_group("Сложность")
 @export var difficulty_start: float = 0.7  ## Сила врагов в первые дни (1.0 — обычная)
-@export var difficulty_days: int = 3       ## Раз в сколько дней она растёт
+@export var difficulty_days: int = 2       ## Раз в сколько дней она растёт
 @export var difficulty_step: float = 0.1   ## На сколько растёт, пока не дойдёт до обычной
 @export var difficulty_late_step: float = 0.05 ## На сколько растёт после этого
 @export var difficulty_max: float = 1.5    ## Предел
@@ -59,7 +59,7 @@ var king_scene = preload("res://Mobs/skeleton_king.tscn")
 var _defeated: bool = false
 var _near_shop: bool = false
 # Купленные улучшения (уровни) и значения без улучшений
-var upgrades := {"sword": 0, "vitality": 0, "walls": 0, "magnet": 0, "slide": 0}
+var upgrades := {"sword": 0, "vitality": 0, "walls": 0, "magnet": 0, "slide": 0, "basket": 0}
 var _base_hero_health: int
 var _base_shop_health: int
 var shop_bonus: int = 0         # сколько здоровья лавка набрала за отбитые осады
@@ -413,6 +413,8 @@ func set_upgrades(levels: Dictionary) -> void:
 	Signals.shop.max_value_health = _base_shop_health + shop_bonus + upgrades["walls"] * TradeScreen.WALLS_STEP
 	Signals.shop.visual.set_level(upgrades["walls"])  # крепче — значит наряднее
 	player.slide_power = _base_slide_power + upgrades["slide"] * TradeScreen.SLIDE_STEP
+	player.extra_balls = upgrades["basket"] * TradeScreen.BASKET_BALLS
+	player.ball_reach = 1.0 + upgrades["basket"] * TradeScreen.BASKET_REACH
 	player.magnet_time = _base_magnet_time + upgrades["magnet"] * TradeScreen.MAGNET_STEP
 	$UI/HUD.healt_recarge()  # новые максимумы полос
 	Signals.player_health_changed.emit(player.health)

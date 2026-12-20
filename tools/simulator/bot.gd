@@ -553,7 +553,7 @@ func _try_trade(foe: Node2D) -> bool:
 	_next_trade = t + (25.0 if me["shopping"] >= 1.0 else 60.0)
 	if rng.randf() > me["shopping"]:
 		return false
-	var order := ["sword", "vitality", "walls", "slide", "magnet", "life", "charge", "diamond"]
+	var order := ["sword", "vitality", "walls", "slide", "basket", "magnet", "life", "charge", "diamond"]
 	if me["shopping"] < 1.0:
 		order.shuffle()
 	if float(shop.health) / shop.max_value_health < 0.6:

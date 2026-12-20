@@ -27,6 +27,11 @@ var dim: bool = false:                   ## тусклая, но выбирае�
 		dim = value
 		queue_redraw()
 
+var chosen: bool = false:                ## открытая вкладка: светится, даже когда фокус на другой доске
+	set(value):
+		chosen = value
+		queue_redraw()
+
 var _main := WoodText.new()
 var _right := WoodText.new()
 var _note := WoodText.new()
@@ -68,10 +73,10 @@ func angle() -> float:
 	return rest + sin(_time * 1.1) * limit * 0.22 + sin(_time * 10.0) * limit * 0.55 * _swing * _swing
 
 func _draw() -> void:
-	var lit := not disabled and (has_focus() or is_hovered())
+	var lit := not disabled and (has_focus() or is_hovered() or chosen)
 	var turn := angle()
 	var center := size / 2.0 + Vector2(0, 2.0 if button_pressed or get_draw_mode() == DRAW_PRESSED else 0.0)
-	var shade := 0.5 if disabled else (0.62 if dim else 1.0)
+	var shade := 0.5 if disabled else (0.62 if dim and not chosen else 1.0)
 	if lit:
 		Wood.glow(self, center, Vector2(size.x * 1.35, size.y * 3.0), Color(1.16, 0.94, 0.49, 0.34))
 	var look := "plank_%d" % (_seed % 4) if size.x < 440.0 else "long_%d" % (_seed % 3)

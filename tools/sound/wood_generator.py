@@ -1,7 +1,7 @@
-# Деревянные звуки грибника: палка и плетёная корзина. По 6 вариантов каждого на склад,
-# Assets/Sound/<Палка|Корзина>. Запуск:  python3 -m pip install numpy && python3 tools/sound/wood_generator.py
+# Деревянные звуки грибника: палка и плетёная корзина. По 6 вариантов каждого на склад рядом
+# с папкой игры, ../Assets/Mushroomer_звуки_запас/<Палка|Корзина>. Запуск:  python3 -m pip install numpy && python3 tools/sound/wood_generator.py
 import numpy as np, wave, os
-SR=44100; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','Assets','Sound')
+SR=44100; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..','Assets','Mushroomer_звуки_запас')
 R=None
 def T(sec): return np.arange(int(sec*SR))/SR
 def noise(sec): return R.standard_normal(int(sec*SR))

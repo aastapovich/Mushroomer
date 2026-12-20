@@ -1,7 +1,7 @@
 extends Area2D
 
 @export var home_hearth: int         = 400    # Здоровье Магазина в первый день, дальше растёт (game.gd, shop_night_bonus)
-@export var home_remote: int         = 1      # Количество восстанавливаемого здоровья за один раз
+@export var home_remote: int         = 2      # Количество восстанавливаемого здоровья за один раз
 @export var home_remote_timer: float = 0.5    # Время последующего восстановления
 
 @onready var  animation = $AnimationPlayer
@@ -104,7 +104,7 @@ func animation_text(damge):
 	
 func _on_add_health_timeout() -> void:
 	if health  < max_value_health:
-		health += home_remote
+		repair(home_remote)
 	else:
 		health = max_value_health	
 		damage_text_health.text = ""

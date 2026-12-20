@@ -5,7 +5,7 @@ extends Node
 ## Правила проверяет rules.gd, а здесь — ещё и «сохранил — загрузил — всё на месте».
 
 const TAPS := ["atack", "atack", "atack", "block", "super_atack", "laser"]
-const GOODS := ["sword", "vitality", "walls", "magnet", "slide", "repair", "diamond", "charge", "life"]
+const GOODS := ["sword", "vitality", "walls", "magnet", "slide", "repair", "diamond", "charge", "life", "basket"]
 
 var cfg := {}
 var rules: Node
@@ -173,6 +173,8 @@ func _poke_screen(screen: Node) -> void:
 		if rng.randf() < 0.2:
 			_do("закрыть лавку", screen.close)
 			stats["trades"] += 1
+		elif rng.randf() < 0.3:
+			_do("вкладка", _key.bind(["left", "right"].pick_random()))
 		else:
 			var id: String = GOODS.pick_random()
 			_do("купить " + id, screen.buy.bind(id))
