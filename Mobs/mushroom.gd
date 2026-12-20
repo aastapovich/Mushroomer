@@ -10,14 +10,32 @@ extends CharacterBody2D
 @export_range(0.0, 1.0, 0.01) var heart_chance: float = 0.12  ## Шанс уронить сердечко
 @export_range(0.0, 1.0, 0.01) var magnet_chance: float = 0.1  ## Шанс уронить магнит
 @export var respavn_mob: bool = false    ## Место спауна Моба
+@export_group("Приёмы")
+@export var blink_day: int = 3            ## С какого дня гриб прыгает герою за спину
+@export var blink_interval: float = 4.0   ## Как часто прыгает поначалу (сек)
+@export var gas_day: int = 6              ## С какого дня ещё и выпускает ядовитый газ
+@export var blink_interval_late: float = 2.5 ## Как часто прыгает с этого дня (сек)
+@export var gas_interval: float = 9.0     ## Как часто выпускает газ (сек)
+@export var gas_radius: float = 115.0     ## Докуда расползается газ в обе стороны
+@export_group("")
 
 @onready var disable_hit_box = $AtackDirection/DamageBox/HitBox/CollisionHitBox
 @onready var animation: AnimationPlayer = $AnimationPlayer
 @onready var flip_sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var flip_point: Node2D = $AtackDirection
 @onready var flip_light: Node2D = $Light
+@onready var rig: MushroomRig = $AnimatedSprite2D/Rig
 
-enum State { DUTY, PATROL_TURN, RETURN, CHASE, ATTACK, RECOVER, DAMAGE, DEATH }
+enum State { DUTY, PATROL_TURN, RETURN, CHASE, ATTACK, RECOVER, DAMAGE, DEATH, BLINK, GAS }
+
+const BLINK_TIME := 0.18      # приседает, а сам прыжок мгновенный
+const BLINK_DIST := 240.0     # дальше от героя не прыгает
+const BEHIND := 52.0          # где встаёт: в пределах своего удара
+const GAS_TIME := 1.1         # раздувается перед выдохом: время отбежать или сбить ударом
+const GAS_LENGTH := 1.5
+const GAS_SIZE := 0.35        # на сколько вырастает: 0.35 — на треть
+const GAS_TINT := Color(0.6, 1.35, 0.5)
+const WORLD_EDGE := 5500.0
 
 var state := State.DUTY:
 	set(value):
@@ -32,9 +50,15 @@ var player_on_atack: bool = false
 var spavn_position_x: float = 750.0
 var spavn_position_y: float = 625.0
 var rebound: int = 200 # дальность отскока при получении урона
+var _state_time: float = 0.0
+var _blink_left: float = 1.0  # сколько осталось до следующего прыжка и до газа
+var _gas_left: float = 3.0
+var _gassed: bool = false
 var _held: bool = false # герой бьёт серией: гриб стоит под мечом, отлетит после последнего удара
 
 func _ready() -> void:
+	add_to_group("mushrooms")
+	grow()
 	home_origin = position.x
 	patrol_origin = position.x
 	flip_light.add_to_group("entity_lights")
@@ -42,9 +66,18 @@ func _ready() -> void:
 	disable_hit_box.set_deferred("disabled", true)
 	self.modulate.a = 1.0 # Убираем прозрачность
 
+# Гриб крепнет с каждым днём (на сколько — в levels.gd). Мёртвый — когда вернётся
+func grow() -> void:
+	if state != State.DEATH:
+		$Mob_health.set_max(Levels.mushroom_health())
+
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
+	_state_time += delta
+	if player_on_collision:  # готовится, только пока видит героя
+		_blink_left -= delta
+		_gas_left -= delta
 
 	match state:
 		State.DUTY:
@@ -70,6 +103,13 @@ func _physics_process(delta: float) -> void:
 			var dir := _dir_to_player()
 			_apply_dir(dir)
 			velocity.x = dir * speed
+			_special_move()
+		State.BLINK:
+			velocity.x = 0.0
+			_blink()
+		State.GAS:
+			velocity.x = 0.0
+			_gas()
 		State.DAMAGE:
 			# velocity управляется tween-ом из damage_animation()
 			if _held and not _hero_swings():
@@ -102,6 +142,11 @@ func _flip(d: float) -> void:
 # ─── Вход в состояния ────────────────────────────────────────────────────────
 
 func _on_enter_state(s: State) -> void:
+	_state_time = 0.0
+	rig.cap_hop = 0.0
+	rig.modulate = Color.WHITE
+	if s not in [State.DAMAGE, State.DEATH]:
+		rig.squash = Vector2.ONE  # приём могли прервать на полпути
 	match s:
 		State.DUTY:        _enter_duty()
 		State.PATROL_TURN: _enter_patrol_turn()
@@ -111,6 +156,8 @@ func _on_enter_state(s: State) -> void:
 		State.RECOVER:     _enter_recover()
 		State.DAMAGE:      _enter_damage()
 		State.DEATH:       _enter_death()
+		State.BLINK:       _enter_blink()
+		State.GAS:         _enter_gas()
 
 
 func _enter_duty() -> void:
@@ -151,12 +198,7 @@ func _enter_recover() -> void:
 	await get_tree().create_timer(recover_time).timeout
 	if state != State.RECOVER:
 		return
-	if player_on_atack:
-		state = State.ATTACK
-	elif player_on_collision:
-		state = State.CHASE
-	else:
-		state = State.DUTY
+	_next_move()
 
 
 func _enter_damage() -> void:
@@ -169,12 +211,7 @@ func _enter_damage() -> void:
 	await animation.animation_finished
 	if state != State.DAMAGE or _held:
 		return
-	if player_on_atack:
-		state = State.ATTACK
-	elif player_on_collision:
-		state = State.CHASE
-	else:
-		state = State.DUTY
+	_next_move()
 
 
 # Новый удар начинает оглушение сначала, иначе отскок обрывается
@@ -182,6 +219,102 @@ func _play_damage() -> void:
 	if state == State.DAMAGE:
 		animation.play("Damage")
 		animation.seek(0.0)
+
+
+# ─── Приёмы: прыжок за спину и газ ───────────────────────────────────────────
+
+# Начинает приём, если он уже выучен (день) и готов. Газ реже, поэтому он важнее
+func _special_move() -> bool:
+	var hero = Signals.player
+	if not player_on_collision or not is_instance_valid(hero) or not hero.alive:
+		return false
+	var dx: float = global_position.x - hero.global_position.x
+	if Global.day >= gas_day and _gas_left <= 0.0 and absf(dx) < gas_radius * 0.8:
+		_gas_left = gas_interval * randf_range(0.8, 1.2)
+		state = State.GAS
+		return true
+	# Уже за спиной — незачем: дождётся, пока герой повернётся, и прыгнет снова
+	if Global.day >= blink_day and _blink_left <= 0.0 and absf(dx) < BLINK_DIST and dx * _hero_side() > 0.0:
+		_blink_left = (blink_interval_late if Global.day >= gas_day else blink_interval) * randf_range(0.8, 1.2)
+		state = State.BLINK
+		return true
+	return false
+
+# Куда смотрит герой: 1 — вправо, -1 — влево
+func _hero_side() -> float:
+	return -1.0 if Signals.player.anim.flip_h else 1.0
+
+func _enter_blink() -> void:
+	_apply_dir(_dir_to_player())
+	disable_hit_box.set_deferred("disabled", true)
+	animation.play("Idle")
+
+# Присел — и он уже за спиной: между точками только облачко спор. Дальше обычный удар с замахом
+func _blink() -> void:
+	var k := minf(_state_time / BLINK_TIME, 1.0)
+	rig.squash = Vector2(1.0 + 0.35 * k, 1.0 - 0.45 * k)
+	if _state_time < BLINK_TIME:
+		return
+	var hero = Signals.player
+	if not is_instance_valid(hero) or not hero.alive:
+		state = State.RETURN
+		return
+	var from := global_position
+	global_position.x = clampf(hero.global_position.x - _hero_side() * BEHIND, -WORLD_EDGE, WORLD_EDGE)
+	_show_blink(from, global_position)
+	state = State.ATTACK
+	Juice.squash(rig, -_dir_to_player(), 0.3)
+
+func _show_blink(from: Vector2, to: Vector2) -> void:
+	Juice.spray(from + Vector2(0, -30), Spray.SPORES, 18, Vector2.UP)
+	Juice.spray(to + Vector2(0, -30), Spray.SPORES, 22, Vector2.UP)
+	for i in range(1, 5):  # дуга спор через голову героя: видно, куда он делся
+		var t := i / 5.0
+		Juice.spray(from.lerp(to, t) + Vector2(0, -30.0 - sin(t * PI) * 85.0), Spray.SPORES, 4, Vector2(signf(to.x - from.x), 0.0))
+	Juice.ground(GroundFx.WAVE, Vector2(to.x, Gib.GROUND - 3.0), 55.0, Juice.MOON, 0.3)
+	Juice.flash(rig, Juice.MOON, 0.12)
+	Sounds.play("Гриб_прыжок", to)
+
+func _enter_gas() -> void:
+	_gassed = false
+	disable_hit_box.set_deferred("disabled", true)
+	animation.play("Idle")
+	Juice.ground(GroundFx.WARNING, Vector2(global_position.x, Gib.GROUND - 3.0), gas_radius, Juice.POISON, GAS_TIME)
+
+# Растёт, зеленеет и дрожит всё сильнее, потом выдыхает газ и сдувается. Удар героя сбивает
+func _gas() -> void:
+	if _state_time < GAS_TIME:
+		var k := smoothstep(0.0, GAS_TIME * 0.85, _state_time)
+		var pulse := sin(_state_time * 14.0) * 0.05 * k        # раздувается толчками, как шарик
+		var shiver := sin(_state_time * 60.0) * 0.03 * k
+		rig.squash = Vector2.ONE * (1.0 + GAS_SIZE * k + pulse) + Vector2(shiver + 0.1 * k, 0.0)
+		rig.cap_hop = absf(sin(_state_time * 28.0)) * 1.5 * k
+		rig.modulate = Color.WHITE.lerp(GAS_TINT, k)
+		if randf() < 0.25 * k:  # из-под шляпки уже сочится
+			Juice.spray(global_position + Vector2(randf_range(-35.0, 35.0), -50.0), Spray.GOO, 1, Vector2.UP)
+		return
+	if not _gassed:
+		_gassed = true
+		GasCloud.release(get_parent(), Vector2(global_position.x, Gib.GROUND - 3.0), gas_radius)
+		Juice.spray(global_position + Vector2(0, -55), Spray.GOO, 22, Vector2.UP)
+		Juice.shake_at(global_position, 0.25)
+	var back := 1.0 - smoothstep(0.0, GAS_LENGTH - GAS_TIME, _state_time - GAS_TIME)
+	rig.squash = Vector2(1.0 + 0.25 * back, 1.0 - 0.35 * back)  # сдулся
+	rig.modulate = Color.WHITE.lerp(GAS_TINT, back * 0.5)
+	rig.cap_hop = 9.0 * back
+	if _state_time >= GAS_LENGTH:
+		_next_move()
+
+# Что делать, когда удар, приём или оглушение закончились
+func _next_move() -> void:
+	if _special_move():
+		return
+	if player_on_atack:
+		state = State.ATTACK
+	elif player_on_collision:
+		state = State.CHASE
+	else:
+		state = State.DUTY
 
 
 func _enter_death() -> void:
@@ -199,13 +332,15 @@ func _enter_death() -> void:
 
 func _respawn() -> void:
 	self.modulate.a = 1.0 # восстанавливаем прозрачность после death
+	rig.capped(true)
 	var side = 1 if respavn_mob else -1
 	position = Vector2(spavn_position_x * side, spavn_position_y)
 	velocity = Vector2.ZERO
 	home_origin = position.x
 	patrol_origin = position.x
-	$Mob_health.reset()
 	state = State.DUTY
+	$Mob_health.reset()
+	grow()
 	
 	_spawn_effect()
 
@@ -218,6 +353,8 @@ func _spawn_effect() -> void:
 # ─── Урон / Смерть ───────────────────────────────────────────────────────────
 
 func take_damage(amount: int) -> void:
+	if state != State.DEATH:
+		Juice.number(global_position + Vector2(0, -100), amount)
 	$Mob_health.take_damage(amount)
 
 func _on_hit_box_area_entered(area: Area2D) -> void:
@@ -229,11 +366,18 @@ func _on_hit_box_area_entered(area: Area2D) -> void:
 func _on_mob_health_damage_received() -> void:
 	if state != State.DEATH:
 		Sounds.play("Гриб_ранен", global_position)
+		var dir := Juice.away_from_hero(global_position)
+		Juice.flash(rig)
+		Juice.squash(rig, dir)
+		Juice.spray(global_position + Vector2(0, -40), Spray.SPORES, 10, Vector2(dir, -0.6))
 		state = State.DAMAGE
 
 func _on_mob_health_no_health() -> void:
 	if state != State.DEATH:
 		Sounds.play("Гриб_гибель", global_position)
+		rig.capped(false, Juice.away_from_hero(global_position))
+		Juice.spray(global_position + Vector2(0, -45), Spray.SPORES, 40, Vector2.UP)
+		Juice.kill(global_position, 1.2)
 		state = State.DEATH
 
 # ─── Зоны коллизий ───────────────────────────────────────────────────────────

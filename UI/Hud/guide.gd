@@ -2,6 +2,7 @@ class_name Guide
 extends Control
 ## Ориентиры: вверху слева — что делать сейчас и сколько до ночи,
 ## по краям экрана — стрелки к лавке, домам и Королю, пока их не видно.
+## Дорогу к дому показываем, только когда герой сам нашёл его сердце.
 
 const GOLD := Color(1.0, 0.85, 0.4)
 const PALE := Color(0.85, 0.9, 0.95)
@@ -10,7 +11,7 @@ const OUTLINE := Color(0.02, 0.03, 0.06, 0.9)
 const PIXELS_IN_METER := 50.0
 const ALARM_TIME := 2.0        # сколько секунд мигает стрелка после удара по лавке
 const HURRY_TIME := 30.0       # за сколько секунд до ночи звать к лавке
-const NEAR_HOUSE := 900.0      # отсюда подсказываем, что бить
+const NEAR_HOUSE := 900.0      # отсюда напоминаем, что бить
 const TREE := -399.0           # где дерево с сердцем относительно дома
 const ARROW_Y := 400.0
 const ARROW_STEP := 42.0
@@ -72,15 +73,19 @@ func _process(delta: float) -> void:
 func _find_goal(houses: Array) -> String:
 	if game.boss_state == game.Boss.ALIVE:
 		return "Победи Короля скелетов!"
+	if game.boss_state == game.Boss.LAST_STAND:
+		return "Последний бой: не дай разрушить лавку!"
 	if game._siege_remaining > 0:
 		return "Защити лавку от скелетов"
 	if not houses.is_empty():
 		var house: Node2D = houses[0]
 		var away: float = house.global_position.x + TREE - game.player.global_position.x
+		if not house.heart_found:
+			return "Дом палкой не возьмёшь. Осмотри всё вокруг" if _edge_side(house) == 0 else "Обследуй лес: монстры откуда-то приходят"
 		if absf(away) < NEAR_HOUSE:
 			return "Бей дерево возле дома: в нём его сердце"
 		var side := "слева" if away < 0.0 else "справа"
-		return ("Разрушь логово Короля: оно %s" if house.royal else "Найди и разрушь Дом монстров: он %s") % side
+		return ("Разрушь логово Короля: оно %s" if house.royal else "Разрушь Дом монстров: он %s") % side
 	if game.boss_state == game.Boss.DEFEATED:
 		return "Лес спасён! Защищай лавку дальше"
 	if _is_night():
@@ -129,7 +134,7 @@ func _edge_side(target: Node2D) -> int:
 func _update_arrows(houses: Array) -> void:
 	_arrows.clear()
 	_add_arrow(Signals.shop, "Лавка", ALARM if _alarm > 0.0 else GOLD)
-	for house in houses:
+	for house in houses.filter(func(h): return h.heart_found):
 		_add_arrow(house, "Логово" if house.royal else "Дом монстров", PALE)
 	if is_instance_valid(game.king) and game.king.alive:
 		_add_arrow(game.king, "Король", ALARM)

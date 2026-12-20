@@ -915,10 +915,12 @@ shape = SubResource("RectangleShape2D_xshu0")
 [node name="DamageBox" parent="AtackDirection" unique_id=1387974283 instance=ExtResource("7_ufykn")]
 
 [node name="HurtBox" parent="AtackDirection/DamageBox" index="0" unique_id=1305796164]
+scale = Vector2(1.35, 1.35)
 collision_layer = 64
 collision_mask = 0
 
 [node name="HitBox" parent="AtackDirection/DamageBox" index="1" unique_id=1825845304]
+scale = Vector2(1.12, 1.12)
 collision_layer = 0
 collision_mask = 32
 
@@ -926,8 +928,8 @@ collision_mask = 32
 position = Vector2(36, 0)
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=2006781223]
-position = Vector2(0, -19)
-scale = Vector2(2, 2)
+position = Vector2(0, -42.4)
+scale = Vector2(2.9, 2.9)
 sprite_frames = SubResource("SpriteFrames_jq103")
 animation = &"Run"
 autoplay = "Idle"
@@ -942,13 +944,14 @@ lights = NodePath("../../Light")
 libraries/ = SubResource("AnimationLibrary_18fl2")
 
 [node name="Mob_health" parent="." unique_id=2014020534 instance=ExtResource("8_xshu0")]
-position = Vector2(0, -52)
-scale = Vector2(0.2, 0.2)
+position = Vector2(0, -100)
+scale = Vector2(0.24, 0.24)
 
 [node name="Light" type="Node2D" parent="." unique_id=732378438 groups=["entity_lights"]]
 
 [node name="Body" type="PointLight2D" parent="Light" unique_id=1134226899]
-scale = Vector2(0.25, 0.25000003)
+position = Vector2(0, -15)
+scale = Vector2(0.36, 0.36)
 color = Color(0.15319866, 0.38729125, 1, 1)
 energy = 0.8
 texture = ExtResource("9_3ua80")

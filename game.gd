@@ -2,15 +2,24 @@ extends Node2D
 
 @export var morning_time = 60.0 ## Время перехода утро/день/вечер/ночь
 @export var skeleton_wave_count: int = 10  ## Скелетов в первую ночь осады
-@export var skeleton_wave_growth: int = 4  ## На сколько больше скелетов каждую следующую ночь
-@export var skeleton_wave_max: int = 40    ## Максимум скелетов за ночь
+@export var skeleton_wave_growth: int = 6  ## На сколько больше скелетов каждую следующую ночь
+@export var skeleton_wave_max: int = 60    ## Максимум скелетов за ночь
 @export var siege_spawn_interval: float = 1.0 ## Пауза между скелетами волны (сек)
 @export var siege_spawn_x: float = 5400.0  ## Откуда идёт волна (± от магазина)
 @export var siege_speed: int = 110         ## Скорость скелетов волны
 @export var siege_gold: int = 20           ## Золото за отбитую осаду (x номер ночи)
 @export var siege_tokens: int = 1          ## Билеты за отбитую осаду
 @export var siege_diamonds: int = 2        ## Алмазы за отбитую осаду
+@export var shop_night_bonus: int = 200    ## На сколько крепче лавка после каждой отбитой осады
 @export var boss_skeleton_limit: int = 20  ## Король не призывает свиту, если скелетов уже столько
+@export var boss_skeleton_health: int = 10  ## Здоровье скелета из свиты: падает от первого-второго удара
+@export var boss_skeleton_speed: int = 100   ## Скорость свиты (герой шагом 100, бегом 200)
+@export_group("Войско Короля")
+@export var horde_skeletons: int = 40      ## Скелетов вырывается после гибели Короля (на среднем уровне)
+@export var horde_spiders: int = 30        ## И паучков
+@export var horde_health: int = 15         ## Здоровье такого скелета: вдвое слабее обычного
+@export var horde_speed: int = 130         ## Скорость
+@export var horde_interval: float = 0.5    ## Пауза между вылетами из каждой могилы (сек)
 @export_group("История")
 @export var first_house_day: int = 4       ## В какой день находится первый Дом монстров (слева)
 @export var first_house_health: int = 1100 ## Его здоровье
@@ -42,7 +51,7 @@ extends Node2D
 @onready var edge_overlay: ColorRect = $UI/EdgeOverlay
 
 enum {MORNING, DAY, EVENING, NIGHT}
-enum Boss {SLEEPING, ALIVE, DEFEATED}
+enum Boss {SLEEPING, ALIVE, DEFEATED, LAST_STAND}  # числа попадают в сохранения: новое — только в конец
 
 
 var skeleton_scene = preload("res://Mobs/skeleton.tscn")
@@ -50,17 +59,20 @@ var king_scene = preload("res://Mobs/skeleton_king.tscn")
 var _defeated: bool = false
 var _near_shop: bool = false
 # Купленные улучшения (уровни) и значения без улучшений
-var upgrades := {"sword": 0, "vitality": 0, "walls": 0, "magnet": 0}
+var upgrades := {"sword": 0, "vitality": 0, "walls": 0, "magnet": 0, "slide": 0}
 var _base_hero_health: int
 var _base_shop_health: int
+var shop_bonus: int = 0         # сколько здоровья лавка набрала за отбитые осады
 var _base_magnet_time: float
+var _base_slide_power: float
 var boss_state: int = Boss.SLEEPING
 var king: SkeletonKing = null
+var horde: KingHorde = null     # войско, которое вырвалось из павшего Короля
 var skeleton_l_r: bool          # с какого края выйдет следующий скелет
 var _siege_night: int = 0
 var _siege_to_spawn: int = 0    # ещё не вышли на поле
 var _siege_remaining: int = 0   # ещё не убиты (включая не вышедших)
-var _siege_text: Label
+var _siege_text: WoodLabel
 var _siege_tween: Tween
 var _lights_alpha: float = 1.0  # текущий modulate.a огней сущностей
 var state = MORNING
@@ -76,9 +88,11 @@ var _tutorial: Tutorial            # только в первый день но�
 # Выполняется раньше _ready детей: счётчик не должен переживать перезапуск сцены
 func _enter_tree() -> void:
 	Global.sceleton_count = 0
+	if Global.load_on_start:
+		Global.level = Levels.saved(Saves.chosen)  # раньше всего: от уровня зависит здоровье домов
 	# Дома спят, пока не придёт их день
-	$House/MonsterHouse.home_hearth = first_house_health
-	$House/MonsterHouse2.home_hearth = lair_health
+	$House/MonsterHouse.home_hearth = roundi(first_house_health * Levels.now()["boss"])
+	$House/MonsterHouse2.home_hearth = roundi(lair_health * Levels.now()["boss"])
 	$House/MonsterHouse2.royal = true
 	for house in [$House/MonsterHouse, $House/MonsterHouse2]:
 		house.dormant = true
@@ -114,12 +128,18 @@ func _ready() -> void:
 	Global.ensure_key("trade", KEY_F)
 	_base_hero_health = player.max_health
 	_base_shop_health = Signals.shop.max_value_health
+	if start_day > 1:  # проверка с середины игры: как будто все ночи отбиты
+		shop_bonus = (start_day - 1) * shop_night_bonus
+		set_upgrades({})
+		Signals.shop.repair(shop_bonus)
 	_base_magnet_time = player.magnet_time
+	_base_slide_power = player.slide_power
 	Signals.shop_destroyed.connect(_on_shop_destroyed)
 	_setup_siege()
 	for house in get_tree().get_nodes_in_group("monster_houses"):
 		register_house(house)
 	_setup_wanderers()
+	_plant_thickets()
 	var guide := Guide.new()
 	guide.game = self
 	$UI.add_child(guide)
@@ -136,10 +156,13 @@ func _on_day_night_timeout() -> void:
 ## Машина состояний для перехода дня и ночи + счет прожитых дней
 	match state:
 		MORNING:
+			var yesterday := current_day
 			add_day_text()	# Переход Дня. Для выбора другого времени суток переместить
 			day_text_play() # Переход Дня. Для выбора другого времени суток переместить
 			day_count += 1	 # Переход Дня. Для выбора другого времени суток переместить
 			morning_state()
+			if current_day > yesterday:  # первая минута игры и загрузки — ещё прежний день
+				$Manager.save_morning()
 		EVENING:
 			evening_state()
 		NIGHT:
@@ -183,7 +206,7 @@ func _process(delta: float) -> void:
 func _update_sound() -> void:
 	if _defeated:
 		Sounds.music("")
-	elif is_instance_valid(king) and king.alive:
+	elif (is_instance_valid(king) and king.alive) or boss_state == Boss.LAST_STAND:
 		Sounds.music("Музыка_Король")
 	elif _siege_remaining > 0:
 		Sounds.music("Музыка_ночная_осада")
@@ -208,14 +231,17 @@ func day_text_play():
 func add_day_text():
 	current_day = day_count
 	_update_difficulty()
+	get_tree().call_group("mushrooms", "grow")
 	day_text.text = "День " + str(day_count)
 	day_nigth.text = str(day_count)
 
 # ─── История и сложность ─────────────────────────────────────────────────────
 
-# Первые дни легче обычного, каждые difficulty_days дней враги крепнут
+# Первые дни легче обычного, каждые difficulty_days дней враги крепнут,
+# а после Levels.SLOW_AFTER_DAY — медленнее
 func _update_difficulty() -> void:
-	var steps := floori((current_day - 1) / float(difficulty_days))
+	Global.day = current_day
+	var steps := floori((Levels.growth_day(current_day) - 1.0) / difficulty_days)
 	var to_normal := ceili((1.0 - difficulty_start) / difficulty_step - 0.001)
 	if steps <= to_normal:
 		Global.difficulty = minf(difficulty_start + steps * difficulty_step, 1.0)
@@ -264,6 +290,17 @@ func restore_day(day: int, stage: int) -> void:
 	story_stage = stage
 	_awaken_houses()
 
+# Сухие сосны и кусты вокруг обоих домов. Расставлены в Building/thicket.tscn.
+# Растут сами по себе: чаща стоит и до появления дома, и после его гибели
+func _plant_thickets() -> void:
+	for house in [$House/MonsterHouse, $House/MonsterHouse2]:
+		var thicket: Node2D = preload("res://Building/thicket.tscn").instantiate()
+		thicket.position = house.position + Vector2(0, house.HOUSE_BOTTOM)
+		if house.royal:
+			thicket.scale.x = -1.0  # с другой стороны леса — зеркально
+		$House.add_child(thicket)
+		$House.move_child(thicket, 0)  # позади домов и героя
+
 # Пока логова не найдены, из чащи иногда выходят одиночные скелеты
 func _setup_wanderers() -> void:
 	_wanderers = Timer.new()
@@ -275,7 +312,7 @@ func _setup_wanderers() -> void:
 func _on_wanderer_timeout() -> void:
 	var house_works := get_tree().get_nodes_in_group("monster_houses").any(
 		func(h): return not h.dormant and not h.is_destroyed)
-	if house_works or _siege_remaining > 0 or boss_state == Boss.ALIVE or Global.sceleton_count >= 6:
+	if house_works or _siege_remaining > 0 or boss_state in [Boss.ALIVE, Boss.LAST_STAND] or Global.sceleton_count >= 6:
 		return
 	_spawn_from_edge(80)
 
@@ -286,20 +323,22 @@ func _setup_siege() -> void:
 	timer_spavn.wait_time = siege_spawn_interval
 	timer_spavn.timeout.connect(_on_siege_spawn_timeout)
 	# Надпись в стиле "День N", но на всю ширину экрана и чуть ниже
-	_siege_text = Label.new()
-	_siege_text.add_theme_font_size_override("font_size", 60)
-	_siege_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_siege_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_siege_text = WoodLabel.new()
+	_siege_text.letter_size = 56
+	_siege_text.on_board = true
+	_siege_text.max_width = 1000.0
 	_siege_text.modulate.a = 0.0
 	$UI.add_child(_siege_text)
 	_siege_text.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_siege_text.position.y = 230.0
+	_siege_text.custom_minimum_size.y = 160.0
+	_siege_text.position.y = 200.0
 
 ## Запускает волну. Недобитые с прошлой ночи остаются в счёте.
 func start_siege() -> void:
 	_siege_night = current_day
-	var count := mini(skeleton_wave_count + (_siege_night - 1) * skeleton_wave_growth, skeleton_wave_max)
-	count = maxi(roundi(count * Global.difficulty), 1)
+	var growth := roundi((Levels.growth_day(_siege_night) - 1.0) * skeleton_wave_growth)
+	var count := mini(skeleton_wave_count + growth, skeleton_wave_max)
+	count = maxi(roundi(count * Global.difficulty * Levels.now()["wave"]), 1)
 	_siege_to_spawn += count
 	_siege_remaining += count
 	_show_siege_text("Ночь %d: скелеты идут!" % _siege_night)
@@ -333,14 +372,17 @@ func _on_siege_skeleton_died() -> void:
 		Signals.gold_changed.emit(gold)
 		Signals.diamond_changed.emit(siege_diamonds)
 		Signals.tokens_changed.emit(siege_tokens)
-		_show_siege_text("Осада отбита! +%d 💰 +%d 💎 +%d 🎫" % [gold, siege_diamonds, siege_tokens])
+		shop_bonus += shop_night_bonus
+		set_upgrades({})
+		Signals.shop.repair(shop_night_bonus)
+		_show_siege_text("Осада отбита!\n+%d 💰   +%d 💎   +%d 🎫   +%d 🏠" % [gold, siege_diamonds, siege_tokens, shop_night_bonus])
 
 func _show_siege_text(text: String) -> void:
 	_siege_text.text = text
 	if _siege_tween:
 		_siege_tween.kill()  # новая надпись вытесняет прежнюю
 	_siege_tween = _siege_text.create_tween()
-	_siege_tween.tween_property(_siege_text, "modulate:a", 0.9, 0.7)
+	_siege_tween.tween_property(_siege_text, "modulate:a", 1.0, 0.7)
 	_siege_tween.tween_interval(2.0)
 	_siege_tween.tween_property(_siege_text, "modulate:a", 0.0, 1.0)
 
@@ -368,7 +410,9 @@ func set_upgrades(levels: Dictionary) -> void:
 	upgrades.merge(levels, true)  # в старых сохранениях нет новых улучшений
 	player.sword_bonus = upgrades["sword"] * TradeScreen.SWORD_STEP
 	player.max_health = _base_hero_health + upgrades["vitality"] * TradeScreen.VITALITY_STEP
-	Signals.shop.max_value_health = _base_shop_health + upgrades["walls"] * TradeScreen.WALLS_STEP
+	Signals.shop.max_value_health = _base_shop_health + shop_bonus + upgrades["walls"] * TradeScreen.WALLS_STEP
+	Signals.shop.visual.set_level(upgrades["walls"])  # крепче — значит наряднее
+	player.slide_power = _base_slide_power + upgrades["slide"] * TradeScreen.SLIDE_STEP
 	player.magnet_time = _base_magnet_time + upgrades["magnet"] * TradeScreen.MAGNET_STEP
 	$UI/HUD.healt_recarge()  # новые максимумы полос
 	Signals.player_health_changed.emit(player.health)
@@ -381,9 +425,10 @@ func _on_shop_destroyed() -> void:
 	Sounds.ui("Лавка_разрушена")
 	get_tree().paused = true
 	var screen := DefeatScreen.new()
-	screen.has_save = FileAccess.file_exists($Manager.SAVE_PATH)
+	screen.has_save = Saves.any()
 	screen.days = int(day_nigth.text)
 	screen.killed = $UI/HUD.killed_count
+	screen.king_fallen = boss_state == Boss.LAST_STAND
 	add_child(screen)
 
 # ─── Босс: Король скелетов ───────────────────────────────────────────────────
@@ -395,16 +440,20 @@ func _on_house_destroyed(house: Node2D) -> void:
 	_give_moon_gift(house)
 	if boss_state != Boss.SLEEPING:
 		return
-	if not house.royal:
-		_show_siege_text("Дом пал... Что-то шевелится под землёй")
-		return
-	boss_state = Boss.ALIVE
 	var spawn_x := house.global_position.x
+	var royal: bool = house.royal  # пока ждём, дом исчезнет
+	if royal:
+		boss_state = Boss.ALIVE
+	await get_tree().create_timer(HouseFall.AGONY + 0.5, false).timeout  # надпись не должна закрывать взрыв
+	if not royal:
+		_show_siege_text("Дом пал...\nЧто-то шевелится под землёй")
+		return
 	_show_siege_text("Король скелетов вышел на бой!")
-	await get_tree().create_timer(2.5, false).timeout
+	await get_tree().create_timer(2.0, false).timeout
 	# За это время могли загрузить сохранение
 	if boss_state == Boss.ALIVE and not is_instance_valid(king):
 		_spawn_king(spawn_x)
+		$Manager.save_king()
 
 # Из дерева разрушенного дома вылетает осколок Лунного Шара и даёт герою лазер
 func _give_moon_gift(house: Node2D) -> void:
@@ -416,12 +465,15 @@ func _give_moon_gift(house: Node2D) -> void:
 	shard.arrived.connect(func():
 		player.notify_laser()
 		if player.laser_unlocked:
-			_show_siege_text("Дар Лунного Шара: лазер! [E]"))
+			_show_siege_text("Дар Лунного Шара:\nлазер!  [E]"))
 	add_child(shard)
 	shard.global_position = house.global_position + Vector2(-399, 80)  # сердце в дереве
 
 func _spawn_king(x: float, saved_health: int = 0) -> void:
 	king = king_scene.instantiate()
+	king.king_health = roundi(king.king_health * Levels.now()["boss"])
+	king.damage = roundi(king.damage * Levels.now()["king_damage"])
+	king.stomp_damage = roundi(king.stomp_damage * Levels.now()["king_damage"])
 	king.health = saved_health
 	king.position = Vector2(x, SkeletonKing.FLOOR_Y)
 	king.summon_requested.connect(_on_king_summon)
@@ -435,20 +487,53 @@ func _on_king_summon(count: int, from: Vector2) -> void:
 		if Global.sceleton_count >= boss_skeleton_limit:
 			return
 		var sk = skeleton_scene.instantiate()
-		sk.position = Vector2(from.x + randf_range(-120.0, 120.0), floor_y)
+		sk.hunter = true
+		sk.max_health = boss_skeleton_health
+		sk.speed = boss_skeleton_speed
+		sk.gold_coin_count = 1
+		sk.rise_time = 0.8 + i * 0.12
+		sk.position = Vector2(_grave_x(from.x, i), floor_y)
 		$Mobs.add_child(sk)
 		sk.get_node("Light").modulate.a = _lights_alpha
 		Global.sceleton_count += 1
+		Juice.ground(GroundFx.BOLT, from + Vector2(0, -110), 9.0, Juice.GRAVE, 0.4, sk.position + Vector2(0, 35))
+
+# Могилы по очереди слева и справа от Короля, всё дальше. Прямо под героем не открываются
+func _grave_x(center: float, number: int) -> float:
+	var side := 1.0 if number % 2 == 0 else -1.0
+	var x := center + side * (90.0 + floorf(number / 2.0) * 65.0 + randf_range(-15.0, 15.0))
+	var gap: float = x - player.global_position.x
+	if absf(gap) < 80.0:
+		x = player.global_position.x + 80.0 * (1.0 if gap >= 0.0 else -1.0)
+	return clampf(x, -world_edge_x + 100.0, world_edge_x - 100.0)
 
 func _on_king_died() -> void:
+	_show_siege_text("Король пал!\nНо его войско рвётся к лавке")
+	_release_horde(king.global_position.x)
+
+# Победа — только когда лавка выстоит: разрушат её сейчас, и это обычное поражение.
+# Числа заданы при загрузке сохранения: столько ещё не было убито
+func _release_horde(x: float, skeletons: int = -1, spiders: int = -1) -> void:
+	boss_state = Boss.LAST_STAND
+	player.recharge_laser()
+	horde = KingHorde.new()
+	horde.game = self
+	horde.grave_x = x
+	horde.interval = horde_interval
+	horde.skeletons = skeletons if skeletons >= 0 else roundi(horde_skeletons * Levels.now()["wave"])
+	horde.spiders = spiders if spiders >= 0 else roundi(horde_spiders * Levels.now()["wave"])
+	horde.finished.connect(_on_horde_finished)
+	add_child(horde)
+
+func _on_horde_finished() -> void:
 	boss_state = Boss.DEFEATED
-	_show_siege_text("Король скелетов повержен!")
-	await get_tree().create_timer(5.0, false).timeout  # успеть собрать награду
+	_show_siege_text("Войско Короля разбито!\nЛавка выстояла")
+	await get_tree().create_timer(4.0, false).timeout
 	if show_story and player.alive:
 		_show_story(Story.ENDING)
 
 # Вызывается из manager.gd при загрузке сохранения
-func restore_boss(new_state: int, saved_health: int, x: float) -> void:
+func restore_boss(new_state: int, saved_health: int, x: float, horde_left := Vector2i(-1, -1)) -> void:
 	if is_instance_valid(king):
 		king.queue_free()
 	king = null
@@ -457,6 +542,11 @@ func restore_boss(new_state: int, saved_health: int, x: float) -> void:
 	if boss_state == Boss.SLEEPING and (lair == null or lair.is_destroyed):
 		boss_state = Boss.ALIVE  # сохранились между падением логова и выходом Короля
 		x = siege_spawn_x - 700.0
+	if is_instance_valid(horde):
+		horde.queue_free()
+	horde = null
 	Signals.boss_health_changed.emit(0, 1)  # спрятать полосу босса
 	if boss_state == Boss.ALIVE:
 		_spawn_king(x, saved_health)
+	elif boss_state == Boss.LAST_STAND:
+		_release_horde(x, horde_left.x, horde_left.y)

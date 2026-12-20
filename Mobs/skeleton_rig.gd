@@ -33,8 +33,12 @@ const STRIKE := [
 @export var eye: Node2D
 
 var phase: float = randf() * TAU   # фаза шага
+var squash := Vector2.ONE          # сплющивание от удара (Juice.squash)
 var head_offset := Vector2.ZERO    # сдвиг и наклон головы (чих Короля)
 var head_tilt: float = 0.0
+var near_lift: float = 0.0         # на сколько поднята ближняя и дальняя нога (топот Короля)
+var far_lift: float = 0.0
+var sword_up: float = 0.0          # 1.0 — меч поднят к небу
 var _crown: Sprite2D
 var _cape: Sprite2D
 var _time: float = randf() * 10.0
@@ -77,6 +81,22 @@ func dress_as_king() -> void:
 	move_child(_cape, 0)
 	_parts["sword"].scale = Vector2.ONE * PX * 1.25
 
+## Где сейчас остриё меча
+func sword_tip() -> Vector2:
+	pose()  # меч летит быстро: нужна поза этого кадра, а не прошлого
+	var sword: Sprite2D = _parts["sword"]
+	var blade := sword.get_rect()
+	return sword.global_transform * Vector2(blade.end.x, blade.get_center().y)
+
+## Скелет рассыпается: все кости разлетаются, сама кукла прячется до возрождения
+func shatter(dir: float, force: float = 1.0) -> void:
+	Juice.unflash(self)  # иначе кости улетят белыми
+	var parts := _parts.values()
+	if _cape:
+		parts.append(_cape)
+	Juice.shatter(parts, dir, force, modulate)
+	visible = false
+
 # Корона подпрыгивает над головой на height единиц
 func set_crown_hop(height: float) -> void:
 	_crown.position = Vector2(-2.6, -7.0 - height) / PX
@@ -87,7 +107,8 @@ func _process(delta: float) -> void:
 	var body := owner as CharacterBody2D
 	if body:
 		phase += absf(body.velocity.x) * delta / (STRIDE * 4.0 * absf(global_scale.x)) * TAU
-	scale.x = -1.0 if sprite.flip_h else 1.0
+	scale = Vector2(-1.0 if sprite.flip_h else 1.0, 1.0) * squash
+	position.y = GROUND * (1.0 - squash.y)  # ноги остаются на земле
 	modulate = sprite.self_modulate  # окраска Короля
 	pose()
 
@@ -121,6 +142,11 @@ func pose() -> void:
 		shield += Vector2(-lunge * 8.0, lunge * 4.0)
 	elif anim in ["Death", "smoke"]:
 		fall = smoothstep(0.1, 0.85, t) if anim == "Death" else 1.0
+
+	near_foot += Vector2(near_lift * 0.4, -near_lift)
+	far_foot.y -= far_lift
+	hand = hand.lerp(Vector2(5, -30), sword_up)
+	sword = lerpf(sword, -92.0, sword_up)
 
 	var neck := eyes + Vector2(-5.5, 7.0)
 	if fall > 0.0:  # кости осыпаются: каждая часть падает на землю

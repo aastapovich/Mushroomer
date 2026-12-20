@@ -5,6 +5,7 @@ extends CanvasLayer
 var has_save: bool = false
 var days: int = 1
 var killed: int = 0
+var king_fallen: bool = false  # лавку разрушило войско уже павшего Короля
 
 func _ready() -> void:
 	layer = 10
@@ -13,30 +14,27 @@ func _ready() -> void:
 	add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var shade := ColorRect.new()
-	shade.color = Color(0.08, 0.0, 0.0, 0.85)
-	root.add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	var center := CenterContainer.new()
-	root.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 16)
-	center.add_child(box)
-
-	_add_label(box, "Лавка разрушена", 64, Color(1.0, 0.35, 0.25))
-	_add_label(box, "Лунный Шар снова у скелетов...", 24, Color(0.8, 0.8, 0.85))
-	_add_label(box, "День: %d     Врагов повержено: %d" % [days, killed], 24, Color(1.0, 0.85, 0.4))
+	var box := Wood.screen(root, "Лавка разрушена", 20, Color(0.08, 0.0, 0.0, 0.82))
+	var title: WoodLabel = box.get_node("Title")
+	title.letter_size = 60
+	title.tint = Color(1.0, 0.36, 0.15)
+	title.tilt = -3.5  # вывеску перекосило
+	var paper := WoodPaper.new()
+	paper.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(paper)
+	var lines := VBoxContainer.new()
+	paper.add_child(lines)
+	Wood.text(lines, "Король пал, но его войско унесло Лунный Шар..." if king_fallen else "Лунный Шар снова у скелетов...", 26, Wood.INK)
+	Wood.text(lines, "День: %d     Врагов повержено: %d" % [days, killed], 24, Wood.RED_INK)
 
 	var first: Button
 	if has_save:
-		first = _add_button(box, "Загрузить сохранение", func():
-			Global.load_on_start = true
-			_leave(func(): get_tree().reload_current_scene()))
-	var restart := _add_button(box, "Начать заново", func():
+		first = Wood.button(box, "Загрузить сохранение")
+		first.pressed.connect(LoadScreen.open.bind(self, root, first))
+	var restart := Wood.button(box, "Начать заново")
+	restart.pressed.connect(func():
 		_leave(func(): get_tree().reload_current_scene()))
-	_add_button(box, "В меню", func():
+	Wood.button(box, "В меню").pressed.connect(func():
 		_leave(func(): get_tree().change_scene_to_file("res://UI/MainMenu/main.tscn")))
 	if not first:
 		first = restart
@@ -50,20 +48,3 @@ func _ready() -> void:
 func _leave(action: Callable) -> void:
 	get_tree().paused = false
 	action.call()
-
-func _add_label(parent: Node, text: String, font_size: int, color: Color) -> void:
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	parent.add_child(label)
-
-func _add_button(parent: Node, text: String, action: Callable) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = Vector2(320, 48)
-	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	button.pressed.connect(action)
-	parent.add_child(button)
-	return button

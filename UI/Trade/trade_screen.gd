@@ -4,22 +4,28 @@ extends CanvasLayer
 
 signal closed
 
-const SWORD_STEP := 5        ## Урон меча за уровень
+const SWORD_STEP := 5        ## Урон палки за уровень
 const VITALITY_STEP := 20    ## Здоровье героя за уровень
 const WALLS_STEP := 250      ## Здоровье лавки за уровень
 const REPAIR_AMOUNT := 200
 const MAGNET_STEP := 2.0     ## Секунд магнита за уровень (20 → 30)
+const SLIDE_STEP := 0.1      ## Доля здоровья скелета, которую подкат отнимает дополнительно (50% → 100%)
 const MAX_LEVEL := 5
 const PRICE_GROWTH := [1, 2, 5, 10, 20]  ## Во сколько раз дороже первого каждый уровень улучшения
 const MAX_SPARE_CHARGES := 3
 const ICONS := {"gold": "💰", "bones": "🦴", "tokens": "🎫"}
 
-# cost — цена; у улучшений умножается на PRICE_GROWTH
+const SWORD_GROWTH := [1, 6, 15, 30, 60]  ## То же для палки: она дорожает круче всех
+const SWORD_DIAMONDS := [2, 3, 5, 8, 12]  ## Алмазы к цене палки. Видны сразу, но платить их надо
+const DIAMONDS_STAGE := 1                 ## с этой главы: 1 — найден Дом монстров, 2 — проснулся Король
+
+# cost — цена; у улучшений умножается на growth, а если его нет — на PRICE_GROWTH
 const GOODS := [
-	{"id": "sword",    "cost": 30, "money": "gold",  "text": "⚔ Острый меч: +5 к урону"},
+	{"id": "sword",    "cost": 30, "money": "gold",  "text": "⚔ Крепкая палка: +5 к урону", "growth": SWORD_GROWTH, "diamonds": SWORD_DIAMONDS},
 	{"id": "vitality", "cost": 50, "money": "bones", "text": "❤ Костяной отвар: +20 к здоровью"},
-	{"id": "walls",    "cost": 60, "money": "bones", "text": "🏠 Крепкие стены: +250 к здоровью лавки"},
+	{"id": "walls",    "cost": 60, "money": "bones", "text": "🏠 Перестроить лавку: +250 к её здоровью"},
 	{"id": "magnet",   "cost": 40, "money": "gold",  "text": "🧲 Сильный магнит: +2 сек автосбора"},
+	{"id": "slide",    "cost": 40, "money": "bones", "text": "👢 Сильный подкат: +10% урона скелетам"},
 	{"id": "repair",   "cost": 20, "money": "gold",  "text": "🔨 Ремонт лавки: +200"},
 	{"id": "diamond",  "cost": 10, "money": "gold",  "text": "💎 Алмаз для магического шара"},
 	{"id": "charge",   "cost": 1,  "money": "tokens", "text": "⚡ Запасной заряд лазера"},
@@ -28,30 +34,27 @@ const GOODS := [
 
 var game: Node
 var hud: GameHUD
-var _money_label: Label
-var _buttons := {}  # id -> Button
+var _money_label: WoodLabel
+var _buttons := {}  # id -> WoodButton
 
 func _ready() -> void:
 	layer = 9
 	process_mode = Node.PROCESS_MODE_ALWAYS  # работает на паузе
-	var shade := ColorRect.new()
-	shade.color = Color(0.03, 0.04, 0.08, 0.8)
-	add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	center.add_child(box)
-
-	_add_label(box, "Лавка", 48, Color(1.0, 0.85, 0.4))
-	_money_label = _add_label(box, "", 24, Color.WHITE)
+	var box := Wood.screen(self, "Лавка", 6)
+	_money_label = WoodLabel.new()
+	_money_label.carved = false
+	_money_label.letter_size = 26
+	_money_label.on_board = true
+	_money_label.tint = Wood.CREAM
+	box.add_child(_money_label)
 	for item in GOODS:
-		var button := _add_button(box, buy.bind(item["id"]))
+		var button := Wood.button(box, item["text"], 23, Vector2(700, 46))
+		button.carved = false
+		button.sway = false
+		button.pressed.connect(buy.bind(item["id"]))
 		button.set_meta(Sounds.OWN_SOUND, true)  # «Покупка» или «Отказ»
 		_buttons[item["id"]] = button
-	_add_button(box, close).text = "Закрыть  [F]"
+	Wood.button(box, "Закрыть  [F]", 26, Vector2(230, 46)).pressed.connect(close)
 	_refresh()
 	_buttons["sword"].grab_focus()
 
@@ -66,7 +69,7 @@ func close() -> void:
 
 func buy(id: String) -> void:
 	var item := _find(id)
-	if not _is_available(id) or not _pay(item["money"], _price(item)):
+	if not _is_available(id) or not _pay(item):
 		Sounds.ui("Отказ")
 		return
 	Sounds.ui("Новая_жизнь" if id == "life" and Sounds.has("Новая_жизнь") else "Покупка")
@@ -90,14 +93,31 @@ func buy(id: String) -> void:
 				Signals.player_health_changed.emit(game.player.health)
 			elif id == "walls":
 				Signals.shop.repair(WALLS_STEP)
+				Signals.shop.visual.celebrate()
+				hud.hint("Лавка стала крепче и наряднее 🏠")
 	_refresh()
 
-func _pay(money: String, price: int) -> bool:
-	match money:
+func _pay(item: Dictionary) -> bool:
+	if not _can_pay(item):
+		return false
+	hud.try_spend_diamond(_diamonds_due(item))
+	var price := _price(item)
+	match item["money"]:
 		"gold":   return hud.try_spend_gold(price)
 		"bones":  return hud.try_spend_bones(price)
 		"tokens": return hud.try_spend_tokens(price)
 	return false
+
+func _can_pay(item: Dictionary) -> bool:
+	return _balance(item["money"]) >= _price(item) and hud.diamond_count >= _diamonds_due(item)
+
+# Сколько алмазов стоит следующий уровень (0 — у товара нет цены в алмазах)
+func _diamonds(item: Dictionary) -> int:
+	return item["diamonds"][mini(game.upgrades[item["id"]], MAX_LEVEL - 1)] if item.has("diamonds") else 0
+
+# Сколько алмазов нужно отдать сейчас: в начале истории — нисколько
+func _diamonds_due(item: Dictionary) -> int:
+	return _diamonds(item) if game.story_stage >= DIAMONDS_STAGE else 0
 
 func _balance(money: String) -> int:
 	match money:
@@ -114,7 +134,7 @@ func _find(id: String) -> Dictionary:
 
 func _price(item: Dictionary) -> int:
 	if game.upgrades.has(item["id"]):
-		return item["cost"] * PRICE_GROWTH[mini(game.upgrades[item["id"]], MAX_LEVEL - 1)]
+		return item["cost"] * item.get("growth", PRICE_GROWTH)[mini(game.upgrades[item["id"]], MAX_LEVEL - 1)]
 	return item["cost"]
 
 # Есть ли что покупать (деньги не учитываются)
@@ -142,32 +162,21 @@ func _refresh() -> void:
 		hud.gold_count, hud.bones_bank_count, hud.tokens_count, hud.diamond_count]
 	for item in GOODS:
 		var id: String = item["id"]
-		var button: Button = _buttons[id]
-		var price := _price(item)
-		var text: String = item["text"]
+		var button: WoodButton = _buttons[id]
+		button.text = item["text"]
 		if game.upgrades.has(id):
-			text += "  (%d/%d)" % [game.upgrades[id], MAX_LEVEL]
-		if _is_available(id):
-			text += "  —  %d %s" % [price, ICONS[item["money"]]]
-		else:
-			text += "  —  " + _unavailable_text(id)
-		button.text = text
+			button.text += "  (%d/%d)" % [game.upgrades[id], MAX_LEVEL]
+		var price := "%d %s" % [_price(item), ICONS[item["money"]]]
+		button.right_note = ""
+		if not _is_available(id):
+			price = _unavailable_text(id)
+		elif item.has("diamonds"):
+			var diamonds := "%d 💎" % _diamonds(item)
+			# Пока алмазы платить не надо, их цена приглушена
+			if _diamonds_due(item) == 0:
+				button.right_note = diamonds + "    "
+			else:
+				price = diamonds + "    " + price
+		button.right_text = price
 		# Не disabled, а тусклая: иначе теряется фокус клавиатуры
-		var enough: bool = _balance(item["money"]) >= price
-		button.modulate.a = 1.0 if _is_available(id) and enough else 0.45
-
-func _add_label(parent: Node, text: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	parent.add_child(label)
-	return label
-
-func _add_button(parent: Node, action: Callable) -> Button:
-	var button := Button.new()
-	button.custom_minimum_size = Vector2(620, 46)
-	button.pressed.connect(action)
-	parent.add_child(button)
-	return button
+		button.dim = not (_is_available(id) and _can_pay(item))

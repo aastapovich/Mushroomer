@@ -1,9 +1,9 @@
 [gd_scene format=3 uid="uid://dis17sjkv2852"]
 
-[ext_resource type="Script" path="res://Player/hero_rig.gd" id="20_rig"]
 [ext_resource type="Script" uid="uid://cs0up1t8trdbh" path="res://Player/player.gd" id="1_4ntmi"]
 [ext_resource type="PackedScene" uid="uid://clybk7jcab6k1" path="res://Globals/damage_box.tscn" id="5_k53q1"]
 [ext_resource type="Texture2D" uid="uid://cvw4002d1s1ir" path="res://Assets/World/Decor/circle_05.png" id="6_fhl08"]
+[ext_resource type="Script" uid="uid://58a06qn4u8ua" path="res://Player/hero_rig.gd" id="20_rig"]
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_hvfyp"]
 animations = [{
@@ -843,7 +843,7 @@ animation = &"Atack"
 autoplay = "Idle"
 frame = 4
 
-[node name="Rig" type="Node2D" parent="AnimatedSprite2D" node_paths=PackedStringArray("sprite", "player")]
+[node name="Rig" type="Node2D" parent="AnimatedSprite2D" unique_id=1469858361 node_paths=PackedStringArray("sprite", "player")]
 script = ExtResource("20_rig")
 sprite = NodePath("..")
 player = NodePath("../../AnimationPlayer")
@@ -896,6 +896,7 @@ shadow_color = Color(0.5152282, 0.5152282, 0.5152282, 0)
 texture = ExtResource("6_fhl08")
 
 [node name="LightOccluder2D" type="LightOccluder2D" parent="Light" unique_id=2034739253]
+self_modulate = Color(0, 0, 0, 0.5647059)
 show_behind_parent = true
 position = Vector2(0, 1)
 occluder = SubResource("OccluderPolygon2D_vtle1")

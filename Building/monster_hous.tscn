@@ -252,10 +252,10 @@ offsets = PackedFloat32Array(0.019444542, 0.81309533, 1)
 colors = PackedColorArray(0, 0.5137255, 0, 1, 0, 0.8620603, 3.85046e-06, 1, 1, 1, 1, 0)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ml1ik"]
-size = Vector2(34, 52)
+size = Vector2(90, 47)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_5mdan"]
-size = Vector2(36.499985, 39)
+size = Vector2(36.499985, 71)
 
 [node name="MonsterHouse" type="Area2D" unique_id=372626091]
 collision_layer = 0
@@ -364,7 +364,7 @@ collision_layer = 64
 collision_mask = 0
 
 [node name="CollisionHurtBox" type="CollisionShape2D" parent="AtackDirection/DamageBox/HurtBox" unique_id=679515542]
-position = Vector2(1, 5)
+position = Vector2(-1, 2.5)
 shape = SubResource("RectangleShape2D_ml1ik")
 
 [node name="HitBox" type="Area2D" parent="AtackDirection/DamageBox" unique_id=1825845304]
@@ -373,7 +373,7 @@ collision_layer = 0
 collision_mask = 32
 
 [node name="CollisionHitBox" type="CollisionShape2D" parent="AtackDirection/DamageBox/HitBox" unique_id=1350059150]
-position = Vector2(-459, 215)
+position = Vector2(-457.5, 215)
 rotation = 1.5707964
 shape = SubResource("RectangleShape2D_5mdan")
 

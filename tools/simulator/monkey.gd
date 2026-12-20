@@ -5,7 +5,7 @@ extends Node
 ## Правила проверяет rules.gd, а здесь — ещё и «сохранил — загрузил — всё на месте».
 
 const TAPS := ["atack", "atack", "atack", "block", "super_atack", "laser"]
-const GOODS := ["sword", "vitality", "walls", "magnet", "repair", "diamond", "charge", "life"]
+const GOODS := ["sword", "vitality", "walls", "magnet", "slide", "repair", "diamond", "charge", "life"]
 
 var cfg := {}
 var rules: Node
@@ -15,10 +15,10 @@ var g: Node
 var _release := {}
 var _next := 0.0
 var _log := []
-var _saved := {}              # что было в момент сохранения
+var _saved := {}              # файл сохранения -> что было в тот момент
 var _prepare := false
 var _raze_at := -1.0          # когда логово падёт само, чтобы обезьянка чаще встречала Короля
-var stats := {"games": 0, "deaths": 0, "defeats": 0, "saves": 0, "loads": 0, "trades": 0, "pauses": 0, "kings": 0, "endings": 0, "actions": 0, "days": {}}
+var stats := {"games": 0, "deaths": 0, "defeats": 0, "saves": 0, "auto": 0, "loads": 0, "trades": 0, "pauses": 0, "kings": 0, "hordes": 0, "endings": 0, "actions": 0, "days": {}}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -27,13 +27,17 @@ func _ready() -> void:
 	rng.seed = int(cfg["seed"]) * 7919
 	rules.note = func() -> String: return " ".join(_log)
 	get_tree().node_added.connect(_on_node_added)
+	Global.level = rng.randi_range(0, 2)
 	get_tree().change_scene_to_file("res://game.tscn")
 
 # Срабатывает до _ready игры: самое время подменить настройки
 func _on_node_added(node: Node) -> void:
 	if node is SkeletonKing:
-		node.king_health = rng.randi_range(100, 700)
+		# Половина Королей падает от первого удара: иначе до последнего боя почти не доходит
+		node.king_health = rng.randi_range(100, 700) if rng.randf() < 0.5 else 5
 		stats["kings"] += 1
+	elif node is KingHorde:
+		stats["hordes"] += 1
 	if node.get_parent() != get_tree().root or node.scene_file_path != "res://game.tscn":
 		return
 	g = node
@@ -49,6 +53,9 @@ func _on_node_added(node: Node) -> void:
 
 func _on_game_ready() -> void:
 	rules.watch(g)
+	g.get_node("Manager").saved.connect(func(path):
+		_saved[path] = _snapshot()
+		stats["auto" if path != Saves.MANUAL else "saves"] += 1)
 	if not _prepare:
 		_compare_save.call_deferred()   # сразу после _load_game из manager.gd, пока ничего не изменилось
 		return
@@ -59,7 +66,7 @@ func _on_game_ready() -> void:
 	Signals.tokens_changed.emit(rng.randi_range(0, 5))
 	g.get_node("UI/HUD").load_state({"gold": rng.randi_range(0, 300), "diamond": rng.randi_range(0, 8), "bones_bank": rng.randi_range(0, 400),
 		"skill": rng.randi_range(0, 40), "tokens": rng.randi_range(0, 5)})
-	g.set_upgrades({"sword": rng.randi_range(0, 5), "vitality": rng.randi_range(0, 5), "walls": rng.randi_range(0, 5), "magnet": rng.randi_range(0, 5)})
+	g.set_upgrades({"sword": rng.randi_range(0, 5), "vitality": rng.randi_range(0, 5), "walls": rng.randi_range(0, 5), "magnet": rng.randi_range(0, 5), "slide": rng.randi_range(0, 5)})
 	p.health = p.max_health
 	Signals.player_health_changed.emit(p.health)
 	if rng.randf() < 0.5:
@@ -91,8 +98,19 @@ func _physics_process(delta: float) -> void:
 	if scene == null:
 		return
 	if scene.scene_file_path != "res://game.tscn":
-		_do("меню: Игра", scene._on_start_pressed)
-		stats["deaths"] += 1
+		if _poke_load(scene):
+			return
+		if Saves.any() and rng.randf() < 0.3:
+			_do("меню: Загрузить", scene.get_node("CanvasLayer/Load").pressed.emit)
+			return
+		var levels := scene.get_children().filter(func(n): return n is LevelScreen and not n.is_queued_for_deletion())
+		if levels.is_empty():
+			_do("меню: Игра", scene._on_start_pressed)
+			return
+		var button: Button = levels[0].find_children("*", "Button", true, false).pick_random()
+		if not button.text.begins_with("Назад"):
+			stats["deaths"] += 1
+		_do("сложность: " + button.text, button.pressed.emit)
 		return
 	if not is_instance_valid(g) or not g.is_node_ready():
 		return
@@ -162,11 +180,13 @@ func _poke_screen(screen: Node) -> void:
 		if screen.pages == Story.ENDING:
 			stats["endings"] += 1
 		_do("дальше", screen.next)
+	elif _poke_load(screen):
+		return
 	elif rng.randf() < 0.3:   # поражение: любая из кнопок
 		var buttons := screen.find_children("*", "Button", true, false)
 		var button: Button = buttons.pick_random()
 		stats["defeats"] += 1
-		_before_load(button.text.begins_with("Загрузить"))
+		_raze_at = -1.0
 		_do(button.text, button.pressed.emit)
 
 func _poke_settings(screen: SettingsScreen) -> void:
@@ -183,15 +203,13 @@ func _poke_pause() -> void:
 		if child is SettingsScreen and not child.is_queued_for_deletion():
 			_poke_settings(child)
 			return
+	if _poke_load(g.pause_menu):
+		return
 	var manager := g.get_node("Manager")
 	var roll := rng.randf()
 	if roll < 0.3:
 		_do("сохранить", manager.save_button.pressed.emit)
-		if Signals.player.alive and Signals.player.health > 0:   # умирающего игра не сохраняет
-			_saved = _snapshot()
-		stats["saves"] += 1
-	elif roll < 0.5 and not _saved.is_empty():
-		_before_load(true)
+	elif roll < 0.5:
 		_do("загрузить", manager.open_button.pressed.emit)
 	elif roll < 0.53:
 		_do("в меню", g.pause_menu.menu_pressed.emit)
@@ -202,10 +220,20 @@ func _poke_pause() -> void:
 	else:
 		_do("продолжить", g.pause_menu.resume_pressed.emit)
 
-func _before_load(loading: bool) -> void:
-	if loading and not _saved.is_empty():
-		stats["loads"] += 1
-	_raze_at = -1.0
+# Список сохранений открыт поверх parent: выбираем любое или закрываем
+func _poke_load(parent: Node) -> bool:
+	for child in parent.get_children():
+		if child is LoadScreen and not child.is_queued_for_deletion():
+			var button: Button = child.find_children("*", "Button", true, false).pick_random()
+			if button.text.begins_with("День"):
+				stats["loads"] += 1
+				_raze_at = -1.0
+			if rng.randf() < 0.2:
+				_do("Esc в списке", _key.bind("ui_cancel"))
+			else:
+				_do(button.text, button.pressed.emit)
+			return true
+	return false
 
 # ── Сохранил — загрузил ─────────────────────────────────────────────────────
 
@@ -215,20 +243,23 @@ func _snapshot() -> Dictionary:
 	return {"золото": hud.gold_count, "алмазы": hud.diamond_count, "кости": hud.bones_bank_count, "звёзды": hud.skill_count,
 		"билеты": hud.tokens_count, "убито": hud.killed_count, "жизни": p.lives, "здоровье": p.health, "место героя": roundi(p.position.x / 60.0),
 		"улучшения": str(g.upgrades), "день": g.current_day, "глава": g.story_stage, "босс": g.boss_state,
-		"лазер": [p.laser_unlocked, p.laser_charged, p.laser_spare], "лавка": Signals.shop.health}
+		"лазер": [p.laser_unlocked, p.laser_charged, p.laser_spare], "лавка": Signals.shop.health, "запас лавки": Signals.shop.max_value_health, "сложность": Global.level}
 
 func _compare_save() -> void:
-	if _saved.is_empty():
+	if not _saved.has(Saves.chosen):
 		return
+	var was: Dictionary = _saved[Saves.chosen]
 	var now := _snapshot()
 	var slack := {"здоровье": 10, "лавка": 5, "место героя": 1}   # за долю секунды успевает измениться
-	for key in _saved:
-		var same: bool = absi(now[key] - _saved[key]) <= slack[key] if slack.has(key) else now[key] == _saved[key]
+	for key in was:
+		var same: bool = absi(now[key] - was[key]) <= slack[key] if slack.has(key) else now[key] == was[key]
 		if same:
 			continue
-		if key == "босс" and _saved[key] == g.Boss.SLEEPING and now[key] == g.Boss.ALIVE:
+		if key == "босс" and was[key] == g.Boss.SLEEPING and now[key] == g.Boss.ALIVE:
 			continue   # сохранились, пока Король выходил из руин
-		rules._rule("после загрузки другое: %s" % key, true, 0.0, "было %s, стало %s" % [_saved[key], now[key]])
+		if key == "босс" and was[key] == g.Boss.ALIVE and now[key] == g.Boss.LAST_STAND:
+			continue   # сохранились, пока Король падал
+		rules._rule("после загрузки другое: %s" % key, true, 0.0, "было %s, стало %s" % [was[key], now[key]])
 
 func _finish() -> void:
 	set_physics_process(false)

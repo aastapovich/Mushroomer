@@ -3,10 +3,9 @@ extends Area2D
 signal destroyed(house: Node2D)
 
 @export var home_hearth: int         = 1000  # HP дерева
-@export var bomb_damage_min: int     = 50    # Мин. урон супер-бомбы
-@export var bomb_damage_max: int     = 80    # Макс. урон супер-бомбы
-@export var bomb_period_min: float   = 5.0   # Мин. период вылета (сек)
-@export var bomb_period_max: float   = 10.0  # Макс. период вылета (сек)
+@export var bomb_period: float = 6.0       # Как часто раненый дом бросает бомбы (сек)
+@export var bomb_hurry: float = 0.6        # Во сколько раз короче пауза, когда он вот-вот рухнет
+@export var bomb_spread: float = 480.0     # Как далеко от героя могут упасть остальные бомбы залпа
 @export var skeleton_spawn_interval: float = 20.0
 @export var skeleton_spawn_limit: int = 10
 @export var regen_per_second: float = 2.5  # Сколько HP дом возвращает в секунду
@@ -14,7 +13,7 @@ signal destroyed(house: Node2D)
 
 @export var dormant: bool = false          # Спит: скрыт и ничего не делает, пока не придёт его день
 @export var royal: bool = false            # Логово Короля: больше, бомбы чаще и с паучками
-@export var royal_bomb_period: float = 5.0 # Как часто логово бросает бомбы (сек)
+@export var royal_bomb_period: float = 4.5 # Как часто логово бросает бомбы (сек)
 @export var royal_spiders: int = 3         # Паучков в каждой бомбе логова
 
 @onready var light: Node2D = $Light
@@ -28,7 +27,9 @@ signal destroyed(house: Node2D)
 const HOME_CRASH_SCENE := preload("res://Building/home_crash.tscn")
 # Позиции бомбы в локальных координатах MonsterHouse
 const BOMB_START := Vector2(55.0, -90.0)    # Труба дома
+const BOMB_GAP := 0.22                      # Между бомбами одного залпа (сек)
 const ROYAL_SIZE := 1.3                     # Во сколько раз логово больше обычного дома
+const HOUSE_SCALE := Vector2(1.2294371, 1.0707285)  # размер картинки в сцене
 const HOUSE_BOTTOM := 143.0                 # От центра дома до земли
 
 var diamond_coin_count: int =5
@@ -36,8 +37,10 @@ var gold_coin_count: int = 30
 var current_health: int
 var player_in_zone: bool = false
 var _half_of_life: int
-var _halt: bool = false
+var _bombs_left: int = 0   # ещё не вылетели из этого залпа
 var is_destroyed: bool = false
+var _recoil: Tween
+var heart_found: bool = false  # герой нашёл, куда бить: теперь можно показывать дорогу (guide.gd)
 var _since_damage: float = 0.0
 var _regen_pool: float = 0.0  # накопленные доли HP
 
@@ -45,7 +48,6 @@ func _ready() -> void:
 	add_to_group("monster_houses")
 	_half_of_life = home_hearth/2
 	light.add_to_group("entity_lights")
-	timer_bomb.wait_time = bomb_period_max
 	skeleton_timer.wait_time = skeleton_spawn_interval
 	skeleton_timer.autostart = true
 	current_health       = home_hearth
@@ -84,7 +86,6 @@ func _dress_as_lair() -> void:
 	house.scale *= ROYAL_SIZE
 	house.position.y -= HOUSE_BOTTOM * (ROYAL_SIZE - 1.0)
 	house.add_child(LairDecor.new())
-	timer_bomb.wait_time = royal_bomb_period
 
 # Герой перестал бить дерево — дом медленно лечится
 func _process(delta: float) -> void:
@@ -125,6 +126,7 @@ func _on_hurt_box_area_entered(area: Area2D) -> void:
 func take_damage(amount: int) -> void:
 	if is_destroyed or dormant:
 		return
+	heart_found = true
 	_since_damage = 0.0
 	_regen_pool = 0.0
 	current_health -=  amount
@@ -136,24 +138,68 @@ func take_damage(amount: int) -> void:
 
 	_update_zone_visuals()
 	damage_text.text = str(current_health)
+	var heart: Vector2 = $AtackDirection/DamageBox/HurtBox.global_position
+	Juice.number(heart + Vector2(0, -50), amount)
+	Juice.spray(heart, Spray.WOOD, 10, Vector2(-Juice.away_from_hero(heart), -0.7))
 
 	if current_health <= 0:
 		Sounds.play("Дом_рушится", global_position, 0.0)
+		Juice.slow(0.3, 0.5)
+		Juice.explosion(heart, 1.0, Color(0.4, 1.0, 0.5))
+		Juice.spray(heart, Spray.WOOD, 60, Vector2.UP)
 		_on_destroyed()
 	else:
 		Sounds.play("Дом_ранен", Signals.player.global_position)  # бьют дерево, а не дом
 
-func _launch_bomb() -> void:
+# Чем ближе дом к гибели, тем чаще и гуще он плюётся: залп из одной, двух, а под конец трёх бомб
+func _volley_size() -> int:
+	var left := float(current_health) / home_hearth
+	return 3 if left < 0.3 else (2 if left < 0.65 else 1)
+
+func _bomb_pause() -> float:
+	var left := clampf(float(current_health) / home_hearth, 0.0, 1.0)
+	return (royal_bomb_period if royal else bomb_period) * lerpf(bomb_hurry, 1.0, left) * randf_range(0.85, 1.15)
+
+func _launch_volley() -> void:
+	_bombs_left = _volley_size()
+	_launch_bomb(true)
+	while _bombs_left > 0:
+		await get_tree().create_timer(BOMB_GAP, false).timeout
+		if not is_inside_tree() or is_destroyed or not player_in_zone:
+			_bombs_left = 0
+			return
+		_launch_bomb(false)
+
+func _chimney() -> Vector2:
+	var at := global_position + BOMB_START
+	return at + Vector2(BOMB_START.x, BOMB_START.y - HOUSE_BOTTOM) * (ROYAL_SIZE - 1.0) if royal else at
+
+# Первая бомба залпа летит к герою, остальные — вразброс вокруг него
+func _launch_bomb(aimed: bool) -> void:
+	_bombs_left -= 1
 	var bomb = preload("res://Building/monstr_bullet.tscn").instantiate()
 	get_parent().add_child(bomb)
-	# старт (труба)
-	bomb.global_position = global_position + BOMB_START
+	var from := _chimney()
+	bomb.global_position = from
 	if royal:
-		bomb.global_position += Vector2(BOMB_START.x, BOMB_START.y - HOUSE_BOTTOM) * (ROYAL_SIZE - 1.0)
 		bomb.spiders = royal_spiders
-	Sounds.play("Бомба_выстрел", bomb.global_position)
-	_halt = current_health < _half_of_life
-	bomb.spawn(_halt)
+	var x: float = Signals.player.global_position.x
+	x += randf_range(-70.0, 70.0) if aimed else randf_range(0.45, 1.0) * bomb_spread * [-1.0, 1.0].pick_random()
+	bomb.spawn(current_health < _half_of_life, x)
+	Sounds.play("Бомба_выстрел", from)
+	_puff(from)
+
+# Дом отдаёт назад, из трубы летят искры и дым
+func _puff(from: Vector2) -> void:
+	Juice.spray(from, Spray.EMBERS, 10, Vector2.UP, Color(0.4, 1.0, 0.5))
+	Juice.spray(from, Spray.DUST, 8, Vector2.UP)
+	Juice.shake_at(from, 0.18)
+	var house := $AnimatedSprite2D
+	var size: float = ROYAL_SIZE if royal else 1.0
+	if _recoil:
+		_recoil.kill()
+	_recoil = create_tween().set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	_recoil.tween_property(house, "scale", HOUSE_SCALE * size, 0.6).from(HOUSE_SCALE * size * Vector2(1.05, 0.94))
 
 func _update_zone_visuals() -> void:
 	var show_runtime_vfx := player_in_zone and current_health < home_hearth
@@ -168,26 +214,43 @@ func _update_zone_visuals() -> void:
 	if show_runtime_vfx:
 		animation_player.play("default")
 		if timer_bomb.is_stopped():  # <- добавить эту проверку
-			timer_bomb.start()
+			timer_bomb.start(_bomb_pause())
 	else:
 		timer_bomb.stop()
 		animation_player.stop()
 		damage_particles.emitting = false
 
+# Дом уже побеждён (так и запишется в сохранение), но падает красиво: награда вылетает с последним взрывом
 func _on_destroyed() -> void:
-	# deferred: удар приходит посреди расчёта физики, новые тела в этот момент добавлять нельзя
-	Gold.spawn.call_deferred(get_parent(), global_position, gold_coin_count, 250.0, 600.0)
-	Diamond.spawn.call_deferred(get_parent(), global_position, diamond_coin_count, 200.0, 600.0)
-	collapse()
+	_stop_working()
+	var fall := HouseFall.new()
+	fall.house = self
+	fall.body = $AnimatedSprite2D
+	fall.tree = $Sprite2D
+	fall.heart = $AtackDirection/DamageBox/HurtBox.global_position
+	fall.chimney = _chimney()
+	fall.burst.connect(func():
+		Gold.spawn(get_parent(), global_position, gold_coin_count, 250.0, 600.0)
+		Diamond.spawn(get_parent(), global_position, diamond_coin_count, 200.0, 600.0)
+		_leave_ruins())
+	add_child.call_deferred(fall)  # удар приходит посреди расчёта физики, новые тела в этот момент добавлять нельзя
 	destroyed.emit(self)
 
-# Превращает дом в руины. Отдельно от _on_destroyed: при загрузке — без наград и босса
+## Сразу превращает дом в руины: при загрузке сохранения, без наград, взрывов и босса
 func collapse() -> void:
+	_stop_working()
+	_leave_ruins()
+
+func _stop_working() -> void:
 	is_destroyed = true
 	set_process(false)
 	skeleton_timer.stop()
 	player_in_zone = false
+	if _recoil:
+		_recoil.kill()
 	_update_zone_visuals()
+
+func _leave_ruins() -> void:
 	var crash = HOME_CRASH_SCENE.instantiate()
 	crash.add_to_group("house_ruins")
 	crash.position = position  # точное совпадение позиции
@@ -198,7 +261,8 @@ func collapse() -> void:
 
 func _on_timer_bomb_timeout() -> void:
 	if player_in_zone:
-		_launch_bomb()
+		_launch_volley()
+		timer_bomb.start(_bomb_pause())
 
 func _on_skeleton_timer_timeout() -> void:
 	if Global.sceleton_count > skeleton_spawn_limit:

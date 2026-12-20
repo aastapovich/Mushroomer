@@ -1,6 +1,6 @@
 extends Node2D
 
-const SAVE_PATH := "user://savegame.cfg"
+signal saved(path: String)
 
 @onready var open_button: Button = $"../UI/PauseMenu/Background/Container/OpenButton"
 @onready var save_button: Button = $"../UI/PauseMenu/Background/Container/SaveButton"
@@ -13,6 +13,7 @@ const SAVE_PATH := "user://savegame.cfg"
 @onready var _shop   = $"../House/Shop"
 
 const HOUSE_SCENE := preload("res://Building/monster_hous.tscn")
+const OLD_SHOP_BONUS := 600  # раньше лавка сразу имела 1000, а не 400: в старых сохранениях так и останется
 var loading: bool = false  # сцена запущена, чтобы загрузить сохранение
 var _house_setup := {}  # исходные параметры домов, чтобы восстановить разрушенный
 
@@ -26,17 +27,22 @@ func _ready() -> void:
 	for house in [_house1, _house2]:
 		_house_setup[house.name] = {"position": house.position, "home_hearth": house.home_hearth, "royal": house.royal}
 
-# Загружаем в свежую сцену: без врагов, волны и времени суток из прежней игры
 func _on_open_pressed() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
-		return
-	Global.load_on_start = true
-	get_tree().paused = false
-	get_tree().reload_current_scene()
+	LoadScreen.open($"../UI/PauseMenu", $"../UI/PauseMenu/Background/Container", open_button)
 
-func _save_game() -> void:
+## Каждое утро — в свой файл, ручное сохранение не трогаем
+func save_morning() -> void:
+	if _save_game(Saves.morning_path(_game.current_day, Global.level)):
+		_hud.hint("Игра сохранена")
+
+## Король вышел: проиграл ему — начинай прямо с боя
+func save_king() -> void:
+	if _save_game(Saves.KING):
+		_hud.hint("Игра сохранена")
+
+func _save_game(path: String = Saves.MANUAL) -> bool:
 	if not _player.alive or _player.state == _player.DEATH:
-		return  # герой уже погибает: такое сохранение нельзя было бы продолжить
+		return false  # герой уже погибает: такое сохранение нельзя было бы продолжить
 	var cfg := ConfigFile.new()
 
 	cfg.set_value("player", "health",  _player.health)
@@ -60,18 +66,33 @@ func _save_game() -> void:
 	cfg.set_value("trade", "upgrades", _game.upgrades)
 	cfg.set_value("world", "day",      _game.current_day)
 	cfg.set_value("world", "story",    _game.story_stage)
+	cfg.set_value("world", "level",    Global.level)
+	cfg.set_value("world", "time",     Time.get_unix_time_from_system())
 
 	cfg.set_value("houses", "house1",  _house_health(_house1))
 	cfg.set_value("houses", "house2",  _house_health(_house2))
+	cfg.set_value("houses", "found1",  _heart_found(_house1))
+	cfg.set_value("houses", "found2",  _heart_found(_house2))
 	cfg.set_value("houses", "shop",    _shop.health)
+	cfg.set_value("houses", "shop_bonus", _game.shop_bonus)
 
 	var king = _game.king
 	var king_alive: bool = is_instance_valid(king) and king.alive
 	cfg.set_value("boss", "state",     _game.boss_state)
+	if is_instance_valid(king) and not king.alive:  # Король как раз падает: войско вырвется сразу после загрузки
+		cfg.set_value("boss", "state", _game.Boss.LAST_STAND)
 	cfg.set_value("boss", "health",    king.health if king_alive else 0)
-	cfg.set_value("boss", "pos_x",     king.position.x if king_alive else _house_setup["MonsterHouse2"]["position"].x)
+	cfg.set_value("boss", "pos_x",     _house_setup["MonsterHouse2"]["position"].x)
+	if is_instance_valid(king):
+		cfg.set_value("boss", "pos_x", king.position.x)
+	elif is_instance_valid(_game.horde):
+		cfg.set_value("boss", "pos_x", _game.horde.grave_x)
+		cfg.set_value("boss", "horde", Vector2i(_game.horde.skeletons_left(), _game.horde.spiders_left()))
 
-	cfg.save(SAVE_PATH)
+	if cfg.save(path) != OK:
+		return false
+	saved.emit(path)
+	return true
 
 # Разрушенный дом удалён из сцены — его здоровье 0
 func _house_health(house) -> int:
@@ -79,8 +100,11 @@ func _house_health(house) -> int:
 		return 0
 	return house.current_health
 
+func _heart_found(house) -> bool:
+	return is_instance_valid(house) and house.heart_found
+
 # Приводит дом к сохранённому здоровью: рушит целый или отстраивает разрушенный
-func _restore_house(house, house_name: String, saved_health: int):
+func _restore_house(house, house_name: String, saved_health: int, found: bool):
 	var standing: bool = is_instance_valid(house) and not house.is_destroyed
 	if saved_health <= 0:
 		if standing:
@@ -98,16 +122,19 @@ func _restore_house(house, house_name: String, saved_health: int):
 		_shop.get_parent().add_child(house)
 		_game.register_house(house)
 	house.current_health = mini(saved_health, house.home_hearth)
+	# В старых сохранениях отметки нет: раненый дом — значит, сердце уже находили
+	house.heart_found = found or house.current_health < house.home_hearth
 	house._update_zone_visuals()
 	return house
 
 
 func _load_game() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) != OK:
+	if cfg.load(Saves.chosen) != OK:
 		return
 
 	# --- Улучшения (раньше здоровья: они меняют максимумы) ---
+	_game.shop_bonus = cfg.get_value("houses", "shop_bonus", OLD_SHOP_BONUS)
 	_game.set_upgrades(cfg.get_value("trade", "upgrades", {}))
 
 	# --- Герой ---
@@ -145,13 +172,14 @@ func _load_game() -> void:
 
 	# --- Дома ---
 	_house1 = _restore_house(_house1, "MonsterHouse",
-		cfg.get_value("houses", "house1", _house_setup["MonsterHouse"]["home_hearth"]))
+		cfg.get_value("houses", "house1", _house_setup["MonsterHouse"]["home_hearth"]), cfg.get_value("houses", "found1", false))
 	_house2 = _restore_house(_house2, "MonsterHouse2",
-		cfg.get_value("houses", "house2", _house_setup["MonsterHouse2"]["home_hearth"]))
+		cfg.get_value("houses", "house2", _house_setup["MonsterHouse2"]["home_hearth"]), cfg.get_value("houses", "found2", false))
 
 	# --- Босс ---
 	_game.restore_boss(cfg.get_value("boss", "state", 0),
-		cfg.get_value("boss", "health", 0), cfg.get_value("boss", "pos_x", 0.0))
+		cfg.get_value("boss", "health", 0), cfg.get_value("boss", "pos_x", 0.0),
+		cfg.get_value("boss", "horde", Vector2i(-1, -1)))
 	# shop.health имеет setter → автоматически emit Signals.shop_health_progress → HUD обновится
 	var shop_health: int = cfg.get_value("houses", "shop", _shop.home_hearth)
 	# В старых сохранениях здоровье лавки могло уйти в минус — это не должно быть мгновенным поражением

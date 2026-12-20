@@ -25,10 +25,15 @@ Global="*uid://dq15lpyg2fkyr"
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/stretch/mode="canvas_items"
 
 [editor_plugins]
 
 enabled=PackedStringArray("res://addons/AS2P/plugin.cfg")
+
+[gui]
+
+theme/custom="res://UI/Wood/theme.tres"
 
 [input]
 
@@ -245,6 +250,6 @@ super_atack={
 
 [rendering]
 
-textures/vram_compression/import_etc2_astc=true
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true

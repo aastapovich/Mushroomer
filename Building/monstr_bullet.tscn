@@ -112,5 +112,4 @@ scale_amount_max = 3.0
 scale_amount_curve = SubResource("Curve_adj11")
 color_ramp = SubResource("Gradient_67rig")
 
-[connection signal="area_entered" from="HitBox" to="." method="_on_hit_box_area_entered"]
 [connection signal="timeout" from="TimerExplosion" to="." method="_on_timer_explosion_timeout"]

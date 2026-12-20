@@ -1,0 +1,5 @@
+RuslanDisplay-Regular.ttf — резные буквы: названия и кнопки.
+Kurale-Regular.ttf        — спокойные буквы: длинные тексты, цифры, подсказки.
+
+Оба шрифта с Google Fonts, лицензия SIL Open Font License 1.1 (https://openfontlicense.org):
+их можно бесплатно использовать и распространять вместе с игрой. Авторы указаны внутри файлов.

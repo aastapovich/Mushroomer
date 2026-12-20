@@ -15,17 +15,30 @@ enum {
 }
 const SPEED: float = 100.0
 const JUMP_VELOCITY: float = -400.0
+# С какой секунды удар можно сменить следующим: меч уже прошёл сквозь врага
+const COMBO_FROM := {"Atack": 0.4, "Atack1": 0.21}
+# Какая анимация завершает какое действие
+const ACTION_ANIMATION := {
+	ATTACK: "Atack", ATTACK1: "Atack1", ATTACK2: "Atack2",
+	ATTACK3: "Atack3", LASER: "Atack3", SLIDE: "Slide",
+}
+const POISON_SPEED: float = 0.4       # какая доля скорости остаётся у отравленного газом
+const PRESS_MEMORY: float = 0.2        # столько помнится нажатие, сделанное чуть раньше времени
+const SLIDE_DUST: float = 0.05         # как часто из-под подката летит пыль
 
 @export var max_health: int  = 100           ## Здоровье
 @export var max_lives: int = 5               ## Максимальное количество жизней
 @export var recovery_health: float = 0.2     ## Скорость восстановления здоровья 0.0 - 1.0
 @export var rebound: int = 100               ## Скорость отскока при получении урона
 @export var shop_recovery: float = 3.0       ## Во сколько раз быстрее лечится герой возле лавки
+@export var away_recovery: float = 0.5       ## Лечение вдали от лавки в первый день: доля от лечения возле неё
+@export var away_recovery_night: float = 0.05 ## Сколько к этой доле прибавляет каждая ночь (до 1.0)
 @export var hit_stun: float = 0.2            ## Сколько секунд герой не управляется после удара
 @export var diamond_cost: int = 1            ## Цена магического шара (алмазы)
 @export var laser_cost: int = 10             ## Цена магического лазера (звёзды ⭐)
 @export var laser_boss_damage: int = 150     ## Урон лазера боссу (скелеты гибнут сразу)
 @export var laser_radius: float = 600.0      ## Радиус действия лазера вокруг лавки
+@export var slide_power: float = 0.5         ## Какую долю здоровья скелета отнимает подкат (1.0 — всё)
 @export var magnet_time: float = 20.0        ## Сколько секунд работает магнит (автосбор монет)
 
 
@@ -35,6 +48,7 @@ const JUMP_VELOCITY: float = -400.0
 @onready var disable_hit_box = $AtackDirection/DamageBox/HitBox/CollisionHitBox
 @onready var light: Node2D = $Light
 @onready var hud: GameHUD = $"../../UI/HUD"
+@onready var rig: HeroRig = $AnimatedSprite2D/Rig
 
 var health: int		# Здоровье Героя
 var alive: bool = true	# Жизнь врага
@@ -44,7 +58,7 @@ var state: int = MOVE	# Машина состояний - движения и д
 var run_speed: int = 1	# Увеличение скорости при беге Героя
 var combo: bool = false	# Серия ударов при атаке
 var atack_cooldown: bool = true
-var freeze_atack: float = 0.5
+var freeze_atack: float = 0.3
 var damage_current: int = 10
 var add_health: float = 0.1
 var dir
@@ -55,8 +69,14 @@ var sword_bonus: int = 0           # прибавка к урону меча, п
 var life_fill: float = 0.0         # насколько наполнено сердечко новой жизни, 0..1
 var magnet_left: float = 0.0       # сколько секунд ещё работает магнит
 var near_shop: bool = false        # герой в зоне лавки (сообщает game.gd)
+var slide_number: int = 0          # который по счёту подкат: один подкат бьёт скелета один раз
 var _stun_left: float = 0.0        # остаток оглушения после удара
 var _atack_buffered: bool = false  # атаку нажали во время оглушения
+var _press_left: float = 0.0       # сколько ещё помнить нажатую атаку
+var _strike_queued: bool = false   # следующий удар серии уже нажат
+var _dust_left: float = 0.0
+var poison_left: float = 0.0       # сколько секунд ещё действует ядовитый газ
+var _bubble_left: float = 0.0
 
 func _ready() -> void:
 	_setup_laser_key()
@@ -65,6 +85,7 @@ func _ready() -> void:
 	light.add_to_group("entity_lights")
 	health = max_health
 	disable_hit_box.disabled = true
+	animation.animation_finished.connect(_on_animation_finished)
 	var sword_sounds := SwordSounds.new()
 	sword_sounds.animation = animation
 	add_child(sword_sounds)
@@ -82,14 +103,15 @@ func _physics_process(delta: float) -> void:
 		velocity += get_gravity() * delta
 
 	magnet_left = maxf(magnet_left - delta, 0.0)
+	_update_poison(delta)
 	if alive:
-		add_health += recovery_health/10 * (shop_recovery if near_shop else 1.0) # /10 для уменьшения скорости восстановления 
+		add_health += recovery_health/10 * shop_recovery * (1.0 if near_shop else _away_share()) # /10 для уменьшения скорости восстановления 
 		if add_health >= 5:
 			add_lives_health() # перерасчитываем жизни
 
 	match state:
 		MOVE:
-			move_state()
+			move_state(delta)
 		ATTACK:
 			atack_state()
 		ATTACK1:
@@ -101,7 +123,7 @@ func _physics_process(delta: float) -> void:
 		BLOCK:
 			block_state()
 		SLIDE:
-			slide_state()
+			slide_state(delta)
 		DAMAGE:
 			damage_state(delta)
 		DEATH:
@@ -113,6 +135,10 @@ func _physics_process(delta: float) -> void:
 		animation.play("Fall")
 		
 	move_and_slide()
+
+# Чем дольше герой живёт в лесу, тем лучше лечится сам: через десять ночей — как возле лавки
+func _away_share() -> float:
+	return minf(away_recovery + away_recovery_night * (Global.day - 1), 1.0)
 
 # Порция лечения. Пока герой ранен, она идёт в здоровье, а при 100% — наполняет
 # сердечко в HUD, как стакан. Полное сердечко = +1 жизнь, здоровье не тратится
@@ -153,11 +179,29 @@ func take_magnet() -> void:
 	magnet_left = magnet_time
 	hud.hint("Магнит: монетки летят к тебе %d сек 🧲" % roundi(magnet_time))
 
-func move_state():
+## Газ Короля или гриба: ноги не слушаются, но бить и закрываться корзиной можно
+func poison(time: float) -> void:
+	if not alive:
+		return
+	poison_left = maxf(poison_left, time)
+	hud.hint("Ядовитый газ! Ноги не слушаются ☠")
+	Juice.screen_flash(Juice.POISON, 0.15)
+
+func _update_poison(delta: float) -> void:
+	if poison_left <= 0.0:
+		return
+	poison_left = maxf(poison_left - delta, 0.0)
+	rig.modulate = Color(0.55, 1.0, 0.45) if poison_left > 0.0 else Color.WHITE
+	_bubble_left -= delta
+	if _bubble_left <= 0.0:
+		_bubble_left = 0.12
+		Juice.spray(global_position + Vector2(randf_range(-12.0, 12.0), 15.0), Spray.GOO, 1, Vector2.UP)
+
+func move_state(delta: float):
 	var direction := Input.get_axis("left", "right")
 	if direction:
 		dir = direction
-		velocity.x = direction * SPEED * run_speed
+		velocity.x = direction * SPEED * run_speed * (POISON_SPEED if poison_left > 0.0 else 1.0)
 		if velocity.y == 0:
 			if run_speed == 2:
 				animation.play("Run")
@@ -179,7 +223,13 @@ func move_state():
 			state = BLOCK
 		else:
 			state = SLIDE
-	if (Input.is_action_just_pressed("atack") or _atack_buffered) and atack_cooldown:
+			slide_number += 1
+	_press_left -= delta
+	if Input.is_action_just_pressed("atack") or _atack_buffered:
+		_press_left = PRESS_MEMORY
+	if _press_left > 0.0 and atack_cooldown:
+		_press_left = 0.0
+		_strike_queued = false
 		state = ATTACK
 	_atack_buffered = false
 	if Input.is_action_just_pressed("super_atack") and atack_cooldown:
@@ -193,54 +243,57 @@ func move_state():
 func block_state():
 	velocity.x = 0
 	animation.play("Block")
-	# Не just_released: кнопку могли отпустить во время паузы, и щит залипал
+	# Не just_released: кнопку могли отпустить во время паузы, и защита залипала
 	if not Input.is_action_pressed("block"):
 		state = MOVE
 
-func slide_state():
+func slide_state(delta: float):
+	_dust_left -= delta
+	if _dust_left <= 0.0:
+		_dust_left = SLIDE_DUST
+		Juice.spray(global_position + Vector2(0, 26), Spray.DUST, 2, Vector2(-signf(velocity.x), -0.5))
 	animation.play("Slide")
-	await animation.animation_finished
-	_finish_state(SLIDE)
 
-# Возврат в MOVE, только если действие не прервали (например, ударом врага)
-func _finish_state(finished: int) -> bool:
-	if state != finished:
-		return false
+# Действие закончилось вместе со своей анимацией — возврат в MOVE.
+# Если его прервали (например, ударом врага), состояние уже другое и не меняется
+func _on_animation_finished(finished: StringName) -> void:
+	if ACTION_ANIMATION.get(state, "") != String(finished):
+		return
+	var sword := state in [ATTACK, ATTACK1, ATTACK2]
 	state = MOVE
-	return true
+	if sword:
+		atack_freeze()
+
+# Нажатие посреди взмаха не обрывает удар, а запоминается: следующий начнётся,
+# как только этот дойдёт до врага. Быстро жать «атаку» — значит бить полной серией
+func _next_strike(current: String, next: int) -> void:
+	if Input.is_action_just_pressed("atack"):
+		_strike_queued = true
+	if _strike_queued and animation.current_animation == current \
+			and animation.current_animation_position >= COMBO_FROM[current]:
+		_strike_queued = false
+		state = next
 
 func atack_state():
 	damage_current = 10
-	if Input.is_action_just_pressed("atack"):
-		state = ATTACK1
+	_next_strike("Atack", ATTACK1)
 	velocity.x = 0
 	animation.play("Atack")
-	await animation.animation_finished
-	if _finish_state(ATTACK):
-		atack_freeze()
 
 func atack_1_state():
 	damage_current = 20
-	if Input.is_action_just_pressed("atack"):
-		state = ATTACK2
+	_next_strike("Atack1", ATTACK2)
 	animation.play("Atack1")
-	await animation.animation_finished
-	if _finish_state(ATTACK1):
-		atack_freeze()
 
 func atack_2_state():
 	damage_current = 20
 	animation.play("Atack2")
-	await animation.animation_finished
-	if _finish_state(ATTACK2):
-		atack_freeze()
 
 func atack_3_state():
 	velocity.x = 0
 	damage_current = 30
-	animation.play("Atack3")
-	await animation.animation_finished
-	_finish_state(ATTACK3)
+	rig.throwing = true
+	animation.play("Atack3")  # выстрел — в bullet_damage(), его вызывает анимация
 
 # ─── Магический лазер ────────────────────────────────────────────────────────
 
@@ -288,9 +341,8 @@ func _laser_targets() -> Array:
 
 func laser_state():
 	velocity.x = 0
-	animation.play("Atack3")  # выстрел — в bullet_damage(), его вызывает анимация
-	await animation.animation_finished
-	_finish_state(LASER)
+	rig.throwing = false  # лазер зовут палкой, поднятой к луне
+	animation.play("Atack3")  # лазер — в bullet_damage(), его вызывает анимация
 
 func _fire_laser() -> void:
 	var targets := _laser_targets()
@@ -303,6 +355,9 @@ func _fire_laser() -> void:
 		laser_spare -= 1
 	notify_laser()
 	Sounds.play("Лазер", global_position, 0.0)
+	Juice.screen_flash(Juice.MOON, 0.3)
+	Juice.shake(1.0)
+	Juice.slow(0.3, 0.45)
 	MagicLaser.fire(get_parent(), Vector2(Signals.shop.global_position.x, global_position.y), laser_radius)
 	for sk in targets:
 		if sk.is_in_group("bosses"):
@@ -351,6 +406,7 @@ func death_state():
 	alive = false
 	velocity.x = 0
 	Sounds.ui("Герой_гибель")  # доиграет и в главном меню
+	Juice.slow(0.25, 0.9)
 	var tree = get_tree()
 	animation.play("Death")
 	await animation.animation_finished
@@ -362,14 +418,16 @@ func take_damage(enemy_damage: int, from_x: float = NAN) -> void:
 		return
 	# Если игрок блокирует или скользит, уменьшаем урон
 	if state == BLOCK:
-		Sounds.play("Щит", global_position)
+		Sounds.play("Корзина", global_position)
+		Juice.block(global_position, -1.0 if anim.flip_h else 1.0)
 		enemy_damage /= 5
 	elif state == SLIDE:
 		return
 	if enemy_damage <= 0:
-		return  # щит поглотил удар целиком
+		return  # корзина поглотила удар целиком
 
 	var blocked := state == BLOCK
+	var lives_before := lives
 	# Устанавливаем состояние урона
 	state = DAMAGE
 	damage_animation(from_x)
@@ -380,8 +438,8 @@ func take_damage(enemy_damage: int, from_x: float = NAN) -> void:
 		# Если остались жизни, восстанавливаем здоровье до максимума
 		if lives > 0:
 			lives -= 1 # Уменьшаем количество жизней
-			health = max_health
-			health -= remaining_damage
+			# Один удар забирает не больше одной жизни: новая начинается хотя бы с 1 HP
+			health = maxi(max_health - remaining_damage, 1)
 			Signals.player_died.emit(lives)
 			alive = true
 			state = MOVE
@@ -392,13 +450,17 @@ func take_damage(enemy_damage: int, from_x: float = NAN) -> void:
 	else:
 		# Если урона хватает для текущего здоровья
 		health -= enemy_damage
+	if not blocked:
+		Juice.hero_hurt(global_position, signf(velocity.x), enemy_damage, lives < lives_before)
+		Juice.flash(rig, Color(1.0, 0.85, 0.85))
+		Juice.squash(rig, signf(velocity.x))
 	if not blocked and state != DEATH:
 		Sounds.play("Герой_ранен", global_position)
 	# Отправляем сигнал о количестве здоровья
 	Signals.player_health_changed.emit(health)
 
 # Укус паучка: без оглушения и отскока, иначе стая обездвижит героя.
-# Щит и подкат защищают полностью
+# Корзина и подкат защищают полностью
 func take_sting(amount: int) -> void:
 	if not alive or state == BLOCK or state == SLIDE:
 		return
@@ -406,6 +468,8 @@ func take_sting(amount: int) -> void:
 		take_damage(amount)  # последняя капля — обычный путь: жизни, смерть
 		return
 	health -= amount
+	Juice.number(global_position + Vector2(0, -45), amount, Color(1.0, 0.3, 0.25))
+	Juice.shake(0.15)
 	modulate = Color(1.0, 0.5, 0.5)
 	create_tween().tween_property(self, "modulate", Color.WHITE, 0.15)
 	Signals.player_health_changed.emit(health)
@@ -416,13 +480,21 @@ func bullet_damage() -> void:
 		return
 	if not hud.try_spend_diamond(diamond_cost):
 		return
+	Sounds.play("Корзина_бросок", global_position)
 	Sounds.play("Магический_шар", global_position)
 	var bullet_dir := -1 if anim.flip_h else 1
-	Bullet.bullet_spawn(get_parent(), global_position, bullet_dir)
+	var from := Vector2(global_position.x, rig.to_global(HeroRig.AIM).y)  # на высоте корзины
+	Bullet.bullet_spawn(get_parent(), global_position, bullet_dir, from.y - global_position.y)
+	# Отдача выстрела
+	Juice.shake(0.35)
+	Juice.kick(Vector2(-bullet_dir * 12.0, 0.0))
+	Juice.squash(rig, -bullet_dir, 0.15)
+	Juice.spray(from + Vector2(bullet_dir * 62.0, 0.0), Spray.EMBERS, 26, Vector2(bullet_dir, -0.35))
 
 func _on_hit_box_area_entered(area: Area2D) -> void:
 	# area = Enemy HurtBox -> DamageBox -> AtackDirection -> Mushroom
 	var target = area.get_parent().get_parent().get_parent()
 	if target.has_method("take_damage"):
-		Sounds.play("Меч_попадание", area.global_position)
+		Juice.sword_hit(disable_hit_box.global_position.lerp(area.global_position, 0.5),
+			-1.0 if anim.flip_h else 1.0, maxi(state - ATTACK, 0) if state <= ATTACK2 else 0)
 		target.take_damage(damage_current + sword_bonus)

@@ -7,6 +7,7 @@ const FALL_Y := 900.0
 const EDGE := 5900.0
 const MAX_NODES := 4000
 
+var horde_skeletons := 0      # живых скелетов из войска Короля
 var g: Node                   # текущая игра (после перезапуска сцены — новая)
 var t := 0.0
 var broken := {}              # текст правила -> первое нарушение и сколько раз повторилось
@@ -96,11 +97,14 @@ func _check_hero(p: Node) -> void:
 	_rule("герой держит щит, хотя кнопка отпущена", p.state == p.BLOCK and not Input.is_action_pressed("block"), 0.5)
 	_rule("меч включён, хотя герой не бьёт", p.state in [p.MOVE, p.BLOCK] and not p.disable_hit_box.disabled, 0.3)
 	_rule("удар не перезаряжается", p.alive and not p.atack_cooldown, 2.0)
+	_rule("газ замедляет героя дольше 3 секунд", p.poison_left > 3.0, 0.0, str(p.poison_left))
+	_rule("газ прошёл, а герой зелёный", p.poison_left <= 0.0 and p.rig.modulate.r < 0.9, 0.2)
 	_rule("герой остался красным после удара", p.alive and p.modulate.g < 0.9, 1.5, str(p.modulate))
 
 func _check_mobs(p: Node) -> void:
 	var counted := 0
 	var siege := 0
+	horde_skeletons = 0
 	for sk in get_tree().get_nodes_in_group("skeletons"):
 		if sk.is_queued_for_deletion():
 			continue
@@ -111,6 +115,8 @@ func _check_mobs(p: Node) -> void:
 			counted += 1
 		if sk.died.is_connected(g._on_siege_skeleton_died):
 			siege += 1
+		if sk.died.get_connections().any(func(c): return c["callable"].get_object() is KingHorde):
+			horde_skeletons += 1
 		_rule("скелет провалился или ушёл за край мира", sk.global_position.y > FALL_Y or absf(sk.global_position.x) > EDGE, 0.5, about, id)
 		_rule("мёртвый скелет не исчезает", not sk.alive and (sk.visible or not sk.respawnable), 4.0, about, id)
 		_rule("мёртвый скелет стоит как живой", not sk.alive and sk.visible and sk.anim_flip.modulate.a > 0.5 and anim != "Death", 0.2, about, id)
@@ -125,14 +131,21 @@ func _check_mobs(p: Node) -> void:
 			continue
 		var about := "x=%d %s" % [m.global_position.x, m.State.keys()[m.state]]
 		_rule("гриб провалился или ушёл за край мира", m.global_position.y > FALL_Y or absf(m.global_position.x) > EDGE, 0.5, about, m.get_instance_id())
-		_rule("гриб застрял в одном действии", m.state in [m.State.ATTACK, m.State.DAMAGE, m.State.RECOVER, m.State.PATROL_TURN, m.State.DEATH], 6.0,
+		_rule("гриб застрял в одном действии", m.state in [m.State.ATTACK, m.State.DAMAGE, m.State.RECOVER, m.State.PATROL_TURN, m.State.DEATH, m.State.BLINK, m.State.GAS], 6.0,
 			about, m.get_instance_id() * 10 + m.state)
+		_rule("гриб знает приём раньше своего дня", (m.state == m.State.BLINK and g.current_day < m.blink_day) or (m.state == m.State.GAS and g.current_day < m.gas_day),
+			0.0, "%s, день %d" % [about, g.current_day], m.get_instance_id())
 
 func _check_story(hud: Node) -> void:
 	var king_alive: bool = is_instance_valid(g.king) and g.king.alive
+	var last_stand: bool = g.boss_state == g.Boss.LAST_STAND
 	var bar: bool = hud._boss_box != null and hud._boss_box.visible
-	_rule("полоса босса не соответствует боссу", bar != king_alive, 0.2, "полоса %s, Король %s" % [bar, king_alive])
-	_rule("Король должен прийти, но его нет", g.boss_state == g.Boss.ALIVE and not is_instance_valid(g.king), 4.0)
+	_rule("полоса босса не соответствует боссу", bar != (king_alive or last_stand), 0.2, "полоса %s, Король %s, войско %s" % [bar, king_alive, last_stand])
+	_rule("последний бой идёт, а войска нет", last_stand and not is_instance_valid(g.horde), 0.2)
+	if is_instance_valid(g.horde):
+		_rule("счётчик войска сбился", horde_skeletons + g.horde.skeletons_waiting() != g.horde.skeletons_left(), 0.2,
+			"живых %d, вылетят %d, в счётчике %d" % [horde_skeletons, g.horde.skeletons_waiting(), g.horde.skeletons_left()])
+	_rule("Король должен прийти, но его нет", g.boss_state == g.Boss.ALIVE and not is_instance_valid(g.king), 5.0)
 	_rule("Король жив, а игра считает иначе", king_alive and g.boss_state != g.Boss.ALIVE, 0.2)
 	if king_alive:
 		_rule("Король провалился или ушёл за край мира", g.king.global_position.y > FALL_Y or absf(g.king.global_position.x) > EDGE, 0.5, str(g.king.global_position))

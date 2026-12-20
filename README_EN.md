@@ -6,30 +6,39 @@ A 2D platformer built with **Godot 4.8** where the player defends a shop from wa
 
 ## Gameplay
 
-- The hero runs across the level, attacks with a sword and shoots a bow
+- The hero, a bearded mushroom picker in bast shoes, runs across the level, strikes with a stick, hides behind a wicker basket and hurls magic balls out of it
 - Enemies — mushrooms and skeletons — march toward the shop and attack it
 - Monster houses periodically spawn skeletons and launch bombs
-- Magic ball (`Q`) — costs 1 diamond
+- Magic ball (`Q`) — flung out of the basket like water from a bucket, costs 1 diamond
 - Magic laser (`E`) — a gift of the Moon Orb, unlocked when the first monster house falls. One charge per night; a shot costs 10 ⭐ and burns every skeleton near the shop
-- Trading at the shop (`F`): sword and repairs for gold, health and walls for bones, diamonds; tickets 🎫 (earned by repelling a siege) buy a spare laser charge or a life
+- Three difficulty levels, chosen before a new game
+- Slide (`S` while moving) takes half of a skeleton's health while the hero slips past; can be upgraded at the shop
+- Combat feedback (the `Juice/` folder): hit-stop and camera shake, sparks, damage numbers, skeletons bursting into bones, a hit streak counter. Shake and flash strength is in Settings → Бой (Combat), 0 turns it off
+- Three-hit combo: mash attack and every strike still lands
+- Trading at the shop (`F`): stick and repairs for gold (the stick also costs diamonds from day 4), health, walls and slide for bones, diamonds; tickets 🎫 (earned by repelling a siege) buy a spare laser charge or a life
+- The shop looks better with every rebuild: from a ramshackle thatched hut to a carved tower house with a golden rooster, six looks in all (`tools/shop/shop_levels.py`)
 - Defeat if the shop is destroyed
 - Night siege: every night a wave of skeletons marches on the shop from both edges of the map, growing each night
-- Guidance: current goal and time until night in the top left, arrows at the screen edges to the shop, monster houses and the King
+- After day 6 enemies grow stronger and more numerous at half the pace (`Globals/levels.gd`)
+- Autosave: every morning (the last three are kept) and right before the Skeleton King fight, separate from the manual save. Any of them can be loaded from the main menu, the pause menu or the defeat screen (`Globals/saves.gd`)
+- Guidance: current goal and time until night in the top left, arrows at the screen edges to the shop and the King. A monster house is marked only after the hero finds its weak spot
 - First-day tutorial; controls are listed in the main menu and the pause menu
+- All menus and messages are carved on wooden boards (`UI/Wood`; the art is drawn by `tools/menu/wood_generator.py`). Fonts: Ruslan Display and Kurale, OFL license
 - Collect gold and diamonds
 - Rare hearts dropped by enemies: red gives the hero a life, gold with a house repairs the shop
 - Magnet 🧲 — a rare drop: for 20 seconds coins and diamonds fly to the hero. The shop extends it up to 30 seconds
-- Hero health and lives system
+- Hero health and lives system. Health recovers fastest at the shop; away from it at half speed, plus 5% every night
 - Day/night cycle: moon and blue rays at night, a reddish sun and yellow rays by day
 
 ## Enemies
 
 | Enemy | Behavior |
 |-------|----------|
-| Mushroom | Patrols, chases and attacks the hero |
+| Mushroom | Patrols, chases and attacks the hero. From day 3 blinks behind his back, from day 6 does it more often and also releases slowing green gas |
 | Skeleton | Walks to the shop, attacks, retreats, repeats |
-| Monster House | Launches bombs and spawns skeleton guards. Its life is a green heart hidden in the nearby tree; left alone, the house slowly heals |
-| Skeleton King | Boss. Arrives once both houses are destroyed. Attacks the shop and the hero, summons guards, enrages at half health |
+| Monster House | Launches bombs and spawns skeleton guards. A stick cannot harm its walls: search carefully, its life is hidden somewhere near. Left alone, a wounded house slowly heals. The closer it is to falling, the thicker the volleys: one, two and finally three bombs. A circle on the ground marks each blast; damage fades towards its edge |
+| Skeleton King | Boss. Arrives once both houses are destroyed. Attacks the shop and the hero, enrages at half health. Punishes backstabbing with a stomp: a circular blow plus green gas that slows the hero for 2–3 seconds (block, slide or run out of the green circle). Every 10–15 seconds he leaps and lands on both feet, raising skeletons that hunt the hero |
+| The King's horde | The last stand. 40 skeletons and 30 spiders burst out of the fallen King along with the gold and diamonds, and a second grave opens on the other side of the shop. Spiders gnaw at the walls. Victory comes only when the horde is beaten and the shop still stands, so it is wiser to finish the King close to it |
 
 ## Sound and Music
 
@@ -54,6 +63,7 @@ Building/     — shop, monster house, projectile
 Collect/      — gold, diamond
 UI/           — HUD, main menu, pause menu
 Globals/      — global signals, global variables
+Juice/        — combat feedback: shake, hit-stop, sparks, debris, damage numbers
 BG/           — parallax background
 ```
 

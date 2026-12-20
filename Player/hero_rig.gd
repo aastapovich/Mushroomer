@@ -1,58 +1,70 @@
 class_name HeroRig
 extends Node2D
-## Герой из отдельных частей. Только внешний вид: позу берёт из того, что
-## играет AnimationPlayer, поэтому управление и урон не меняются.
+## Герой-грибник из отдельных частей: палка-ковырялка и корзина, которая и щит, и метатель
+## шаров. Только внешний вид: позу берёт из того, что играет AnimationPlayer, поэтому управление и урон не меняются.
 ## Висит под AnimatedSprite2D (тот прозрачен) и наследует его размер и окраску.
 
-const ART := "res://Assets/Player/HeroNew/%s.png"
-const PX := 0.25             # размер пикселя картинок: 4 px = 1 единица
+const ART := "res://Assets/Player/Peasant/%s.png"
+const PX := 0.125            # размер пикселя картинок: 8 px = 1 единица
 const GROUND := 26.0         # земля
-const HIP_Y := 12.2
-const TORSO := 10.0
-const LEG := 6.5
+const HIP_Y := 11.2
+const TORSO := 11.0
+const LEG := 7.0
 const ARM := 5.5
-const SOLE := 8.0 - LEG      # толщина подошвы
-const BLADE := 17.0
+const SOLE := 9.0 - LEG      # толщина подошвы
+const BLADE := 18.0
+const BASKET := 0.72         # корзина в руке меньше нарисованной, при защите вырастает
 
-# Точки крепления внутри картинок (те же числа, что в hero_generator.cs)
+# Точки крепления внутри картинок (те же числа, что в tools/hero/peasant_generator.py)
 const PIVOTS := {
-	"head": Vector2(17, 12), "eyes": Vector2(17, 12), "torso": Vector2(8, 13), "amulet": Vector2(6, 6),
-	"cloak": Vector2(15, 3), "arm": Vector2(5, 3), "forearm": Vector2(5, 3), "thigh": Vector2(5, 3),
-	"shin": Vector2(5, 3), "sword": Vector2(6, 6), "blade": Vector2(6, 6), "shield": Vector2(9, 9),
+	"head": Vector2(12, 17), "lids": Vector2(12, 17), "torso": Vector2(10, 14), "belt": Vector2(5, 2),
+	"arm": Vector2(6, 4), "forearm": Vector2(6, 3), "thigh": Vector2(6, 3), "shin": Vector2(6, 3), "foot": Vector2(4, 3),
+	"stick": Vector2(7, 7), "glow": Vector2(7, 7), "basket": Vector2(12, 3), "ball": Vector2(6, 6),
 }
 # Порядок рисования: от дальних частей к ближним
-const ORDER := ["cloak", "far_thigh:thigh", "far_shin:shin", "far_arm:arm", "far_forearm:forearm",
-	"near_thigh:thigh", "near_shin:shin", "torso", "amulet", "shield", "head", "eyes",
-	"sword", "blade", "near_arm:arm", "near_forearm:forearm"]
-const GLOWING := ["eyes", "amulet", "blade"]
+const ORDER := ["far_thigh:thigh", "far_shin:shin", "far_foot:foot", "far_arm:arm", "near_thigh:thigh", "near_shin:shin", "near_foot:foot",
+	"torso", "belt", "basket", "ball", "far_forearm:forearm", "head", "lids", "stick", "glow", "near_arm:arm", "near_forearm:forearm"]
 
 const REST_HAND := Vector2(5.5, 11.5)
-const REST_SWORD := -50.0
-# Удары: время, кисть, угол меча, выпад вперёд
+const REST_STICK := -50.0
+# Удары: время, кисть, угол палки, выпад вперёд
 const STRIKES := {
-	"Atack": [[0.0, REST_HAND, REST_SWORD, 0.0], [0.16, Vector2(-5, -2), -140.0, -1.5], [0.28, Vector2(-6, -3), -165.0, -2.0],
-		[0.35, Vector2(11, 3), -5.0, 3.0], [0.41, Vector2(9, 10), 40.0, 3.0], [0.6, REST_HAND, REST_SWORD, 0.0]],
+	"Atack": [[0.0, REST_HAND, REST_STICK, 0.0], [0.16, Vector2(-5, -2), -140.0, -1.5], [0.28, Vector2(-6, -3), -165.0, -2.0],
+		[0.35, Vector2(11, 3), -5.0, 3.0], [0.41, Vector2(9, 10), 40.0, 3.0], [0.6, REST_HAND, REST_STICK, 0.0]],
 	"Atack1": [[0.0, Vector2(9, 10), 40.0, 1.0], [0.08, Vector2(2, 13), 95.0, 0.0], [0.15, Vector2(11, 5), 0.0, 3.0],
-		[0.2, Vector2(8, -4), -70.0, 3.0], [0.3, REST_HAND, REST_SWORD, 0.0]],
-	"Atack2": [[0.0, REST_HAND, REST_SWORD, 0.0], [0.12, Vector2(-5, -4), -170.0, -2.0], [0.2, Vector2(-2, -6), -130.0, 0.0],
-		[0.27, Vector2(11, 2), 0.0, 5.0], [0.33, Vector2(8, 11), 60.0, 5.0], [0.55, Vector2(8, 11), 55.0, 4.0], [0.8, REST_HAND, REST_SWORD, 0.0]],
-	"Atack3": [[0.0, REST_HAND, REST_SWORD, 0.0], [0.3, Vector2(3, -6), -90.0, -1.0], [0.56, Vector2(2, -7), -98.0, -1.5],
-		[0.66, Vector2(11, 3), 0.0, 3.0], [0.9, Vector2(11, 3), 0.0, 3.0], [1.4, REST_HAND, REST_SWORD, 0.0]],
+		[0.2, Vector2(8, -4), -70.0, 3.0], [0.3, REST_HAND, REST_STICK, 0.0]],
+	"Atack2": [[0.0, REST_HAND, REST_STICK, 0.0], [0.12, Vector2(-5, -4), -170.0, -2.0], [0.2, Vector2(-2, -6), -130.0, 0.0],
+		[0.27, Vector2(11, 2), 0.0, 5.0], [0.33, Vector2(8, 11), 60.0, 5.0], [0.55, Vector2(8, 11), 55.0, 4.0], [0.8, REST_HAND, REST_STICK, 0.0]],
+	"Atack3": [[0.0, REST_HAND, REST_STICK, 0.0], [0.3, Vector2(3, -6), -90.0, -1.0], [0.56, Vector2(2, -7), -98.0, -1.5],
+		[0.66, Vector2(11, 3), 0.0, 3.0], [0.9, Vector2(11, 3), 0.0, 3.0], [1.4, REST_HAND, REST_STICK, 0.0]],
 }
+# Бросок шара из корзины, как воды из ведра: время, середина корзины, её поворот, рука с палкой, выпад вперёд
+const THROW := [[0.0, Vector2(7.5, 18.6), 0.0, REST_HAND, 0.0], [0.34, Vector2(-3, 17), 0.5, Vector2(-6, 8), -2.0],
+	[0.56, Vector2(-5, 16), 0.65, Vector2(-7, 6), -2.6], [0.66, Vector2(14, 6), 1.2, Vector2(-5, 11), 3.5],
+	[0.76, Vector2(17, 1.5), 1.8, Vector2(-6, 9), 4.0], [0.95, Vector2(16, 3.5), 1.6, Vector2(-5, 10), 3.0], [1.35, Vector2(7.5, 18.6), 0.0, REST_HAND, 0.0]]
+const RELEASE := 0.66                                  # шар вылетел (bullet_damage в анимации Atack3)
+const AIM := Vector2(20, 2)                            # откуда он вылетает
 const TRAIL_WINDOWS := {"Atack": [0.28, 0.46], "Atack1": [0.08, 0.25], "Atack2": [0.2, 0.38]}
 
 @export var sprite: AnimatedSprite2D
 @export var player: AnimationPlayer
 
 var phase: float = 0.0       # фаза шага
+var throwing: bool = true    # «Atack3» — бросок шара из корзины, а не лазер (сообщает player.gd)
+var squash := Vector2.ONE    # сплющивание от удара (Juice.squash)
 var _time: float = 0.0
 var _parts := {}
 var _anim: String = ""
 var _anim_time: float = 0.0
-var _trail := Polygon2D.new()  # светящийся след меча
-var _cloak_lift: float = 0.0
+var _since: float = 1.0      # сколько идёт новая анимация: руки переходят в неё плавно
+var _hands := [REST_HAND, REST_STICK, Vector2(7.5, 10)]  # кисть, угол палки и рука с корзиной сейчас
+var _hands_from := _hands
+var _trail := Polygon2D.new()  # след палки
+var _lift: float = 0.0       # насколько ветер относит пояс и корзину
+var _turn: float = 0.0       # поворот корзины: 0 — висит, -PI/2 — дном к врагу
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var glow := CanvasItemMaterial.new()
 	glow.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	for entry in ORDER:
@@ -63,25 +75,27 @@ func _ready() -> void:
 		part.centered = false
 		part.offset = -PIVOTS[art] / PX
 		part.scale = Vector2.ONE * PX
-		if art in GLOWING:
+		if art in ["glow", "ball"]:
 			part.material = glow
 		elif names[0].begins_with("far_"):
-			part.modulate = Color(0.6, 0.62, 0.68)  # дальние конечности темнее
+			part.modulate = Color(0.7, 0.7, 0.75)  # дальние конечности темнее
 		add_child(part)
 		_parts[names[0]] = part
-	_trail.material = glow
 	add_child(_trail)
 
 func _process(delta: float) -> void:
 	_time += delta
+	_since += delta
 	var body := owner as CharacterBody2D
 	var speed := absf(body.velocity.x) / absf(sprite.global_scale.x) if body else 0.0
 	phase += speed * delta / (_stride() * 4.0) * TAU
 	var lift := clampf(speed * 0.008, 0.0, 0.7)
-	if body and not body.is_on_floor():
+	if body and not body.is_on_floor() and _anim != "Idle":
 		lift = 1.1
-	_cloak_lift = lerpf(_cloak_lift, lift, minf(delta * 8.0, 1.0))
-	scale.x = -1.0 if sprite.flip_h else 1.0
+	_lift = lerpf(_lift, lift, minf(delta * 8.0, 1.0))
+	scale = Vector2(-1.0 if sprite.flip_h else 1.0, 1.0) * squash
+	position.y = GROUND * (1.0 - squash.y)  # ноги остаются на земле
+	_turn = lerpf(_turn, -PI / 2.0 if _anim == "Block" else 0.0, minf(delta * 22.0, 1.0))
 	pose()
 
 # Половина шага
@@ -90,7 +104,10 @@ func _stride() -> float:
 
 func pose() -> void:
 	if player.is_playing():
-		_anim = player.current_animation
+		if _anim != player.current_animation:
+			_anim = player.current_animation
+			_since = 0.0
+			_hands_from = _hands
 		_anim_time = player.current_animation_position
 	var anim := _anim        # доигравшая анимация остаётся на последнем кадре
 	var t := _anim_time
@@ -99,12 +116,17 @@ func pose() -> void:
 	var lean := 0.04         # наклон туловища, + вперёд
 	var nod := breath * 0.03
 	var hand := REST_HAND + Vector2(0, breath * 0.4)
-	var sword := REST_SWORD
-	var shield := Vector2(7.5, 9.5 + breath * 0.3)
+	var stick := REST_STICK
+	var basket := Vector2(7.5, 10.0 + breath * 0.3)
 	var near_foot := Vector2(2.5, GROUND)
 	var far_foot := Vector2(-2.5, GROUND)
-	var blade_glow := 0.45 + breath * 0.1
+	var glow := 0.0           # свет вокруг палки: только когда герой колдует
 	var fall := 0.0
+	var loose := 0.0          # ступни не стоят на земле, а смотрят вдоль голени
+	var heave := 0.0          # 1.0 — корзиной размахнулись: рука держит её под дно, а не за дужку
+	var pail := Vector2.ZERO  # где при этом дужка
+	var size := BASKET
+	var shut := fmod(_time, 3.7) < 0.12  # моргает
 
 	match anim:
 		"Walk", "Run":
@@ -115,96 +137,132 @@ func pose() -> void:
 			lean = 0.3 if running else 0.1
 			nod = -lean * 0.5
 			var swing := sin(phase) * (4.0 if running else 2.5)
-			hand += Vector2(-swing, -2.0 if running else 0.0)
-			sword += swing * 3.0 - (25.0 if running else 0.0)
-			shield += Vector2(swing * 0.6 + (1.5 if running else 0.0), -1.0 if running else 0.0)
+			hand += Vector2(-swing, 0)
+			stick += swing * 3.0
+			if running:  # палка на плече
+				hand = Vector2(2.0 - swing * 0.5, 7.5)
+				stick = -146.0 + swing * 1.5
+			basket += Vector2(swing * 0.6 + (1.5 if running else 0.0), -1.0 if running else 0.0)
 		"Fall", "Jump":
 			hip.y -= 1.0
 			near_foot = Vector2(5, GROUND - 5.0)
 			far_foot = Vector2(-5, GROUND - 2.0)
 			hand = Vector2(-4, 1)
-			sword = -120.0
-			shield = Vector2(9, 5)
+			stick = -120.0
+			basket = Vector2(9, 5)
 			lean = 0.12
 		"Atack", "Atack1", "Atack2", "Atack3":
 			var key := _strike(anim, t)
 			var lunge: float = key[2]
 			hand = key[0]
-			sword = key[1]
+			stick = key[1]
 			hip += Vector2(lunge, absf(lunge) * 0.25)
 			lean = lunge * 0.06
 			nod = -lean * 0.6
 			near_foot.x += maxf(lunge, 0.0) * 1.5
 			far_foot.x -= maxf(lunge, 0.0) * 0.8
-			shield.x -= maxf(lunge, 0.0) * 1.8
-			blade_glow = 0.9
-			if anim == "Atack3":  # меч копит свет и выпускает шар
-				blade_glow = 0.6 + smoothstep(0.1, 0.6, t) * 1.2 - smoothstep(0.66, 1.1, t) * 1.3
+			basket.x -= maxf(lunge, 0.0) * 1.8
+			if anim == "Atack3" and throwing:
+				key = _between(THROW, t)
+				pail = key[0]
+				_turn = key[1]
+				hand = key[2]
+				stick = lerpf(REST_STICK, -150.0, smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(1.0, 1.35, t)))
+				heave = smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(1.1, 1.35, t))
+				size = lerpf(BASKET, 0.86, heave)
+				pail += Vector2(0, -12.0 * size).rotated(_turn)  # от середины к дужке
+				basket = pail.lerp(key[0] + Vector2(0, 3.0).rotated(_turn), heave)  # рука подхватывает дно
+				hip = Vector2(key[3], HIP_Y + breath * 0.2 + absf(key[3]) * 0.3)
+				lean = key[3] * 0.06
+				nod = -lean * 0.6
+				near_foot = Vector2(2.5 - maxf(key[3], 0.0) * 1.6, GROUND)
+				far_foot = Vector2(-2.5 + maxf(key[3], 0.0) * 2.8, GROUND)
+			elif anim == "Atack3":  # палка копит свет и выпускает шар
+				glow = smoothstep(0.05, 0.55, t) * 1.8 - smoothstep(0.66, 1.1, t) * 1.8
 		"Block":
 			hip.y += 2.2
 			lean = 0.16
-			shield = Vector2(8.5, 6.0)
+			basket = Vector2(6.5, 5.0)
 			hand = Vector2(-4, 10)
-			sword = -115.0
+			stick = -115.0
 			near_foot.x += 2.5
 			far_foot.x -= 2.5
 		"Slide":
 			var low := smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.65, 0.8, t))
-			hip += Vector2(-3.0, 8.5) * low
+			hip += Vector2(-3.0, 7.0) * low
 			lean = -0.75 * low
+			loose = low * 0.5
 			nod = 0.5 * low
 			near_foot = near_foot.lerp(Vector2(11, GROUND), low)
 			far_foot = far_foot.lerp(Vector2(5, GROUND), low)
 			hand = hand.lerp(Vector2(-10, 15), low)
-			sword = lerpf(sword, -165.0, low)
-			shield = shield.lerp(Vector2(4, 13), low)
+			stick = lerpf(stick, -165.0, low)
+			basket = basket.lerp(Vector2(4, 13), low)
 		"Damage":
 			var hit := smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.25, 0.4, t))
 			lean = -0.4 * hit
 			nod = -0.3 * hit
 			hip.x -= 2.0 * hit
 			hand += Vector2(-5, -7) * hit
-			sword -= 50.0 * hit
-			shield += Vector2(1, -5) * hit
+			shut = shut or hit > 0.3
+			stick -= 50.0 * hit
+			basket += Vector2(1, -5) * hit
 		"Death":
 			fall = smoothstep(0.1, 0.8, t)
-			hip = hip.lerp(Vector2(1, GROUND - 2.5), fall)
+			hip = hip.lerp(Vector2(1, GROUND - 5.0), fall)
 			lean = -1.5 * fall
+			loose = fall
 			nod = -0.1 * fall
 			near_foot = near_foot.lerp(Vector2(13, GROUND), fall)
 			far_foot = far_foot.lerp(Vector2(12, GROUND - 0.5), fall)
-			hand = hand.lerp(Vector2(-14, GROUND - 1.0), fall)
-			sword = lerpf(sword, -178.0, fall)
-			shield = shield.lerp(Vector2(13, GROUND - 5.0), fall)
-			blade_glow *= 1.0 - fall
+			hand = hand.lerp(Vector2(-14, GROUND - 2.0), fall)
+			stick = lerpf(stick, -178.0, fall)
+			basket = basket.lerp(Vector2(13, GROUND - 6.0), fall)
+			shut = fall > 0.5
+
+	var k := smoothstep(0.0, 0.08, _since)
+	hand = _hands_from[0].lerp(hand, k)
+	stick = lerpf(_hands_from[1], stick, k)
+	basket = _hands_from[2].lerp(basket, k)
+	_hands = [hand, stick, basket]
 
 	var up := Vector2.UP.rotated(lean)
 	var shoulder := hip + up * (TORSO - 1.6)
 	var head := hip + up * TORSO + up.rotated(nod) * 4.0 + Vector2(0.6, 0)
 	_bone("torso", hip, lean)
-	_bone("amulet", hip + Vector2(1.8, -7.4).rotated(lean), 0.0)
-	_parts["amulet"].scale = Vector2.ONE * PX * (1.0 + sin(_time * 3.0) * 0.15)
-	_parts["amulet"].modulate.a = 1.0 - fall * 0.7
+	_bone("belt", hip + Vector2(2.6, -0.3).rotated(lean), _lift * 0.9 + sin(_time * 3.2) * (0.05 + _lift * 0.15) - fall * 1.3)
 	_bone("head", head, lean * 0.4 + nod - fall * 0.5)
-	_bone("eyes", head, _parts["head"].rotation)
-	_parts["eyes"].modulate.a = 1.0 - smoothstep(0.6, 1.0, fall)
-	_bone("cloak", shoulder + up * 0.8, lean * 0.6 + _cloak_lift + sin(_time * 3.2) * (0.05 + _cloak_lift * 0.1))
-	_parts["cloak"].scale.y = PX * (1.0 - fall * 0.5)
+	_bone("lids", head, _parts["head"].rotation)
+	_parts["lids"].visible = shut
 	_limb("far_thigh", "far_shin", hip + Vector2(-1.2, 0), far_foot - Vector2(0, SOLE), LEG, -1.0)
 	_limb("near_thigh", "near_shin", hip + Vector2(1.2, 0), near_foot - Vector2(0, SOLE), LEG, -1.0)
-	_limb("far_arm", "far_forearm", shoulder + Vector2(1.5, 0), shield, ARM, 1.0)
+	_sole("far", loose)
+	_sole("near", loose)
+	_limb("far_arm", "far_forearm", shoulder + Vector2(1.5, 0), basket, ARM, 1.0)
 	_limb("near_arm", "near_forearm", shoulder + Vector2(-1.5, 0.3), hand, ARM, 1.0)
-	_bone("shield", shield, fall * 1.2)
-	# Меч в кисти, а не в заданной точке: рука может не дотянуться
-	var fore: Sprite2D = _parts["near_forearm"]
-	var grip := fore.position + Vector2(0, ARM + 0.6).rotated(fore.rotation)
-	_bone("sword", grip, deg_to_rad(sword))
-	_bone("blade", grip, deg_to_rad(sword))
-	var bright := maxf(blade_glow, 1.0)
-	_parts["blade"].modulate = Color(bright, bright, bright, clampf(blade_glow, 0.0, 1.0))
+	# Корзина висит на дужке и качается от шага, при защите прикрывает героя дном
+	var raised := clampf(-_turn / (PI / 2.0), 0.0, 1.0)
+	var held := _grip("far_forearm").lerp(pail, heave)
+	var angle := _turn - fall * 1.5 + (1.0 - maxf(raised, heave)) * (_lift * 0.35 + sin(_time * 3.0) * 0.04 + sin(phase) * _lift * 0.25)
+	size = lerpf(size, 0.95, raised)
+	_bone("basket", held, angle)
+	_parts["basket"].scale = Vector2.ONE * PX * size
+	# Шар разгорается над краем корзины, пока герой замахивается
+	_parts["ball"].visible = heave > 0.0 and t < RELEASE
+	_parts["ball"].scale = Vector2.ONE * PX * (0.3 + smoothstep(0.1, 0.55, t) * 0.9 + sin(_time * 40.0) * 0.07)
+	_bone("ball", held + Vector2(0, 2.5 * size).rotated(angle), 0.0)
+	var grip := _grip("near_forearm")
+	_bone("stick", grip, deg_to_rad(stick))
+	_bone("glow", grip, deg_to_rad(stick))
+	_parts["glow"].modulate = Color(1, 1, 1, clampf(glow, 0.0, 1.0))
 	_update_trail(anim, t)
 
-# След: веер между недавними положениями клинка, гаснет к хвосту
+# Где на самом деле кисть: рука может не дотянуться до заданной точки
+func _grip(forearm: String) -> Vector2:
+	var fore: Sprite2D = _parts[forearm]
+	return fore.position + Vector2(0, ARM + 0.4).rotated(fore.rotation)
+
+# След: веер между недавними положениями палки, гаснет к хвосту
 func _update_trail(anim: String, t: float) -> void:
 	var window: Array = TRAIL_WINDOWS.get(anim, [0.0, 0.0])
 	_trail.visible = t > window[0] and t < window[1]
@@ -222,8 +280,8 @@ func _update_trail(anim: String, t: float) -> void:
 		outer.append(key[0] + dir * BLADE)
 		inner.append(key[0] + dir * BLADE * 0.45)
 		var alpha := (1.0 - i / 9.0) * 0.75 * fade
-		outer_colors.append(Color(0.85, 0.97, 1.0, alpha))
-		inner_colors.append(Color(0.35, 0.8, 1.0, alpha * 0.25))
+		outer_colors.append(Color(1.0, 0.96, 0.82, alpha))
+		inner_colors.append(Color(0.95, 0.75, 0.4, alpha * 0.25))
 		if i < 9:
 			quads.append(PackedInt32Array([i, i + 1, i + 11, i + 10]))
 	_trail.polygon = outer + inner
@@ -233,16 +291,24 @@ func _update_trail(anim: String, t: float) -> void:
 func _step(p: float, running: bool) -> Vector2:
 	return Vector2(cos(p) * _stride(), GROUND - maxf(0.0, -sin(p)) * (6.0 if running else 3.0))
 
-# Кисть, угол меча и выпад в момент t
+# Кисть, угол палки и выпад в момент t
 func _strike(anim: String, t: float) -> Array:
-	var keys: Array = STRIKES[anim]
+	return _between(STRIKES[anim], t)
+
+# Плавный переход между ключами [время, значения...]
+func _between(keys: Array, t: float) -> Array:
 	for i in range(1, keys.size()):
 		if t <= keys[i][0]:
-			var a: Array = keys[i - 1]
-			var b: Array = keys[i]
-			var k := smoothstep(a[0], b[0], t)
-			return [a[1].lerp(b[1], k), lerpf(a[2], b[2], k), lerpf(a[3], b[3], k)]
+			var k := smoothstep(keys[i - 1][0], keys[i][0], t)
+			return range(1, keys[i].size()).map(func(n): return lerp(keys[i - 1][n], keys[i][n], k))
 	return keys[-1].slice(1)
+
+# Ступня на земле стоит ровно, в воздухе поворачивается вслед за голенью
+func _sole(side: String, loose: float) -> void:
+	var shin: Sprite2D = _parts[side + "_shin"]
+	var at := shin.position + Vector2(0, LEG).rotated(shin.rotation)
+	var lifted := clampf((GROUND - SOLE - at.y) / 5.0, 0.0, 0.8)
+	_bone(side + "_foot", at, shin.rotation * maxf(lifted, loose))
 
 func _bone(part: String, at: Vector2, angle: float) -> void:
 	_parts[part].position = at

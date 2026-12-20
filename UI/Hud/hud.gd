@@ -24,12 +24,14 @@ var bones_bank_count: int   = 0
 var skill_count: int        = 0
 var tokens_count: int       = 0
 var skeleton_kill_count: int = 0  # для отсчёта каждых 10 скелетов
-var _hint_label: Label
+var _hint_label: WoodLabel
 var _hint_tween: Tween
 var _boss_box: Control
 var _boss_bar: ProgressBar
 var _boss_trail: ProgressBar  # светлый след: сколько сняли последними ударами
 var _boss_value: Label
+var _boss_title: WoodLabel
+var _boss_mark: ColorRect
 var _boss_tween: Tween
 var _laser_label: Label
 var _magnet_row: HBoxContainer
@@ -41,6 +43,7 @@ var _heart_lives: int  # сколько жизней было: сердечко 
 
 func _ready() -> void:
 	_outline_labels()
+	health_bar.add_theme_stylebox_override("fill", _boss_style(Color(0.8, 0.16, 0.1)))
 	Signals.diamond_changed.connect(_on_diamond_changed)
 	Signals.gold_changed.connect(_on_gold_changed)
 	Signals.player_health_changed.connect(_on_health_changed)
@@ -51,6 +54,7 @@ func _ready() -> void:
 	Signals.mushroom_killed.connect(_on_mushroom_killed)
 	Signals.shop_health_progress.connect(_on_shop_hearth_changed)
 	Signals.boss_health_changed.connect(_on_boss_health_changed)
+	Signals.horde_changed.connect(_on_horde_changed)
 	Signals.laser_changed.connect(_on_laser_changed)
 	Signals.tokens_changed.connect(_on_tokens_changed)
 	healt_recarge()
@@ -153,6 +157,8 @@ func _on_laser_changed(unlocked: bool, charged: bool, spare: int) -> void:
 func _on_boss_health_changed(value: int, max_value: int) -> void:
 	if not _boss_box:
 		_build_boss_bar()
+	_boss_title.text = "👑 Король скелетов 👑"
+	_boss_mark.visible = true
 	var fresh := not _boss_box.visible
 	_boss_box.visible = value > 0
 	_boss_bar.max_value = max_value
@@ -167,6 +173,12 @@ func _on_boss_health_changed(value: int, max_value: int) -> void:
 	_boss_tween = create_tween()
 	_boss_tween.tween_interval(0.35)
 	_boss_tween.tween_property(_boss_trail, "value", value, 0.45)
+
+# Та же полоса после гибели Короля показывает, сколько его войска ещё живо
+func _on_horde_changed(left: int, total: int) -> void:
+	_on_boss_health_changed(left, total)
+	_boss_title.text = "💀 Войско Короля 💀"
+	_boss_mark.visible = false
 
 func _build_boss_bar() -> void:
 	_boss_box = Control.new()
@@ -187,6 +199,7 @@ func _build_boss_bar() -> void:
 	_boss_box.add_child(mark)
 	mark.position = Vector2(419, 3)
 	mark.size = Vector2(2, 28)
+	_boss_mark = mark
 	var frame := _boss_style(Color.TRANSPARENT)
 	frame.border_color = Color(0.78, 0.58, 0.22)
 	frame.set_border_width_all(3)
@@ -195,10 +208,13 @@ func _build_boss_bar() -> void:
 	border.add_theme_stylebox_override("panel", frame)
 	_boss_box.add_child(border)
 	border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var title := _add_boss_label(26, Color(1.0, 0.85, 0.45))
-	title.text = "👑 Король скелетов 👑"
-	title.offset_top = -38.0
-	title.offset_bottom = -36.0
+	var title := WoodLabel.new()
+	title.letter_size = 28
+	_boss_title = title
+	_boss_box.add_child(title)
+	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title.offset_top = -54.0
+	title.offset_bottom = -8.0
 	_boss_value = _add_boss_label(18, Color(1.0, 0.95, 0.9))
 
 func _boss_style(color: Color) -> StyleBoxFlat:
@@ -233,14 +249,14 @@ func _add_boss_label(font_size: int, color: Color) -> Label:
 ## Короткая подсказка под верхней строкой HUD
 func hint(text: String) -> void:
 	if not _hint_label:
-		_hint_label = Label.new()
-		_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_hint_label.add_theme_font_size_override("font_size", 28)
+		_hint_label = WoodLabel.new()
+		_hint_label.carved = false
+		_hint_label.on_board = true
+		_hint_label.tint = Wood.CREAM
+		_hint_label.letter_size = 27
 		add_child(_hint_label)
 		_hint_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-		_hint_label.position.y = 95.0
-	_hint_label.position.y = 130.0 if _boss_box and _boss_box.visible else 95.0  # не под полосой босса
+	_hint_label.position.y = 130.0 if _boss_box and _boss_box.visible else 85.0  # не под полосой босса
 	_hint_label.text = text
 	_hint_label.modulate.a = 1.0
 	if _hint_tween:

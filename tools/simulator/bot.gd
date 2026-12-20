@@ -11,7 +11,7 @@ const PROFILES := {
 		"early": 30.0, "raid_hp": 0.7, "shopping": 1.0, "magic": 0.9, "loot": 400.0, "slide": false},
 	"medium": {"reaction": 0.35, "jitter": 0.09, "miss": 0.2, "guard": 0.4, "watch": 12.0, "worry": 0.45,
 		"early": 0.0, "raid_hp": 0.5, "shopping": 0.5, "magic": 0.35, "loot": 220.0, "slide": false},
-	# Сильный игрок, который понял, что подкат убивает скелетов бесплатно
+	# Сильный игрок, который бьёт скелетов подкатом
 	"slider": {"reaction": 0.18, "jitter": 0.03, "miss": 0.04, "guard": 0.9, "watch": 1.0, "worry": 0.75,
 		"early": 30.0, "raid_hp": 0.7, "shopping": 1.0, "magic": 0.9, "loot": 400.0, "slide": true},
 }
@@ -40,6 +40,7 @@ var _release := {}            # действие -> когда отпустит�
 var _lock := 0.0              # до этого времени бот занят начатым действием
 var _block_from := -1.0
 var _block_to := -1.0
+var _gas_seen := {}           # раздувающийся гриб -> решил ли бот убегать
 var _judged := {}             # замахи врагов, по которым решение уже принято
 var _miss_now := 0.0
 var _miss_until := 0.0        # ошибка относится к одному замаху, потом игрок поправляется
@@ -78,6 +79,10 @@ func _ready() -> void:
 	seed(int(cfg["seed"]))
 	rng.seed = int(cfg["seed"]) * 7919
 	get_tree().node_added.connect(_strip_visuals)
+	Global.level = int(cfg.get("level", Levels.MEDIUM))
+	if cfg.has("load"):   # продолжить с сохранения: load=autosave_king.cfg
+		Saves.chosen = "user://" + str(cfg["load"])
+		Global.load_on_start = true
 	g = load("res://game.tscn").instantiate()
 	_apply_what_if()
 	get_tree().root.add_child.call_deferred(g)
@@ -96,17 +101,58 @@ func _ready() -> void:
 	for h in get_tree().get_nodes_in_group("monster_houses"):
 		h.destroyed.connect(func(house): _event("дом разрушен: %s" % house.name))
 	_new_minute()
+	if cfg.has("king_falls"):
+		_last_stand(float(cfg["king_falls"]))
+	if cfg.has("siege_house"):
+		_house_fight(g.get_node("House/" + str(cfg["siege_house"])))
+
+# Сразу бой у дома: siege_house=MonsterHouse — герой стоит рядом, прогон кончается, когда дом падёт
+func _house_fight(house: Node2D) -> void:
+	var ups := int(cfg.get("ups", 1))
+	g.set_upgrades({"sword": ups, "vitality": ups, "walls": ups, "slide": ups})
+	shop.health = shop.max_value_health
+	p.health = p.max_health
+	Signals.player_health_changed.emit(p.health)
+	p.position.x = house.position.x - 700.0 * signf(house.position.x)
+	_raid_house = house
+	goal = "raid"
+	house.destroyed.connect(func(_h): _finish.call_deferred("дом пал"))
+
+# Сразу последний бой: king_falls=4000 — Король только что погиб в этом месте, герой рядом.
+# ups — уровень всех улучшений, к этому времени игрок их уже купил
+func _last_stand(x: float) -> void:
+	var ups := int(cfg.get("ups", 2))
+	g.set_upgrades({"sword": ups, "vitality": ups, "walls": ups, "slide": ups})
+	shop.health = shop.max_value_health
+	p.health = p.max_health
+	Signals.player_health_changed.emit(p.health)
+	p.unlock_laser()
+	hud.load_state({"gold": 0, "diamond": 0, "killed": 0, "bones_bank": 0, "skill": int(cfg.get("stars", 10)), "tokens": 0})
+	p.position.x = float(cfg.get("hero_x", x - 60.0 * signf(x)))
+	p.lives = int(cfg.get("lives", p.lives))
+	Signals.player_died.emit(p.lives)
+	g.boss_state = g.Boss.ALIVE
+	if cfg.has("king_hp"):   # весь финал: king_hp=0 — Король выходит с полным здоровьем
+		g._spawn_king(x, int(cfg["king_hp"]))
+		return
+	g._spawn_king(x, 1)
+	g.king.take_damage(1)
 
 # «А что если»: параметры игры, подменённые только на время прогона
 func _apply_what_if() -> void:
-	var game_keys := {"wave": "skeleton_wave_count", "growth": "skeleton_wave_growth", "wave_max": "skeleton_wave_max"}
+	var game_keys := {"wave": "skeleton_wave_count", "growth": "skeleton_wave_growth", "wave_max": "skeleton_wave_max", "shop_bonus": "shop_night_bonus"}
 	for key in game_keys:
 		if cfg.has(key):
 			g.set(game_keys[key], int(cfg[key]))
-	for key in ["first_house_day", "first_house_health", "lair_day", "lair_health", "start_day"]:
+	for key in ["first_house_day", "first_house_health", "lair_day", "lair_health", "start_day", "horde_skeletons", "horde_spiders", "horde_health", "horde_speed"]:
 		if cfg.has(key):
 			g.set(key, int(cfg[key]))
-	for key in ["difficulty_start", "difficulty_step", "wanderer_interval"]:
+	if cfg.has("bomb"):   # урон бомбы: в середине взрыва у целого дома
+		get_tree().node_added.connect(func(node):
+			if node.has_method("_release_spiders") and "bomb_damage_min" in node:
+				node.bomb_damage_min = int(cfg["bomb"])
+				node.bomb_damage_max = int(int(cfg["bomb"]) * 1.5))
+	for key in ["difficulty_start", "difficulty_step", "wanderer_interval", "horde_interval"]:
 		if cfg.has(key):
 			g.set(key, float(cfg[key]))
 	for house in [g.find_child("MonsterHouse"), g.find_child("MonsterHouse2")]:
@@ -135,6 +181,8 @@ func _physics_process(delta: float) -> void:
 		return
 	t += delta
 	_track(delta)
+	for bomb in _blown():
+		bomb.set_meta("old", true)
 	if cfg.has("trace"):
 		_trace()
 	if g.boss_state == g.Boss.DEFEATED:
@@ -149,6 +197,8 @@ func _physics_process(delta: float) -> void:
 			_release.erase(a)
 	_defend()
 	if _block_to > t and t >= _block_from:
+		return
+	if _flee_gas():
 		return
 	_continue_combo()
 	if t < _lock:
@@ -244,7 +294,7 @@ func _choose_goal() -> void:
 		_shop_seen = float(shop.health) / shop.max_value_health
 		_night_known = _siege_on()
 	var hp: float = float(p.health) / p.max_health
-	var boss_alive: bool = g.boss_state == g.Boss.ALIVE
+	var boss_alive: bool = g.boss_state in [g.Boss.ALIVE, g.Boss.LAST_STAND]
 	var danger: bool = _night_known or _to_siege() < me["early"] or _shop_seen < me["worry"] or boss_alive
 	if danger:
 		goal = "guard"
@@ -417,6 +467,8 @@ func _defend() -> void:
 	var king := _king()
 	if king and king.state == king.State.ATTACK and king._state_time < 0.1 and absf(_dx(king)) < 150.0:
 		_judge("king%d" % int(t * 2.0), 0.5, 0.2)
+	if king and king.state == king.State.STOMP and king._state_time < 0.1 and absf(_dx(king)) < king.stomp_radius:
+		_judge("stomp%d" % int(t), king.STOMP_TIME, 0.2)
 	for m in _mushrooms(75.0):
 		if m.state == m.State.ATTACK and m.animation.current_animation_position < 0.3:
 			_judge("m%s%d" % [m.name, int(t)], 0.7 - m.animation.current_animation_position, 0.15)
@@ -430,6 +482,21 @@ func _defend() -> void:
 		if bomb is CharacterBody2D and bomb.has_method("_explode") and bomb.sprite_on_off.visible \
 				and absf(_dx(bomb)) < 110.0 and absf(bomb.global_position.y - p.global_position.y) < 170.0:
 			_judge("b%d" % bomb.get_instance_id(), 0.2, 0.9)
+
+# Гриб раздувается — сейчас выпустит газ. Заметил — отбежал за круг; решение одно на каждый раз
+func _flee_gas() -> bool:
+	if p.state != p.MOVE:
+		return false
+	for m in _mushrooms(200.0):
+		if m.state != m.State.GAS or m._gassed:
+			_gas_seen.erase(m)
+			continue
+		if not _gas_seen.has(m):
+			_gas_seen[m] = rng.randf() <= me["guard"]
+		if _gas_seen[m] and m._state_time >= me["reaction"] and absf(_dx(m)) < m.gas_radius + 25.0:
+			_walk(-1 if _dx(m) > 0 else 1)
+			return true
+	return false
 
 func _judge(key: String, hit_in: float, hold: float) -> void:
 	if _judged.has(key):
@@ -486,7 +553,7 @@ func _try_trade(foe: Node2D) -> bool:
 	_next_trade = t + (25.0 if me["shopping"] >= 1.0 else 60.0)
 	if rng.randf() > me["shopping"]:
 		return false
-	var order := ["sword", "vitality", "walls", "magnet", "life", "charge", "diamond"]
+	var order := ["sword", "vitality", "walls", "slide", "magnet", "life", "charge", "diamond"]
 	if me["shopping"] < 1.0:
 		order.shuffle()
 	if float(shop.health) / shop.max_value_health < 0.6:
@@ -513,6 +580,13 @@ func _try_trade(foe: Node2D) -> bool:
 func _event(text: String) -> void:
 	s["events"].append([snappedf(t, 0.1), text])
 
+# Бомба, которая взорвалась в этом кадре; прежние помечает _mark_blasts
+func _fresh_blast() -> bool:
+	return _blown().any(func(b): return not b.has_meta("old"))
+
+func _blown() -> Array:
+	return g.get_node("House").get_children().filter(func(b): return b.has_method("_release_spiders") and not b.sprite_on_off.visible)
+
 func _note_hero_damage() -> void:
 	var now: int = p.health
 	var lost := _hp_last - now
@@ -533,9 +607,9 @@ func _note_hero_damage() -> void:
 	var king := _king()
 	if lost == 1:
 		by = "spider"
-	elif king and king.state == king.State.ATTACK and absf(_dx(king)) < 170.0 and lost in [35, 7]:
+	elif king and king.state in [king.State.ATTACK, king.State.STOMP] and absf(_dx(king)) < 190.0 and lost in [king.damage, king.damage / 5, king.stomp_damage, king.stomp_damage / 5]:
 		by = "king"
-	elif lost in [50, 80, 10, 16] and goal == "raid" and _at_tree():
+	elif _fresh_blast():
 		by = "bomb"
 	elif _mushrooms(90.0).any(func(m): return lost in [roundi(m.damage * Global.difficulty), roundi(m.damage * Global.difficulty) / 5]):
 		by = "mushroom"
@@ -602,6 +676,7 @@ func _finish(result: String) -> void:
 		s["king_hp"] = g.king.health
 	for h in get_tree().get_nodes_in_group("monster_houses"):
 		s["hp_" + h.name] = h.current_health
+	s["boss"] = g.boss_state
 	s["broken"] = rules.broken
 	print("RESULT " + JSON.stringify(s))
 	get_tree().quit()

@@ -7,6 +7,7 @@ signal closed
 
 var pages: Array = []
 var _page: int = 0
+var _title: WoodLabel
 var _body: VBoxContainer
 var _button: Button
 var _tween: Tween
@@ -24,25 +25,17 @@ static func open(parent: Node, menu: Node, button: Control, menu_pages: Array) -
 func _ready() -> void:
 	layer = 11
 	process_mode = Node.PROCESS_MODE_ALWAYS  # работает на паузе
-	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.04, 0.07, 0.88)
-	add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 28)
-	center.add_child(box)
+	var box := Wood.screen(self, "", 22, Color(0.02, 0.04, 0.07, 0.8))
+	_title = box.get_node("Title")
+	_title.max_width = 760.0
+	var paper := WoodPaper.new()
+	paper.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(paper)
 	_body = VBoxContainer.new()
-	_body.add_theme_constant_override("separation", 18)
-	box.add_child(_body)
-	_button = Button.new()
-	_button.custom_minimum_size = Vector2(320, 50)
-	_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_button.add_theme_font_size_override("font_size", 22)
+	_body.add_theme_constant_override("separation", 14)
+	paper.add_child(_body)
+	_button = Wood.button(box, "Дальше", 30, Vector2(240, 50))
 	_button.pressed.connect(next)
-	box.add_child(_button)
 	_show_page()
 
 func _input(event: InputEvent) -> void:
@@ -68,9 +61,9 @@ func _show_page() -> void:
 		_body.remove_child(child)
 		child.queue_free()
 	var page: Dictionary = pages[_page]
-	_add_label(page["title"], 46, Color(1.0, 0.85, 0.4))
+	_title.text = page["title"]
 	if page["text"] != "":
-		_add_label(page["text"], 23, Color(0.88, 0.92, 0.95))
+		Wood.text(_body, page["text"], 24, Wood.INK)
 	if page.has("keys"):
 		_add_keys(page["keys"])
 	if page.get("link", "") != "":
@@ -85,21 +78,13 @@ func _show_page() -> void:
 	_tween.tween_property(_body, "modulate:a", 1.0, 0.6)
 	_tween.tween_callback(_button.grab_focus)
 
-func _add_label(text: String, font_size: int, color: Color) -> void:
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	_body.add_child(label)
-
 func _add_link(url: String) -> void:
 	var link := LinkButton.new()
 	link.text = url.trim_prefix("https://")
 	link.uri = url
 	link.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	link.add_theme_font_size_override("font_size", 23)
-	link.add_theme_color_override("font_color", Color(0.45, 0.9, 1.0))
+	link.add_theme_color_override("font_color", Wood.RED_INK)
 	_body.add_child(link)
 
 func _add_keys(keys: Array) -> void:
@@ -111,10 +96,5 @@ func _add_keys(keys: Array) -> void:
 	_body.add_child(grid)
 	for pair in keys:
 		for i in 2:
-			var label := Label.new()
-			label.text = pair[i]
-			label.add_theme_font_size_override("font_size", 21)
-			label.add_theme_color_override("font_color", Color(0.45, 0.9, 1.0) if i == 0 else Color(0.85, 0.88, 0.9))
-			if i == 0:
-				label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			grid.add_child(label)
+			var label := Wood.text(grid, pair[i], 22, Wood.RED_INK if i == 0 else Wood.INK)
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if i == 0 else HORIZONTAL_ALIGNMENT_LEFT

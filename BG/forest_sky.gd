@@ -6,10 +6,9 @@ extends Node
 
 const SUN_COLOR := Color(0.92, 0.49, 0.33)
 const SUN_GLOW := Color(0.95, 0.4, 0.22, 0.42)
-# Путь солнца — в координатах экрана 1280x720, указан центр диска
+# Путь солнца — в координатах экрана (высота 720), указан центр диска
 const SUN_SIZE := 114.0                             # диаметр
-const SUN_FROM := Vector2(1280.0 + SUN_SIZE, 500)   # восходит справа, из-за края экрана
-const SUN_TO := Vector2(-SUN_SIZE, 500)             # садится слева, тоже за краем
+const SUN_EDGE := 500.0                             # высота, на которой восходит справа и садится слева, за краем экрана
 const SUN_TOP := 85.0                               # высота центра в полдень: меньше — выше
 const SKY_COLORS := [Color(0.20, 0.15, 0.25), Color(0.50, 0.27, 0.28), Color(0.93, 0.62, 0.38)]  # сверху вниз
 const SKY_ALPHA := 0.8
@@ -76,7 +75,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_day_time += delta
 	var path := clampf(_day_time / _day_length, 0.0, 1.0)
-	_sun.position = SUN_FROM.lerp(SUN_TO, path) - Vector2(0.0, sin(path * PI) * (SUN_FROM.y - SUN_TOP))
+	var width := _sun.get_viewport_rect().size.x  # на широком экране путь длиннее
+	_sun.position.x = lerpf(width + SUN_SIZE, -SUN_SIZE, path)
+	_sun.position.y = SUN_EDGE - sin(path * PI) * (SUN_EDGE - SUN_TOP)
 
 ## length — сколько длится одна часть суток: день — это утро, день и вечер
 func morning(length: float) -> void:

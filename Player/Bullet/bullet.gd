@@ -24,6 +24,12 @@ func _physics_process(_delta: float) -> void:
 			bullet_out()
 	move_and_slide()
 
+func _drop_from(height: float) -> void:
+	var tween := create_tween().set_parallel(true)
+	for part in get_children():
+		if part is Node2D and part.name not in ["HitArea", "CollisionShape2D"]:
+			tween.tween_property(part, "position:y", part.position.y, 0.22).from(part.position.y + height).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+
 func bullet_out() -> void:
 	set_physics_process(false)
 	var tween = create_tween().set_parallel(true)
@@ -31,7 +37,9 @@ func bullet_out() -> void:
 	tween.tween_property(self, "scale", Vector2.ZERO, 0.4)
 	tween.chain().tween_callback(queue_free)
 
-static func bullet_spawn(parent: Node, pos: Vector2, direction: int) -> void:
+## from_y — насколько выше вылетает рисунок шара (из корзины). Сам шар летит низко, чтобы
+## не проскочить над пауком или грибом, стоящим вплотную
+static func bullet_spawn(parent: Node, pos: Vector2, direction: int, from_y: float = 0.0) -> void:
 	if not is_instance_valid(parent) or not parent.is_inside_tree():
 		return
 	var scene: PackedScene = load("res://Player/Bullet/bullet.tscn")
@@ -41,10 +49,12 @@ static func bullet_spawn(parent: Node, pos: Vector2, direction: int) -> void:
 	var spawn_pos = pos + Vector2(direction * 40.0, 0.0)
 	bullet.global_position = spawn_pos
 	bullet._start_x = spawn_pos.x
+	bullet._drop_from(from_y)
 
 func _on_hit_area_area_entered(area: Area2D) -> void:
 	if not is_inside_tree():
 		return
 	var target = area.get_parent().get_parent().get_parent()
 	if is_instance_valid(target) and target.has_method("take_damage"):
+		Juice.explosion(global_position, 0.6)
 		target.take_damage(bullet_damage_amount)

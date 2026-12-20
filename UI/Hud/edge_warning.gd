@@ -13,16 +13,15 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modulate.a = 0.0
-	_add_label(TEXT, 44, GOLD, 250.0)
-	_add_label(SUBTEXT, 24, Color(0.85, 0.9, 0.95), 312.0)
+	_add_label(TEXT, 60, Wood.GOLD, 240.0)
+	_add_label(SUBTEXT, 26, Wood.CREAM, 316.0)
 
 func _add_label(text: String, font_size: int, color: Color, y: float) -> void:
-	var label := Label.new()
+	var label := WoodLabel.new()
 	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
+	label.carved = font_size > 30  # мелкое — спокойными буквами
+	label.letter_size = font_size
+	label.tint = color
 	add_child(label)
 	label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	label.position.y = y

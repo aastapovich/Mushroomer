@@ -12,6 +12,7 @@ signal mushroom_killed
 signal tokens_changed(value: int)
 signal laser_changed(unlocked: bool, charged: bool, spare: int)
 signal boss_health_changed(value: int, max_value: int)
+signal horde_changed(left: int, total: int)
 
 var player = null
 var shop = null

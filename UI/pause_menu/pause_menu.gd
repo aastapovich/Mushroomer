@@ -11,8 +11,20 @@ signal quit_pressed
 func _ready():
 	# Устанавливаем режим обработки - работает даже на паузе
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_show_level()
 	# Устанавливаем фокус на кнопку "Продолжить"
 	$Background/Container/ResumeButton.grab_focus()
+
+# Выбранная сложность под словом «ПАУЗА»
+func _show_level() -> void:
+	var label := Wood.text($Background/Container/Spacer, "Сложность: " + Levels.now()["name"].to_lower(), 20)
+	label.add_theme_constant_override("outline_size", 8)
+	label.add_theme_color_override("font_outline_color", Wood.DARK)
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var sign := WoodSign.new()
+	sign.setup($Background/Container/Title, $Background/Container)
+	$Background.add_child(sign)
+	$Background.move_child(sign, 0)
 
 ## Esc на паузе возвращает в игру: game.gd сам стоит на паузе и клавишу не слышит.
 ## Первый Esc сюда не попадает: меню ещё скрыто. Открытые настройки забирают Esc себе.

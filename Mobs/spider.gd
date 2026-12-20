@@ -1,17 +1,27 @@
 class_name Spider
 extends CharacterBody2D
 ## Паучок из-под чихнувшего Короля: бежит к герою, кусает на 1 и погибает.
+## Паучки из павшего Короля (raider) бегут не к герою, а грызть лавку.
 ## Любой удар героя его убивает. Рисуется и собирается кодом, без картинок.
+
+signal died
 
 const DAMAGE := 1
 const BITE_DISTANCE := Vector2(16, 40)
 const LIFETIME := 10.0
 const FALL_LIMIT_Y := 900.0
+const SHOP_BITE := 3          # сколько здоровья лавки отгрызает за раз
+const SHOP_BITES := 10        # после стольких укусов выдыхается
 
 var alive: bool = true
+var raider: bool = false
 var _speed: float = randf_range(110.0, 160.0)
 var _age: float = 0.0
 var _run: float = randf() * TAU
+var _side: float = 1.0
+var _wall: float = randf_range(122.0, 162.0)  # где у лавки встанет: не все в одной точке
+var _bites: int = SHOP_BITES
+var _bite_left: float = 0.5
 var _rustle_left: float = randf_range(0.0, 0.5)  # до следующего шороха
 
 func _ready() -> void:
@@ -55,12 +65,15 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 	elif alive:
-		_chase()
+		if raider:
+			_raid(delta)
+		else:
+			_chase()
 		_rustle(delta)
 	_run += absf(velocity.x) * delta * 0.25
 	move_and_slide()
 	queue_redraw()
-	if alive and (_age > LIFETIME or position.y > FALL_LIMIT_Y):
+	if alive and ((_age > LIFETIME and not raider) or position.y > FALL_LIMIT_Y):
 		die()
 
 func _chase() -> void:
@@ -68,16 +81,42 @@ func _chase() -> void:
 	if not is_instance_valid(hero) or not hero.alive:
 		velocity.x = 0.0
 		return
-	var to_hero: Vector2 = hero.global_position - global_position
-	if absf(to_hero.x) <= BITE_DISTANCE.x and absf(to_hero.y) <= BITE_DISTANCE.y:
-		Sounds.play("Паук_укус", global_position)
-		hero.take_sting(DAMAGE)
-		die()
+	if not _bite_hero(hero):
+		_run_to(hero.global_position.x)
+
+# К лавке, а герой на пути — укусит и его
+func _raid(delta: float) -> void:
+	var hero = Signals.player
+	if is_instance_valid(hero) and hero.alive and _bite_hero(hero):
 		return
-	velocity.x = signf(to_hero.x) * _speed
+	var shop_x: float = Signals.shop.global_position.x
+	if absf(shop_x - global_position.x) > _wall:
+		_run_to(shop_x)
+		return
+	velocity.x = 0.0
+	_bite_left -= delta
+	if _bite_left <= 0.0:
+		_bite_left = randf_range(0.9, 1.4)
+		_bites -= 1
+		Signals.shop.nibble(SHOP_BITE, global_position.x)
+		if _bites == 0:
+			die()
+
+func _bite_hero(hero: Node2D) -> bool:
+	var to_hero := hero.global_position - global_position
+	if absf(to_hero.x) > BITE_DISTANCE.x or absf(to_hero.y) > BITE_DISTANCE.y:
+		return false
+	Sounds.play("Паук_укус", global_position)
+	hero.take_sting(DAMAGE)
+	die()
+	return true
+
+func _run_to(x: float) -> void:
+	_side = 1.0 if x >= global_position.x else -1.0
+	velocity.x = _side * _speed
 	for child in get_children():
 		if child is Polygon2D:
-			child.position.x = absf(child.position.x) * signf(velocity.x)
+			child.position.x = absf(child.position.x) * _side
 
 func _rustle(delta: float) -> void:
 	_rustle_left -= delta
@@ -88,12 +127,14 @@ func _rustle(delta: float) -> void:
 func take_damage(_amount: int) -> void:
 	if alive:
 		Sounds.play("Паук_гибель", global_position)
+		Juice.spray(global_position, Spray.GOO, 12, Vector2.UP)
 	die()
 
 func die() -> void:
 	if not alive:
 		return
 	alive = false
+	died.emit()
 	remove_from_group("spiders")
 	velocity = Vector2(0.0, -90.0)
 	var tween := create_tween()
@@ -103,7 +144,7 @@ func die() -> void:
 
 func _draw() -> void:
 	var ink := Color(0.04, 0.05, 0.06)
-	var side := 1.0 if velocity.x >= 0.0 else -1.0
+	var side := _side
 	for i in 4:
 		var swing := sin(_run + i * PI / 2.0) * 2.5
 		for dir in [-1.0, 1.0]:

@@ -5,17 +5,17 @@ extends PanelContainer
 
 const DONE_COLOR := Color(0.55, 1.0, 0.55)
 const DONE_TIME := 0.8     # сколько держится «готово»
-const TOP := 325.0         # высота на экране: между надписями и героем
+const TOP := 348.0         # высота на экране: между надписями и героем
 const PAUSE_TIME := 0.5    # отдых перед следующей подсказкой
 # По порядку. "shot" ждёт, пока появится алмаз
 const STEPS := {
 	"walk":  "A  D  или  ←  →  — идти",
 	"run":   "Держи Shift на ходу — бежать",
-	"atack": "Пробел — удар мечом, жми до трёх раз подряд",
-	"block": "Стоя держи S или ↓ — щит",
+	"atack": "Пробел — удар палкой, жми до трёх раз подряд",
+	"block": "Стоя держи S или ↓ — закрыться корзиной",
 	"slide": "На ходу нажми S или ↓ — подкат",
 	"trade": "Подойди к лавке и нажми F — торговать",
-	"shot":  "Q — магический шар, тратит 1 алмаз",
+	"shot":  "Q — бросить шар из корзины, тратит 1 алмаз",
 }
 
 var game: Node2D
@@ -26,20 +26,22 @@ var _walked: float = 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.03, 0.05, 0.09, 0.8)
-	style.border_color = Color(1.0, 0.85, 0.4, 0.7)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(10)
-	style.content_margin_left = 22
-	style.content_margin_right = 22
+	var style := StyleBoxEmpty.new()
+	style.set_content_margin_all(12)
+	style.content_margin_left = 48
+	style.content_margin_right = 48
 	add_theme_stylebox_override("panel", style)
 	_label = Label.new()
-	_label.add_theme_font_size_override("font_size", 24)
+	_label.add_theme_font_size_override("font_size", 25)
+	_label.add_theme_color_override("font_color", Wood.CREAM)
+	_label.add_theme_color_override("font_outline_color", Wood.DARK)
+	_label.add_theme_constant_override("outline_size", 7)
 	add_child(_label)
 	position.y = TOP
 	modulate.a = 0.0
+
+func _draw() -> void:
+	Wood.board(self, "long_2", size / 2.0, size, -0.004)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PAUSED:

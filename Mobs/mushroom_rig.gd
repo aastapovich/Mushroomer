@@ -9,6 +9,7 @@ const PX := 0.25              # размер пикселя картинок: 4 
 const HIP := Vector2(0, 18.5) # низ ножки гриба
 const NECK := -22.0           # где сидит шляпка (от низа ножки)
 const STRIDE := 5.0           # половина шага
+const GROUND := 26.0          # земля
 const EYES := [Vector2(-0.4, -16.6), Vector2(4.2, -16.6)]  # от низа ножки
 
 # Точки крепления внутри картинок (те же числа, что в mushroom_generator.cs)
@@ -22,6 +23,8 @@ const PIVOTS := {
 @export var lights: Node2D
 
 var phase: float = randf() * TAU   # фаза шага
+var squash := Vector2.ONE          # сплющивание от удара (Juice.squash)
+var cap_hop: float = 0.0           # на сколько подпрыгнула шляпка, когда гриб пускает газ
 var _time: float = randf() * 10.0
 var _anim: String = ""
 var _anim_time: float = 0.0
@@ -57,12 +60,21 @@ func _add(to: Node2D, part_name: String, art: String) -> void:
 	to.add_child(part)
 	_parts[part_name] = part
 
+## Шляпку сбивает с головы. capped(false) — улетела, capped(true) — снова на месте
+func capped(on: bool, dir: float = 0.0) -> void:
+	if not on:
+		Juice.unflash(self)
+		Juice.shatter([_parts["cap"]], dir, 1.1)
+	for part in ["cap", "spots"]:
+		_parts[part].visible = on
+
 func _process(delta: float) -> void:
 	_time += delta
 	var body := owner as CharacterBody2D
 	if body:
 		phase += absf(body.velocity.x) * delta / (STRIDE * 4.0 * absf(sprite.global_scale.x)) * TAU
-	scale.x = -1.0 if sprite.flip_h else 1.0
+	scale = Vector2(-1.0 if sprite.flip_h else 1.0, 1.0) * squash
+	position.y = GROUND * (1.0 - squash.y)  # ноги остаются на земле
 	pose()
 
 func pose() -> void:
@@ -131,7 +143,7 @@ func pose() -> void:
 	_trunk.position = hip
 	_trunk.rotation = lean
 	_trunk.scale = Vector2(1.0 / squash, squash)
-	_head.position = Vector2(0, NECK) + cap_drop
+	_head.position = Vector2(0, NECK - cap_hop) + cap_drop
 	_head.rotation = nod
 	_put("far_leg", hip + Vector2(-2.6, -1.0), far_leg)
 	_put("near_leg", hip + Vector2(2.8, -0.5), near_leg)
