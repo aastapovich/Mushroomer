@@ -24,7 +24,9 @@ const ACTION_ANIMATION := {
 }
 const POISON_SPEED: float = 0.4       # какая доля скорости остаётся у отравленного газом
 const POISON_ATTACK: float = 0.6      # и какая доля быстроты ударов, бросков и лазера
+const STRIKE_SPEED: float = 1.3       # во сколько раз удары палкой быстрее, чем нарисованы: замах 0.23 с вместо 0.3
 const PRESS_MEMORY: float = 0.2        # столько помнится нажатие, сделанное чуть раньше времени
+const BALL_GAP: float = 0.045          # через сколько секунд из корзины вылетает следующий шар веера
 const SLIDE_DUST: float = 0.05         # как часто из-под подката летит пыль
 
 @export var max_health: int  = 100           ## Здоровье
@@ -59,7 +61,7 @@ var state: int = MOVE	# Машина состояний - движения и д
 var run_speed: int = 1	# Увеличение скорости при беге Героя
 var combo: bool = false	# Серия ударов при атаке
 var atack_cooldown: bool = true
-var freeze_atack: float = 0.3
+var freeze_atack: float = 0.15
 var damage_current: int = 10
 var add_health: float = 0.1
 var dir
@@ -74,6 +76,7 @@ var magnet_left: float = 0.0       # сколько секунд ещё рабо
 var near_shop: bool = false        # герой в зоне лавки (сообщает game.gd)
 var slide_number: int = 0          # который по счёту подкат: один подкат бьёт скелета один раз
 var _stun_left: float = 0.0        # остаток оглушения после удара
+var _knock: float = 0.0            # с какой скоростью отбросил последний удар
 var _atack_buffered: bool = false  # атаку нажали во время оглушения
 var _press_left: float = 0.0       # сколько ещё помнить нажатую атаку
 var _strike_queued: bool = false   # следующий удар серии уже нажат
@@ -135,7 +138,7 @@ func _physics_process(delta: float) -> void:
 			laser_state()
 	
 	var slow := poison_left > 0.0 and state in [ATTACK, ATTACK1, ATTACK2, ATTACK3, LASER]
-	animation.speed_scale = POISON_ATTACK if slow else 1.0
+	animation.speed_scale = (POISON_ATTACK if slow else 1.0) * (STRIKE_SPEED if state in [ATTACK, ATTACK1, ATTACK2] else 1.0)
 	if velocity.y > 0:
 		animation.play("Fall")
 		
@@ -385,19 +388,20 @@ func damage_state(delta: float) -> void:
 	animation.play("Damage")
 	if Input.is_action_just_pressed("atack"):
 		_atack_buffered = true  # ударит сразу, как только придёт в себя
-	velocity.x = move_toward(velocity.x, 0.0, rebound / hit_stun * delta)
+	velocity.x = move_toward(velocity.x, 0.0, _knock / hit_stun * delta)
 	_stun_left -= delta
 	if _stun_left <= 0.0:
 		state = MOVE
 
 # from_x — откуда пришёл удар: героя толкает в противоположную сторону
-func damage_animation(from_x: float) -> void:
+func damage_animation(from_x: float, knock: float) -> void:
 	var push: float
 	if is_nan(from_x) or from_x == global_position.x:
 		push = 1.0 if anim.flip_h else -1.0
 	else:
 		push = signf(global_position.x - from_x)
-	velocity.x = push * rebound
+	_knock = knock
+	velocity.x = push * knock
 	_stun_left = hit_stun
 	_atack_buffered = false
 	# Удар мог прервать замах — выключаем меч, иначе он останется активным
@@ -418,7 +422,8 @@ func death_state():
 	# Остановка игры
 	tree.change_scene_to_file("res://UI/MainMenu/main.tscn")
 
-func take_damage(enemy_damage: int, from_x: float = NAN) -> void:
+## knock — скорость отскока, если она не обычная (rebound)
+func take_damage(enemy_damage: int, from_x: float = NAN, knock: float = rebound) -> void:
 	if not alive:
 		return
 	# Если игрок блокирует или скользит, уменьшаем урон
@@ -435,7 +440,7 @@ func take_damage(enemy_damage: int, from_x: float = NAN) -> void:
 	var lives_before := lives
 	# Устанавливаем состояние урона
 	state = DAMAGE
-	damage_animation(from_x)
+	damage_animation(from_x, knock)
 	# Вычисляем оставшийся урон после вычитания из текущего здоровья
 	var remaining_damage = enemy_damage - health
 	# Здоровье кончилось (в том числе ровно до нуля)
@@ -489,13 +494,21 @@ func bullet_damage() -> void:
 	Sounds.play("Магический_шар", global_position)
 	var bullet_dir := -1 if anim.flip_h else 1
 	var from := Vector2(global_position.x, rig.to_global(HeroRig.AIM).y)  # на высоте корзины
-	for i in extra_balls + 1:
-		Bullet.bullet_spawn(get_parent(), global_position, bullet_dir, from.y - global_position.y, i, ball_reach)
+	var from_y := from.y - global_position.y
+	_spill_ball(0, bullet_dir, from_y)
+	if extra_balls > 0:  # остальные высыпаются следом, а не все разом
+		var spill := create_tween()
+		for i in range(1, extra_balls + 1):
+			spill.tween_interval(BALL_GAP)
+			spill.tween_callback(_spill_ball.bind(i, bullet_dir, from_y))
 	# Отдача выстрела
 	Juice.shake(0.35)
 	Juice.kick(Vector2(-bullet_dir * 12.0, 0.0))
 	Juice.squash(rig, -bullet_dir, 0.15)
 	Juice.spray(from + Vector2(bullet_dir * 62.0, 0.0), Spray.EMBERS, 26, Vector2(bullet_dir, -0.35))
+
+func _spill_ball(number: int, bullet_dir: int, from_y: float) -> void:
+	Bullet.bullet_spawn(get_parent(), global_position, bullet_dir, from_y, number, ball_reach)
 
 func _on_hit_box_area_entered(area: Area2D) -> void:
 	# area = Enemy HurtBox -> DamageBox -> AtackDirection -> Mushroom

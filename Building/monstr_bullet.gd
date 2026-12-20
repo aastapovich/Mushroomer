@@ -9,8 +9,7 @@ signal exploded ## Снаряд завершил полёт
 @export_group("Урон")
 @export var blast_radius: float = 300.0    ## Докуда достаёт взрыв в обе стороны
 @export var edge_damage: float = 0.35      ## Какая доля урона достаётся тому, кто на самом краю
-@export var bomb_damage_min: int = 25      ## Урон в середине взрыва
-@export var bomb_damage_max: int = 40      ## То же, когда дому осталось меньше половины здоровья
+@export_range(0.0, 1.0, 0.01) var bomb_damage: float = 0.4  ## Какую долю полного здоровья героя снимает взрыв в середине
 
 @onready var timer_explosion: Timer = $TimerExplosion
 @onready var particles: CPUParticles2D = $Explosion/CPUParticles2D
@@ -21,12 +20,10 @@ signal exploded ## Снаряд завершил полёт
 const MAX_SPIDERS := 12
 const GREEN := Color(0.35, 1.0, 0.45)
 
-var bomb_damage: int
 var spiders: int = 0        # сколько паучков разбежится после взрыва (бомбы из логова Короля)
 var harmless: bool = false  # хлопушка гибнущего дома: взрывается, но не ранит
 
 func _ready() -> void:
-	bomb_damage = bomb_damage_min
 	timer_explosion.start(fuse)
 	particles_tail.emitting = true
 	var zone := RectangleShape2D.new()
@@ -36,10 +33,8 @@ func _ready() -> void:
 	shape.rotation = 0.0
 	shape.scale = Vector2.ONE
 
-## Бросить так, чтобы упала в точке x. angry — дом при смерти, бомба сильнее
+## Бросить так, чтобы упала в точке x. angry — дом при смерти, круг на земле краснеет
 func spawn(angry: bool, x: float) -> void:
-	if angry:
-		bomb_damage = bomb_damage_max
 	var ground := Vector2(x, Gib.GROUND - 3.0)
 	var fall: float = maxf(ground.y - 18.0 - global_position.y, 0.0)
 	var gravity: float = get_gravity().y if get_gravity().y > 0.0 else 980.0
@@ -102,4 +97,4 @@ func _blast() -> void:
 		var target = area.get_parent().get_parent().get_parent()
 		if target.has_method("take_damage"):
 			var away := clampf(absf(target.global_position.x - global_position.x) / blast_radius, 0.0, 1.0)
-			target.take_damage(roundi(bomb_damage * lerpf(1.0, edge_damage, away)), global_position.x)
+			target.take_damage(roundi(target.max_health * bomb_damage * lerpf(1.0, edge_damage, away)), global_position.x)

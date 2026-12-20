@@ -14,6 +14,7 @@ const SLIDE_STEP := 0.1      ## Доля здоровья скелета, кот
 const BASKET_BALLS := 1      ## Шаров к броску за уровень корзины (1 → 6)
 const BASKET_REACH := 0.12   ## На сколько дальше летят за уровень (до +60%)
 const MAX_LEVEL := 5
+const SIEGES_FOR_LEVEL := [0, 2, 4, 6, 8]  ## Сколько осад надо отбить, чтобы открылся 1-й, 2-й… уровень улучшений
 const PRICE_GROWTH := [1, 2, 5, 10, 20]  ## Во сколько раз дороже первого каждый уровень улучшения
 const MAX_SPARE_CHARGES := 3
 const ICONS := {"gold": "💰", "bones": "🦴", "tokens": "🎫"}
@@ -197,10 +198,20 @@ func _price(item: Dictionary) -> int:
 		return item["cost"] * item.get("growth", PRICE_GROWTH)[mini(game.upgrades[item["id"]], MAX_LEVEL - 1)]
 	return item["cost"]
 
+## До какого уровня можно улучшать, отбив столько осад
+static func open_level(sieges: int) -> int:
+	return SIEGES_FOR_LEVEL.filter(func(need): return need <= sieges).size()
+
+# Сколько осад ещё отбить до следующего уровня; 0 — он уже открыт
+func _sieges_left(id: String) -> int:
+	if not game.upgrades.has(id) or game.upgrades[id] >= MAX_LEVEL:
+		return 0
+	return maxi(SIEGES_FOR_LEVEL[game.upgrades[id]] - game.sieges_won, 0)
+
 # Есть ли что покупать (деньги не учитываются)
 func _is_available(id: String) -> bool:
 	if game.upgrades.has(id):
-		return game.upgrades[id] < MAX_LEVEL
+		return game.upgrades[id] < MAX_LEVEL and _sieges_left(id) == 0
 	match id:
 		"repair":
 			return Signals.shop.health < Signals.shop.max_value_health
@@ -211,6 +222,9 @@ func _is_available(id: String) -> bool:
 	return true
 
 func _unavailable_text(id: String) -> String:
+	var sieges := _sieges_left(id)
+	if sieges > 0:
+		return "ещё %d %s" % [sieges, "осада" if sieges == 1 else ("осады" if sieges < 5 else "осад")]
 	if id == "repair":
 		return "лавка цела"
 	if id == "charge" and not game.player.laser_unlocked:
@@ -253,6 +267,8 @@ func _show_about(id: String) -> void:
 		"life":
 			now = "Жизней: %d из %d" % [hero.lives, hero.max_lives]
 	_about.text = "%s  →  %s" % [now, next] if grows else now
+	if _sieges_left(id) > 0:
+		_about.text = "%s.  Дальше — за отбитые осады" % now
 
 func _throw_text(level: int) -> String:
 	var balls := 1 + level * BASKET_BALLS

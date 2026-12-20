@@ -35,14 +35,14 @@ func _ready() -> void:
 	for i in PUFFS:
 		var x := lerpf(-1.0, 1.0, (i + randf()) / PUFFS)  # ровно по всей ширине, без комков и дыр
 		_puffs.append([Vector2(x, randf() * (1.0 - x * x * 0.6)), randf_range(45.0, 95.0), GREENS.pick_random(), randf() * TAU])
-	_light.texture = _soft_circle()
+	_light.texture = soft_circle()
 	_light.texture_scale = _radius / 40.0
 	_light.color = Color(0.35, 1.0, 0.3)
 	_light.position.y = -40.0
 	_light.energy = 0.0
 	add_child(_light)
 
-static func _soft_circle() -> GradientTexture2D:
+static func soft_circle() -> GradientTexture2D:
 	if _soft == null:
 		_soft = GradientTexture2D.new()
 		_soft.width = 64
@@ -81,7 +81,7 @@ func _draw() -> void:
 		var swirl := Vector2(sin(_age * 1.3 + puff[3]) * 14.0, cos(_age * 1.7 + puff[3]) * 8.0)
 		var at := Vector2(puff[0].x * spread, -puff[0].y * HEIGHT * (0.4 + 0.6 * spread / _radius) - 12.0) + swirl
 		var size: float = puff[1] * (0.5 + 0.5 * spread / _radius) * (1.0 + 0.12 * sin(_age * 2.2 + puff[3]))
-		draw_texture_rect(_soft_circle(), Rect2(at - Vector2(size, size * 0.8), Vector2(size * 2.0, size * 1.6)), false, Color(puff[2], 0.3 * density))
+		draw_texture_rect(soft_circle(), Rect2(at - Vector2(size, size * 0.8), Vector2(size * 2.0, size * 1.6)), false, Color(puff[2], 0.3 * density))
 	for i in 14:  # пузыри всплывают и лопаются
 		var rise := fmod(_age * 0.7 + i * 0.37, 1.0)
 		var x := sin(i * 12.9) * spread * 0.9 + sin(_age * 5.0 + i) * 4.0

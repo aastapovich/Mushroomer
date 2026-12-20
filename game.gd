@@ -1,6 +1,8 @@
 extends Node2D
 
-@export var morning_time = 60.0 ## Время перехода утро/день/вечер/ночь
+@export var morning_time = 60.0 ## Сколько длятся утро, день и вечер, каждый (сек)
+@export var night_time: float = 90.0  ## Сколько длится ночь (сек)
+@export var wave_pause: float = 20.0  ## Самая короткая передышка между двумя частями ночной волны (сек)
 @export var skeleton_wave_count: int = 10  ## Скелетов в первую ночь осады
 @export var skeleton_wave_growth: int = 6  ## На сколько больше скелетов каждую следующую ночь
 @export var skeleton_wave_max: int = 60    ## Максимум скелетов за ночь
@@ -21,9 +23,10 @@ extends Node2D
 @export var horde_speed: int = 130         ## Скорость
 @export var horde_interval: float = 0.5    ## Пауза между вылетами из каждой могилы (сек)
 @export_group("История")
-@export var first_house_day: int = 4       ## В какой день находится первый Дом монстров (слева)
+@export var first_house_day: int = 4       ## В какой день находится первый Дом монстров
 @export var first_house_health: int = 1100 ## Его здоровье
-@export var lair_day: int = 7              ## В какой день просыпается Король и появляется его логово (справа)
+@export var lair_day: int = 7              ## В какой день просыпается Король и появляется его логово
+@export var shuffle_houses: bool = true    ## В каждой новой игре дом и логово случайно меняются сторонами
 @export var lair_health: int = 2000        ## Здоровье логова
 @export var wanderer_interval: float = 25.0 ## Пока домов нет, раз в столько секунд из чащи выходит скелет
 @export var show_story: bool = true        ## Показывать страницы истории
@@ -53,6 +56,11 @@ extends Node2D
 enum {MORNING, DAY, EVENING, NIGHT}
 enum Boss {SLEEPING, ALIVE, DEFEATED, LAST_STAND}  # числа попадают в сохранения: новое — только в конец
 
+const SHOP_VIEW := 700.0       # отсюда скелета уже видно, если стоять у лавки
+const SECOND_WAVE_AT := 0.45   # через какую долю ночи подходит вторая часть волны
+
+# Грибницы: с какого дня растёт и где (меньше нуля — слева от лавки)
+const MYCELIA := [[2, -2100.0], [2, 1900.0], [2, 3300.0], [4, -3300.0], [4, 2600.0]]
 
 var skeleton_scene = preload("res://Mobs/skeleton.tscn")
 var king_scene = preload("res://Mobs/skeleton_king.tscn")
@@ -66,11 +74,16 @@ var shop_bonus: int = 0         # сколько здоровья лавка н�
 var _base_magnet_time: float
 var _base_slide_power: float
 var boss_state: int = Boss.SLEEPING
+var _lair_x: float              # где логово, даже если оно уже разрушено
 var king: SkeletonKing = null
 var horde: KingHorde = null     # войско, которое вырвалось из павшего Короля
 var skeleton_l_r: bool          # с какого края выйдет следующий скелет
 var _siege_night: int = 0
 var _siege_to_spawn: int = 0    # ещё не вышли на поле
+var _second_wave: int = 0       # из них во второй части волны
+var _siege_coming: bool = false # волна уже вышла, но ночь ещё не наступила
+var _wave_resting: bool = false # передышка между частями волны
+var sieges_won: int = 0         # отбитых осад: за них в лавке открываются уровни улучшений
 var _siege_remaining: int = 0   # ещё не убиты (включая не вышедших)
 var _siege_text: WoodLabel
 var _siege_tween: Tween
@@ -79,6 +92,8 @@ var state = MORNING
 var day_count: int        # день, который наступит со следующим утром
 var current_day: int = 1  # день на экране
 var story_stage: int = 0  # 0 — лавка, 1 — найден первый дом, 2 — проснулся Король
+var houses_swapped: bool = false  # логово слева, а первый дом справа
+var _mycelia := {}        # уже выросшие грибницы: место -> узел
 var _story_wait: float = 0.0
 var _wanderers: Timer
 var _edge_warning: EdgeWarning
@@ -94,10 +109,25 @@ func _enter_tree() -> void:
 	$House/MonsterHouse.home_hearth = roundi(first_house_health * Levels.now()["boss"])
 	$House/MonsterHouse2.home_hearth = roundi(lair_health * Levels.now()["boss"])
 	$House/MonsterHouse2.royal = true
+	_place_houses()
 	for house in [$House/MonsterHouse, $House/MonsterHouse2]:
 		house.dormant = true
 	current_day = start_day
 	_update_difficulty()
+
+# В новой игре стороны выбирает случай, в сохранённой — как было (в старых сохранениях — как в сцене)
+func _place_houses() -> void:
+	if Global.load_on_start:
+		var cfg := ConfigFile.new()
+		cfg.load(Saves.chosen)
+		houses_swapped = cfg.get_value("houses", "swapped", false)
+	else:
+		houses_swapped = shuffle_houses and randf() < 0.5
+	if houses_swapped:
+		var place: Vector2 = $House/MonsterHouse.position
+		$House/MonsterHouse.position = $House/MonsterHouse2.position
+		$House/MonsterHouse2.position = place
+	_lair_x = $House/MonsterHouse2.position.x
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
@@ -126,14 +156,15 @@ func _ready() -> void:
 	day_text_play()
 	timer.wait_time = morning_time
 	Global.ensure_key("trade", KEY_F)
+	_base_magnet_time = player.magnet_time
+	_base_slide_power = player.slide_power
 	_base_hero_health = player.max_health
 	_base_shop_health = Signals.shop.max_value_health
 	if start_day > 1:  # проверка с середины игры: как будто все ночи отбиты
 		shop_bonus = (start_day - 1) * shop_night_bonus
+		sieges_won = start_day - 1
 		set_upgrades({})
 		Signals.shop.repair(shop_bonus)
-	_base_magnet_time = player.magnet_time
-	_base_slide_power = player.slide_power
 	Signals.shop_destroyed.connect(_on_shop_destroyed)
 	_setup_siege()
 	for house in get_tree().get_nodes_in_group("monster_houses"):
@@ -156,6 +187,7 @@ func _on_day_night_timeout() -> void:
 ## Машина состояний для перехода дня и ночи + счет прожитых дней
 	match state:
 		MORNING:
+			timer.start(morning_time)  # ночь была длиннее
 			var yesterday := current_day
 			add_day_text()	# Переход Дня. Для выбора другого времени суток переместить
 			day_text_play() # Переход Дня. Для выбора другого времени суток переместить
@@ -166,13 +198,18 @@ func _on_day_night_timeout() -> void:
 		EVENING:
 			evening_state()
 		NIGHT:
-			start_siege()
+			timer.start(night_time)
+			_begin_night()
 
 	if state < 3:
 		@warning_ignore("int_as_enum_without_cast")
 		state += 1
 	else:
 		state = MORNING
+
+## Ночь: волна уже вышла, рассвет ещё не начался. state — какая часть суток наступит СЛЕДУЮЩЕЙ
+func is_night() -> bool:
+	return state == MORNING
 
 func morning_state():
 	var tween = get_tree().create_tween()
@@ -197,6 +234,8 @@ func _tween_entity_lights(target_alpha: float, duration: float) -> void:
 		var t = create_tween()
 		t.tween_property(node, "modulate:a", target_alpha, duration)
 func _process(delta: float) -> void:
+	if state == NIGHT and not _siege_coming and timer.time_left <= _walk_time():
+		start_siege()  # вечер: выходят заранее, чтобы прийти к лавке с наступлением ночи
 	_update_story(delta)
 	_update_sound()
 	_update_edge_fade()
@@ -208,7 +247,7 @@ func _update_sound() -> void:
 		Sounds.music("")
 	elif (is_instance_valid(king) and king.alive) or boss_state == Boss.LAST_STAND:
 		Sounds.music("Музыка_Король")
-	elif _siege_remaining > 0:
+	elif _siege_remaining > 0 and not _siege_coming:
 		Sounds.music("Музыка_ночная_осада")
 	else:
 		Sounds.music("Музыка_день")
@@ -234,6 +273,7 @@ func add_day_text():
 	get_tree().call_group("mushrooms", "grow")
 	day_text.text = "День " + str(day_count)
 	day_nigth.text = str(day_count)
+	_grow_mycelia()
 
 # ─── История и сложность ─────────────────────────────────────────────────────
 
@@ -297,9 +337,21 @@ func _plant_thickets() -> void:
 		var thicket: Node2D = preload("res://Building/thicket.tscn").instantiate()
 		thicket.position = house.position + Vector2(0, house.HOUSE_BOTTOM)
 		if house.royal:
-			thicket.scale.x = -1.0  # с другой стороны леса — зеркально
+			thicket.scale.x = -1.0  # чтобы чащи не были одинаковыми
 		$House.add_child(thicket)
 		$House.move_child(thicket, 0)  # позади домов и героя
+
+# Каждая грибница вырастает утром своего дня и остаётся до конца игры
+func _grow_mycelia() -> void:
+	for spot in MYCELIA:
+		if current_day < spot[0] or _mycelia.has(spot[1]):
+			continue
+		var patch := Mycelium.new()
+		patch.game = self
+		patch.position = Vector2(spot[1], Gib.GROUND)
+		_mycelia[spot[1]] = patch
+		$House.add_child(patch)
+		$House.move_child(patch, 0)  # позади домов и героя
 
 # Пока логова не найдены, из чащи иногда выходят одиночные скелеты
 func _setup_wanderers() -> void:
@@ -333,17 +385,30 @@ func _setup_siege() -> void:
 	_siege_text.custom_minimum_size.y = 160.0
 	_siege_text.position.y = 200.0
 
-## Запускает волну. Недобитые с прошлой ночи остаются в счёте.
+# Сколько волне идти от края леса, пока она не покажется у лавки
+func _walk_time() -> float:
+	return (siege_spawn_x - SHOP_VIEW) / siege_speed
+
+# Ночь наступила, первые скелеты уже у лавки
+func _begin_night() -> void:
+	if not _siege_coming:
+		start_siege()
+	_siege_coming = false
+	_show_siege_text("Ночь %d: скелеты идут!" % _siege_night)
+	player.recharge_laser()
+
+## Запускает волну: половина сразу, половина после передышки. Недобитые с прошлой ночи остаются в счёте.
 func start_siege() -> void:
 	_siege_night = current_day
 	var growth := roundi((Levels.growth_day(_siege_night) - 1.0) * skeleton_wave_growth)
 	var count := mini(skeleton_wave_count + growth, skeleton_wave_max)
 	count = maxi(roundi(count * Global.difficulty * Levels.now()["wave"]), 1)
 	_siege_to_spawn += count
+	_second_wave = floori(count / 2.0)
 	_siege_remaining += count
-	_show_siege_text("Ночь %d: скелеты идут!" % _siege_night)
-	player.recharge_laser()
-	timer_spavn.start()
+	_siege_coming = true
+	_wave_resting = false
+	timer_spavn.start(siege_spawn_interval)
 
 func _on_siege_spawn_timeout() -> void:
 	if _siege_to_spawn > 0:
@@ -351,6 +416,21 @@ func _on_siege_spawn_timeout() -> void:
 		_spawn_siege_skeleton()
 	if _siege_to_spawn == 0:
 		timer_spavn.stop()
+	elif _siege_to_spawn == _second_wave:  # первая половина вышла
+		# Вторая часть приходит ближе к середине ночи, даже если волна маленькая
+		var first_part := (_siege_to_spawn - 1) * siege_spawn_interval
+		_second_wave = 0
+		timer_spavn.start(maxf(wave_pause, night_time * SECOND_WAVE_AT - first_part))
+		_wave_resting = true
+	elif _wave_resting:  # передышка кончилась, этот скелет — первый из второй половины
+		_wave_resting = false
+		timer_spavn.start(siege_spawn_interval)
+		get_tree().create_timer(_walk_time(), false).timeout.connect(_announce_second_wave)
+
+# Надпись — когда вторая часть дошла до лавки, а не когда вышла
+func _announce_second_wave() -> void:
+	if _siege_remaining > 0 and is_night():
+		_show_siege_text("Вторая волна!")
 
 func _spawn_siege_skeleton() -> void:
 	_spawn_from_edge(siege_speed).died.connect(_on_siege_skeleton_died)
@@ -373,9 +453,11 @@ func _on_siege_skeleton_died() -> void:
 		Signals.diamond_changed.emit(siege_diamonds)
 		Signals.tokens_changed.emit(siege_tokens)
 		shop_bonus += shop_night_bonus
+		sieges_won += 1
 		set_upgrades({})
 		Signals.shop.repair(shop_night_bonus)
-		_show_siege_text("Осада отбита!\n+%d 💰   +%d 💎   +%d 🎫   +%d 🏠" % [gold, siege_diamonds, siege_tokens, shop_night_bonus])
+		_show_siege_text("Осада отбита!\n+%d 💰   +%d 💎   +%d 🎫   +%d 🏠" % [gold, siege_diamonds, siege_tokens, shop_night_bonus]
+			+ ("\nВ лавке открыт %d-й уровень улучшений" % TradeScreen.open_level(sieges_won) if sieges_won in TradeScreen.SIEGES_FOR_LEVEL else ""))
 
 func _show_siege_text(text: String) -> void:
 	_siege_text.text = text
@@ -543,7 +625,7 @@ func restore_boss(new_state: int, saved_health: int, x: float, horde_left := Vec
 	var lair := get_node_or_null("House/MonsterHouse2")
 	if boss_state == Boss.SLEEPING and (lair == null or lair.is_destroyed):
 		boss_state = Boss.ALIVE  # сохранились между падением логова и выходом Короля
-		x = siege_spawn_x - 700.0
+		x = _lair_x
 	if is_instance_valid(horde):
 		horde.queue_free()
 	horde = null

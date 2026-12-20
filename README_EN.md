@@ -9,6 +9,8 @@ A 2D platformer built with **Godot 4.8** where the player defends a shop from wa
 - The hero, a bearded mushroom picker in bast shoes, runs across the level, strikes with a stick, hides behind a wicker basket and hurls magic balls out of it
 - Enemies — mushrooms and skeletons — march toward the shop and attack it
 - Monster houses periodically spawn skeletons and launch bombs
+- The monster house and the King's lair randomly swap sides in every new game; the layout is kept in the save (`shuffle_houses` on the `Game` node)
+- Mycelia: silhouettes of green mushrooms in the forest. They breathe poisonous fog: low and narrow by day, glowing and at full strength at night. Inside it the hero barely walks and attacks slower, sliding still works. The fog swells and ebbs to about half its width, so timing helps. One on the left and two on the right from day 2, one more on each side from day 4 (`MYCELIA` in `game.gd`, `Building/mycelium.gd`)
 - Magic ball (`Q`) — flung out of the basket like water from a bucket, costs 1 diamond. A bigger basket from the shop adds balls in a fan (up to six) and range; the first ball deals 60, the others 20
 - Magic laser (`E`) — a gift of the Moon Orb, unlocked when the first monster house falls. One charge per night; a shot costs 10 ⭐ and burns every skeleton near the shop
 - Three difficulty levels, chosen before a new game
@@ -18,7 +20,8 @@ A 2D platformer built with **Godot 4.8** where the player defends a shop from wa
 - Trading at the shop (`F`): three tabs — skills, weapons, shop (switch with `A` and `D`). Stick, basket and repairs for gold (the stick also costs diamonds from day 4), health, walls and slide for bones, diamonds; tickets 🎫 (earned by repelling a siege) buy a spare laser charge or a life
 - The shop looks better with every rebuild: from a ramshackle thatched hut to a carved tower house with a golden rooster, six looks in all (`tools/shop/shop_levels.py`)
 - Defeat if the shop is destroyed
-- Night siege: every night a wave of skeletons marches on the shop from both edges of the map, growing each night
+- Night siege: every night a wave of skeletons marches on the shop from both edges of the map, growing each night. The night lasts 90 seconds and the wave comes in two parts with a breather; skeletons set out in the evening and reach the shop as the night begins
+- Upgrade levels in the shop unlock for repelled sieges: level 2 after two, 3 after four, 4 after six, 5 after eight
 - After day 6 enemies grow stronger and more numerous at half the pace (`Globals/levels.gd`)
 - Autosave: every morning (the last three are kept) and right before the Skeleton King fight, separate from the manual save. Any of them can be loaded from the main menu, the pause menu or the defeat screen (`Globals/saves.gd`)
 - Guidance: current goal and time until night in the top left, arrows at the screen edges to the shop and the King. A monster house is marked only after the hero finds its weak spot
@@ -34,7 +37,7 @@ A 2D platformer built with **Godot 4.8** where the player defends a shop from wa
 
 | Enemy | Behavior |
 |-------|----------|
-| Mushroom | Patrols, chases and attacks the hero. From day 3 blinks behind his back, from day 6 does it more often and also releases slowing green gas (once he starts swelling, hits no longer stop it) |
+| Mushroom | Patrols, chases and attacks the hero. Bumping into him costs 20% of health, sliding passes right through. From day 3 blinks behind his back, from day 6 does it more often and also releases slowing green gas (once he starts swelling, hits no longer stop it) |
 | Skeleton | Walks to the shop, attacks, retreats, repeats |
 | Monster House | Launches bombs and spawns skeleton guards. A stick cannot harm its walls: search carefully, its life is hidden somewhere near. Left alone, a wounded house slowly heals. The closer it is to falling, the thicker the volleys: one, two and finally three bombs. A circle on the ground marks each blast; damage fades towards its edge |
 | Skeleton King | Boss. Arrives once both houses are destroyed. Attacks the shop and the hero, enrages at half health. Punishes backstabbing with a stomp: a circular blow plus green gas that slows the hero for 2–3 seconds (block, slide or run out of the green circle). Every 10–15 seconds he leaps and lands on both feet, raising skeletons that hunt the hero |

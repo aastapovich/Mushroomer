@@ -73,8 +73,10 @@ func _save_game(path: String = Saves.MANUAL) -> bool:
 	cfg.set_value("houses", "house2",  _house_health(_house2))
 	cfg.set_value("houses", "found1",  _heart_found(_house1))
 	cfg.set_value("houses", "found2",  _heart_found(_house2))
+	cfg.set_value("houses", "swapped", _game.houses_swapped)
 	cfg.set_value("houses", "shop",    _shop.health)
 	cfg.set_value("houses", "shop_bonus", _game.shop_bonus)
+	cfg.set_value("world", "sieges_won", _game.sieges_won)
 
 	var king = _game.king
 	var king_alive: bool = is_instance_valid(king) and king.alive
@@ -135,6 +137,8 @@ func _load_game() -> void:
 
 	# --- Улучшения (раньше здоровья: они меняют максимумы) ---
 	_game.shop_bonus = cfg.get_value("houses", "shop_bonus", OLD_SHOP_BONUS)
+	# В старых сохранениях осады не считали, но за каждую лавка крепла
+	_game.sieges_won = cfg.get_value("world", "sieges_won", roundi(float(_game.shop_bonus) / _game.shop_night_bonus))
 	_game.set_upgrades(cfg.get_value("trade", "upgrades", {}))
 
 	# --- Герой ---

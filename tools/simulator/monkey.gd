@@ -43,7 +43,9 @@ func _on_node_added(node: Node) -> void:
 	g = node
 	stats["games"] += 1
 	g.morning_time = rng.randf_range(6.0, 20.0)
-	g.start_day = [1, 1, 3, 4, 6, 7, 7, 7, 9].pick_random()
+	g.night_time = g.morning_time * 1.5
+	g.wave_pause = rng.randf_range(0.5, 5.0)
+	g.start_day = 1 if Global.load_on_start else [1, 1, 3, 4, 6, 7, 7, 7, 9].pick_random()  # день сохранения важнее
 	g.current_day = g.start_day
 	g._update_difficulty()
 	for house in [g.get_node("House/MonsterHouse"), g.get_node("House/MonsterHouse2")]:
@@ -244,7 +246,7 @@ func _snapshot() -> Dictionary:
 	var p = Signals.player
 	return {"золото": hud.gold_count, "алмазы": hud.diamond_count, "кости": hud.bones_bank_count, "звёзды": hud.skill_count,
 		"билеты": hud.tokens_count, "убито": hud.killed_count, "жизни": p.lives, "здоровье": p.health, "место героя": roundi(p.position.x / 60.0),
-		"улучшения": str(g.upgrades), "день": g.current_day, "глава": g.story_stage, "босс": g.boss_state,
+		"улучшения": str(g.upgrades), "день": g.current_day, "осады": g.sieges_won, "дома": [g.houses_swapped, g._lair_x], "грибницы": g._mycelia.size(), "глава": g.story_stage, "босс": g.boss_state,
 		"лазер": [p.laser_unlocked, p.laser_charged, p.laser_spare], "лавка": Signals.shop.health, "запас лавки": Signals.shop.max_value_health, "сложность": Global.level}
 
 func _compare_save() -> void:

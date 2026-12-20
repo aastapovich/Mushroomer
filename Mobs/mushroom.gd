@@ -2,6 +2,8 @@ extends CharacterBody2D
 
 @export var speed: float = 80.0          ## Скорость Моба
 @export var damage: int = 15             ## Наносимый урон
+@export_range(0.0, 1.0, 0.01) var touch_damage: float = 0.2  ## Какую долю полного здоровья теряет герой, налетев на гриба
+@export var touch_push: float = 380.0    ## С какой скоростью его при этом отбрасывает (обычный удар — 100)
 @export var patrol_range: float = 450.0  ## Патрулируемая бласть
 @export var recover_time: float = 0.3    ## Время следующей атаки
 @export var pause_respawn: float = 2.0    ## Пауза перед респавном Моба
@@ -36,6 +38,9 @@ const GAS_LENGTH := 1.5
 const GAS_SIZE := 0.35        # на сколько вырастает: 0.35 — на треть
 const GAS_TINT := Color(0.6, 1.35, 0.5)
 const WORLD_EDGE := 5500.0
+const TOUCH_DIST := 32.0      # ближе герой упирается в гриба
+const TOUCH_PAUSE := 1.0      # так часто столкновение ранит, если не отходить (сек)
+const PUSH_OUT := 400.0       # как быстро героя выталкивает, если он оказался внутри (пикс/с)
 
 var state := State.DUTY:
 	set(value):
@@ -54,6 +59,8 @@ var _state_time: float = 0.0
 var _blink_left: float = 1.0  # сколько осталось до следующего прыжка и до газа
 var _gas_left: float = 3.0
 var _gassed: bool = false
+var _touch_left: float = 0.0  # сколько ещё столкновение не ранит
+var _slid_through: bool = false  # герой заехал в гриба подкатом: пока не выйдет, не ранит
 var _jolt: float = 0.0       # раздутого ударили: дёрнулся, 1 — только что
 var _jolt_dir: float = 0.0
 var _held: bool = false # герой бьёт серией: гриб стоит под мечом, отлетит после последнего удара
@@ -121,7 +128,29 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0.0
 
 	move_and_slide()
+	_touch_hero(delta)
 
+
+# Сквозь гриба не пройти: он ранит и отталкивает. Подкатом — насквозь и без урона
+func _touch_hero(delta: float) -> void:
+	_touch_left -= delta
+	var hero = Signals.player
+	if state == State.DEATH or not is_instance_valid(hero) or not hero.alive:
+		return
+	var dx: float = hero.global_position.x - global_position.x
+	if absf(dx) >= TOUCH_DIST or absf(hero.global_position.y - global_position.y) > 80.0:
+		_slid_through = false
+		return
+	if hero.state == hero.SLIDE:
+		_slid_through = true
+		return
+	var side := 1.0 if dx >= 0.0 else -1.0
+	hero.global_position.x = move_toward(hero.global_position.x, global_position.x + side * TOUCH_DIST, PUSH_OUT * delta)
+	if _slid_through or _touch_left > 0.0:
+		return
+	_touch_left = TOUCH_PAUSE
+	Juice.spray(global_position + Vector2(side * 18.0, -35.0), Spray.SPORES, 12, Vector2(side, -0.5))
+	hero.take_damage(roundi(hero.max_health * touch_damage), global_position.x, touch_push)
 
 # Возвращает -1 / 0 / 1 по X до Героя
 func _dir_to_player() -> float:
@@ -362,6 +391,7 @@ func _respawn() -> void:
 	home_origin = position.x
 	patrol_origin = position.x
 	state = State.DUTY
+	_touch_left = TOUCH_PAUSE  # мог вернуться прямо в героя
 	$Mob_health.reset()
 	grow()
 	

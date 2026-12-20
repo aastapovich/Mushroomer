@@ -75,6 +75,8 @@ func _find_goal(houses: Array) -> String:
 		return "Победи Короля скелетов!"
 	if game.boss_state == game.Boss.LAST_STAND:
 		return "Последний бой: не дай разрушить лавку!"
+	if game._siege_coming:
+		return "Скелеты уже вышли. Скорее к лавке!"
 	if game._siege_remaining > 0:
 		return "Защити лавку от скелетов"
 	if not houses.is_empty():
@@ -88,7 +90,7 @@ func _find_goal(houses: Array) -> String:
 		return ("Разрушь логово Короля: оно %s" if house.royal else "Разрушь Дом монстров: он %s") % side
 	if game.boss_state == game.Boss.DEFEATED:
 		return "Лес спасён! Защищай лавку дальше"
-	if _is_night():
+	if game.is_night():
 		return "Доживи до рассвета"
 	return "Готовься к ночи: собирай монеты и кости"
 
@@ -102,13 +104,9 @@ func _show_goal(text: String) -> void:
 	_tween = create_tween()
 	_tween.tween_property(_goal, "modulate", Color.WHITE, 1.2)
 
-# game.state — какая часть суток наступит СЛЕДУЮЩЕЙ
-func _is_night() -> bool:
-	return game.state == game.MORNING
-
 func _update_time() -> void:
 	var left: float = game.timer.time_left
-	if _is_night():
+	if game.is_night():
 		_time.text = "До рассвета " + _clock_text(left)
 		return
 	left += (game.NIGHT - game.state) * game.morning_time

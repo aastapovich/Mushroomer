@@ -6,6 +6,7 @@ extends CharacterBody2D
 
 const SIDE_DAMAGE := 20        ## урон остальных шаров веера: первый бьёт в полную силу
 const SIDE_SIZE := 0.8
+const SPEEDS := [1.0, 1.28, 0.72, 1.12, 0.58, 0.88]  ## во сколько раз каждый шар веера быстрее первого: одни обгоняют, другие отстают
 const SIDE_LIGHTS := 2         ## лампы есть только у первых: шесть в одном месте — уже прожектор
 
 var _number: int = 0           # который в броске: 0 — главный, остальные летят дугами всё выше
@@ -21,7 +22,7 @@ func _ready() -> void:
 	if _number == 0:
 		return
 	bullet_damage_amount = SIDE_DAMAGE
-	velocity.x *= 1.0 - 0.07 * _number + randf_range(-0.02, 0.02)  # чем выше дуга, тем ближе упадёт: веер
+	velocity.x *= SPEEDS[_number % SPEEDS.size()] * randf_range(0.93, 1.07)
 	velocity.y = -70.0 - 85.0 * _number
 	var glow := CanvasItemMaterial.new()
 	glow.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED  # без своей лампы ночью были бы чёрными

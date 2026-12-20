@@ -17,7 +17,7 @@ const PROFILES := {
 }
 const SCREEN := 640.0
 const SWORD_REACH := 60.0     # уверенная дальность до центра врага
-const FIRST_HIT := 0.33       # через сколько после нажатия меч бьёт
+const FIRST_HIT := 0.33 / 1.3 # через сколько после нажатия меч бьёт
 const ACTIONS := ["left", "right", "run", "block", "atack", "super_atack", "laser"]
 const TREE_DX := -401.0       # где у дома уязвимое дерево
 
@@ -147,11 +147,10 @@ func _apply_what_if() -> void:
 	for key in ["first_house_day", "first_house_health", "lair_day", "lair_health", "start_day", "horde_skeletons", "horde_spiders", "horde_health", "horde_speed"]:
 		if cfg.has(key):
 			g.set(key, int(cfg[key]))
-	if cfg.has("bomb"):   # урон бомбы: в середине взрыва у целого дома
+	if cfg.has("bomb"):   # какую долю здоровья героя снимает бомба, например 0.4
 		get_tree().node_added.connect(func(node):
-			if node.has_method("_release_spiders") and "bomb_damage_min" in node:
-				node.bomb_damage_min = int(cfg["bomb"])
-				node.bomb_damage_max = int(int(cfg["bomb"]) * 1.5))
+			if node.has_method("_release_spiders") and "bomb_damage" in node:
+				node.bomb_damage = float(cfg["bomb"]))
 	for key in ["difficulty_start", "difficulty_step", "wanderer_interval", "horde_interval"]:
 		if cfg.has(key):
 			g.set(key, float(cfg[key]))
