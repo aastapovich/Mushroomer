@@ -29,9 +29,17 @@ func _dress_up() -> void:
 	scene.add_child(figures)
 	_add_figure(figures, preload("res://Player/player.tscn"), -HEROES, 1.0)
 	_add_figure(figures, preload("res://Mobs/mushroom.tscn"), HEROES, -1.0)
-	var keep_middle := func(): figures.position.x = get_viewport_rect().size.x / 2.0
-	keep_middle.call()
-	get_viewport().size_changed.connect(keep_middle)
+	# На высоком экране лишнее место — небо: вывеска, фигуры и лес стоят у нижнего края
+	var camera := Camera2D.new()
+	camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
+	add_child(camera)
+	var keep_place := func():
+		var extra: Vector2 = Global.extra_view()
+		figures.position = Vector2(get_viewport_rect().size.x / 2.0, extra.y)
+		$CanvasLayer.offset.y = extra.y
+		camera.position.y = -extra.y
+	keep_place.call()
+	get_viewport().size_changed.connect(keep_place)
 	scene.add_child(Fireflies.new())
 	$CanvasLayer/Title.caps = [5, 6] as Array[int]
 	$CanvasLayer/Title.vines = true

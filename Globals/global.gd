@@ -11,20 +11,33 @@ var learned := {}                # пройденные подсказки об�
 # созданным на ходу, даём материал, на который освещение не действует
 var _ui_material := CanvasItemMaterial.new()
 
-# Картинка всегда 720 в высоту и растягивается под окно, а в ширину видно столько леса,
-# сколько влезает: от 16:9 до 21:9. На остальных экранах по краям тонкие чёрные поля
-const VIEW_HEIGHT := 720.0
-const VIEW_WIDTH_MIN := 1280.0
-const VIEW_WIDTH_MAX := 1728.0   # шире нельзя: в небе появится вторая луна
+# Кадр 1280×720 виден целиком на любом экране. Шире 16:9 — видно больше леса по сторонам,
+# выше (16:10, 4:3) — больше неба, земля всегда у нижнего края (forest_bg.gd, main.gd).
+# Чёрные поля остаются только за пределами от 4:3 до 32:9: дальше лес не нарисован
+const VIEW := Vector2i(1280, 720)
+const VIEW_MAX := Vector2i(2560, 960)
 
 func _fit_screen() -> void:
 	var window := get_tree().root
-	if window.size.y <= 0:
+	if window.size.x <= 0 or window.size.y <= 0:
 		return  # окно свёрнуто
-	var width := clampf(VIEW_HEIGHT * window.size.x / window.size.y, VIEW_WIDTH_MIN, VIEW_WIDTH_MAX)
-	var view := Vector2i(roundi(width), int(VIEW_HEIGHT))
+	var shape := float(window.size.x) / window.size.y
+	var view := VIEW
+	var aspect := Window.CONTENT_SCALE_ASPECT_EXPAND
+	if shape > float(VIEW_MAX.x) / VIEW.y:
+		view.x = VIEW_MAX.x
+		aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	elif shape < float(VIEW.x) / VIEW_MAX.y:
+		view.y = VIEW_MAX.y
+		aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	if window.content_scale_aspect != aspect:
+		window.content_scale_aspect = aspect
 	if window.content_scale_size != view:
 		window.content_scale_size = view
+
+## На сколько экран сейчас больше кадра 1280×720
+func extra_view() -> Vector2:
+	return (get_tree().root.get_visible_rect().size - Vector2(VIEW)).max(Vector2.ZERO)
 
 func _enter_tree() -> void:
 	get_tree().root.size_changed.connect(_fit_screen)

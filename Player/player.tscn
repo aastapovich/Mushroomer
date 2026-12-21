@@ -855,7 +855,7 @@ shape = SubResource("CapsuleShape2D_l8h54")
 [node name="Camera2D" type="Camera2D" parent="." unique_id=70595695]
 process_callback = 0
 limit_left = -6000
-limit_top = 0
+limit_top = -240
 limit_right = 6000
 limit_bottom = 720
 position_smoothing_enabled = true
