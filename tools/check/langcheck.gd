@@ -237,7 +237,12 @@ func _story() -> void:
 		screen.close()
 		await _wait(0.2)
 	g._play_intro()
-	await _wait(3.0)
+	await _wait(4.2)
+	await _shot("izba")  # Лукьян дома, мысль облачком
+	while g.cutscene.get_children().any(func(c): return c is Izba):
+		g.cutscene._next = true
+		await get_tree().process_frame
+	await _wait(1.5)
 	for i in 5:
 		g.cutscene.say(Story.INTRO_SCENE[i])
 		g.cutscene._type.kill()

@@ -50,6 +50,14 @@ const VOLUME := {
 	"Лавка_разрушена": -3.0,
 	"Лавка_скрип": -4.0,           # лавка привстаёт на курьи ножки
 	"Лавка_шаг": -3.0,             # и ступает
+	"Печь_треск": -9.0,            # заставка «Изба»: играет по кругу
+	"Муха": -11.0,                 # там же, вьётся справа над кувшином
+	"Шмыг_носом": -5.0,
+	"Рукав": -6.0,                 # вытер нос
+	"Шаги_изба": -6.0,             # пошёл к двери
+	"Собака": -7.0,                # лает на дворе
+	"Дверь_открылась": -6.0,
+	"Дверь_закрылась": -6.0,
 	"Лазер": -5.0,
 	"Алмаз": -6.0,                # нет файла — звучит «Монета», только выше
 	"Сердечко": -6.0,
@@ -182,6 +190,16 @@ func _play(sound: String, at: Vector2, spread: float, pitch: float) -> void:
 ## Есть ли файл этого звука
 static func has(sound: String) -> bool:
 	return _self != null and _self._streams.get(sound) != null
+
+## Звук по кругу, пока жив тот, кому он нужен (parent). Возвращает проигрыватель: им можно плавно убавить
+static func loop(sound: String, parent: Node) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.bus = "Окружение"
+	parent.add_child(player)
+	if _self:
+		_self._start_loop(player, sound)
+		player.volume_db = VOLUME[sound]
+	return player
 
 ## Звук без места на карте: слышно одинаково откуда угодно, в том числе на паузе
 static func ui(sound: String) -> void:

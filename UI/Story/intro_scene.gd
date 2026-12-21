@@ -1,6 +1,7 @@
 class_name IntroScene
 extends Cutscene
-## Заставка перед первым днём, прямо в лесу игры. Лукьян бредёт в сумерках, забредает
+## Заставка перед первым днём. Сначала изба: Лукьян дома за столом решает сходить по грибы (izba.gd).
+## Потом прямо в лесу игры: Лукьян бредёт в сумерках, забредает
 ## в туман грибницы, за ним увязываются скелеты, и он выходит к лавке. Тексты — Story.INTRO_SCENE.
 ## Потом всё возвращается как было: утро первого дня, герой у лавки.
 
@@ -31,10 +32,34 @@ func _play() -> void:
 	_patch.position = Vector2(MUSHROOMS_X, Gib.GROUND)
 	game.get_node("House").add_child(_patch)
 	game.get_node("House").move_child(_patch, 0)
-	await _shots()
+	await _at_home()
+	if not skipped:
+		await _shots()
 	await fade(1.0, 0.8)
 	_restore()
 	close()
+
+# Изба закрывает собой лес, но лежит под чёрными полосами
+func _at_home() -> void:
+	var izba := Izba.new()
+	add_child(izba)
+	move_child(izba, 0)
+	await fade(0.0, 1.2)
+	await izba.play(self)
+	if not skipped:
+		# стемнело — и только тогда слышно, как он встал, прошёл по избе и вышел
+		izba.hush(4.0)
+		await fade(1.0, 1.2)
+		await _leave()
+	_black.color.a = 1.0
+	izba.queue_free()
+
+# За кадром: шаги, собака на дворе, дверь открылась, закрылась. Пробел обрывает
+func _leave() -> void:
+	for part in [["Шаги_изба", 1.65], ["Собака", 1.6], ["Дверь_открылась", 0.9], ["Дверь_закрылась", 0.9]]:
+		Sounds.ui(part[0])
+		if not await hold(part[1]):
+			return
 
 func _shots() -> void:
 	var text: Array = Story.INTRO_SCENE

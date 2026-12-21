@@ -49,7 +49,7 @@ A 2D platformer built with **Godot 4.8** where the player defends a shop from wa
 
 The files live in `Assets/Sound` and have Russian names: to replace a sound, drop in your own file with the same name. Per-sound volume is set in `Globals/sounds.gd`, overall volume in Settings → Sound (main menu and pause menu).
 
-All sounds and music come from OpenGameArt.org under CC0. Authors: artisticdude, rubberduck, Colodical, AntumDeluge, syncopika, cynicmusic, Emma_MA, Juhani Junkala (SubspaceAudio).
+All sounds and music come from OpenGameArt.org and Freesound.org under CC0. Authors: artisticdude, rubberduck, Colodical, AntumDeluge, syncopika, cynicmusic, Emma_MA, Juhani Junkala (SubspaceAudio), PagDev, qubodup, TinyWorlds, Kinoton.
 ## Tech Stack
 
 - **Godot 4.8** (Mobile)

@@ -26,6 +26,14 @@
   Удар_по_лавке          скелет или Король бьёт лавку: стук дерева
   Глухой_удар            низкий «бум» лавки, звучит вместе со стуком
   Гриб_прыжок            гриб исчез и появился у героя за спиной
+  Печь_треск             заставка: огонь в печи, играет по кругу, слева
+  Муха                   заставка: вьётся над кувшином, играет по кругу, справа
+  Шмыг_носом             заставка: Лукьян шмыгнул носом
+  Рукав                  заставка: вытер нос рукавом
+  Шаги_изба              заставка: встал и пошёл к двери
+  Собака                 заставка: залаяла на дворе
+  Дверь_открылась        заставка: вышел
+  Дверь_закрылась        заставка: и ушёл в лес
   Ночной_лес             сверчки вечером и ночью
   Музыка_день            меню и день
   Музыка_ночная_осада    пока не отбита ночная волна
@@ -34,8 +42,9 @@
 Остальные звуки понятны по именам файлов. По 6 вариантов на каждый звук лежат
 рядом с папкой игры, в «Assets/Mushroomer_звуки_запас», там же «ВАРИАНТЫ ЗВУКОВ.txt».
 
-АВТОРЫ (OpenGameArt.org, лицензия CC0 — можно использовать свободно)
+АВТОРЫ (OpenGameArt.org и Freesound.org, лицензия CC0 — можно использовать свободно)
   Гул_удара, Газ, Из_могилы, Гриб_прыжок, Глухой_удар,
+  Шмыг_носом, Рукав,
   Палка_попадание, Палка_достаёт, Корзина, Корзина_замах, Корзина_бросок   сделаны для этой игры (синтез), без ограничений
   Палка_взмах_1, 3       artisticdude      opengameart.org/content/swishes-sound-pack
   Палка_взмах_2, 3       artisticdude      opengameart.org/content/rpg-sound-pack
@@ -62,6 +71,11 @@
   Шаг_скелет             congusbongus      opengameart.org/content/bones-rattle
   Шаг_трава, Шаг_земля, Покупка  Kenney    opengameart.org/content/50-rpg-sound-effects
   Отказ, Кнопка_нажата, Кнопка_выбор  Kenney  opengameart.org/content/interface-sounds
+  Печь_треск             PagDev            opengameart.org/content/fireplace-sound-loop
+  Дверь_открылась, Дверь_закрылась  qubodup  opengameart.org/content/door-open-door-close
+  Шаги_изба              TinyWorlds        opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
+  Собака                 CC0, добавил автор игры, имя записавшего неизвестно
+  Муха                   Kinoton           freesound.org/s/352057
   Ночной_лес             syncopika         opengameart.org/content/cricket-sounds
   Музыка_день            cynicmusic        opengameart.org/content/dark-forest-theme
   Музыка_ночная_осада    Emma_MA           opengameart.org/content/determined-pursuit-epic-orchestra-loop

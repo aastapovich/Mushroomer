@@ -195,6 +195,10 @@ static func all() -> Dictionary:
 
 static func story() -> Dictionary:
 	return {
+		# Изба: мысли Лукьяна облачком, до трёх коротких строк
+		Story.IZBA_SCENE[0]: "Now, why don't I go\nmushroom picking?\nOut in the woods...",
+		Story.IZBA_SCENE[1]: "Yes! I do believe\nI will...",
+
 		# Заставка перед первым днём, по титру на кадр
 		Story.INTRO_SCENE[0]: "“One more mushroom, then home,” said %s.\nThat was three hours ago." % HERO,
 		Story.INTRO_SCENE[1]: "He had never seen mushrooms like these. He soon wished he never had.",
@@ -260,9 +264,10 @@ or stay and keep defending it: the nights in this forest are not over yet.""",
 		Story.ABOUT:
 """Version %s
 %s
-Sound and music: OpenGameArt.org, CC0 license:
+Sound and music: OpenGameArt.org, Freesound.org, CC0 license:
 artisticdude, rubberduck, Colodical, AntumDeluge, syncopika,
-cynicmusic, Emma_MA, Juhani Junkala (SubspaceAudio)
+cynicmusic, Emma_MA, Juhani Junkala (SubspaceAudio),
+PagDev, qubodup, TinyWorlds, Kinoton
 
 Fonts: Ruslan Display and Kurale, OFL license
 

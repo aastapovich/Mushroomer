@@ -1,6 +1,7 @@
 # Проверки игры со снимками. Работает на Mac и в Windows, кроме Python и Godot ничего не нужно.
 #   python3 tools/check/check.py lang    — английский: всё ли переведено, снимки экранов (langcheck.gd)
 #   python3 tools/check/check.py shots   — как картинка ложится на разные экраны (shots.gd)
+#   python3 tools/check/check.py izba    — заставка «Изба»: три экрана, два языка, Esc и пробел (izbacheck.gd)
 # Если Godot не нашёлся: добавить  --godot "/путь/к/Godot.app/Contents/MacOS/Godot"
 # Проверяется копия проекта во временной папке: сам проект и сохранения игрока не трогаются.
 # Около минуты, на экране открываются несколько окон игры. Снимки и журналы — в папке, которую скрипт напишет в конце.
@@ -14,6 +15,8 @@ PLACES = ['/Applications/Godot*.app/Contents/MacOS/Godot', '~/Applications/Godot
 LANG = ['check', 'menu', 'play', 'story', 'trade']
 SCREENS = [('4x3', '1024x768', ''), ('16x10', '1440x900', ''), ('16x9', '1920x1080', ''), ('21x9', '2560x1080', ''),
 	('32x9', '2560x720', ''), ('full', '1280x720', 'full'), ('max', '1280x720', 'max')]
+IZBA = [('ru16x9', '1280x720', ['lang=ru']), ('en4x3', '1024x768', ['lang=en']), ('ru32x9', '2048x576', ['lang=ru']),
+	('esc', '960x540', ['lang=ru', 'esc=10.4']), ('space', '960x540', ['lang=en', 'space'])]
 NOISE = re.compile(r'shader cache|resources still|ObjectDB instances')
 LIMIT = 90  # секунд на все окна
 
@@ -81,7 +84,7 @@ def main():
 	if hasattr(sys.stdout, 'reconfigure'):
 		sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 	args = argparse.ArgumentParser()
-	args.add_argument('what', choices=['lang', 'shots'])
+	args.add_argument('what', choices=['lang', 'shots', 'izba'])
 	args.add_argument('--godot')
 	args = args.parse_args()
 	godot = find_godot(args.godot)
@@ -89,7 +92,7 @@ def main():
 	copy, out = os.path.join(base, 'project_' + args.what), os.path.join(base, args.what)  # копии разные: можно запускать обе сразу
 	shutil.rmtree(out, ignore_errors=True)
 	os.makedirs(out)
-	script = 'langcheck' if args.what == 'lang' else 'shots'
+	script = {'lang': 'langcheck', 'shots': 'shots', 'izba': 'izbacheck'}[args.what]
 	copy_project(copy)
 	add_scene(copy, script)
 	if wait({'import': start([godot, '--headless', '--path', copy, '--import'], 'import', out)}, 240):
@@ -99,6 +102,9 @@ def main():
 	if args.what == 'lang':
 		for mode in LANG:
 			jobs[mode] = start(common + ['--resolution', '1280x720', 'res://langcheck.tscn', '--', folder, 'mode=' + mode], mode, out)
+	elif args.what == 'izba':
+		for name, size, extra in IZBA:
+			jobs[name] = start(common + ['--resolution', size, 'res://izbacheck.tscn', '--', folder, 'name=' + name] + extra, name, out)
 	else:
 		for name, size, extra in SCREENS:
 			tail = [folder, 'name=' + name] + ([extra] if extra else [])
@@ -109,9 +115,9 @@ def main():
 		print('===', name, '— НЕ УСПЕЛ' if name in late else '')
 		lines = read(out, name + '.log')
 		for line in lines:
-			if re.match(r'(NOKEY|UNUSED|MARKS|CYR|LOOKUP|RU LEAK|RUSSIAN|WIDE|DONE|texts=)', line) or ' window=' in line:
+			if re.match(r'(NOKEY|UNUSED|MARKS|CYR|LOOKUP|RU LEAK|RUSSIAN|WIDE|DONE|FAIL|texts=)', line) or ' изба ' in line or ' window=' in line:
 				print('  ' + line)
-		if args.what == 'lang' and not any(re.match(r'DONE \w+ bad=0$', line) for line in lines):
+		if args.what != 'shots' and not any(re.match(r'DONE \w+ bad=0$', line) for line in lines):
 			failed = True
 		if args.what == 'shots' and sum(' window=' in line for line in lines) != 5:
 			failed = True

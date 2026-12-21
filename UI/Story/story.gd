@@ -14,6 +14,12 @@ const KEYS := [
 	["Esc", "пауза, сохранить игру"],
 ]
 
+# Самое начало: Лукьян дома за столом, мысли облачком (izba.gd). Строки переносить здесь, до трёх в облачке
+const IZBA_SCENE := [
+	"А не сходить ли мне\nпо грибы? В лес...",
+	"Да! Пожалуй, схожу...",
+]
+
 # Заставка перед первым днём: живая сценка на движке (intro_scene.gd), по титру на кадр
 const INTRO_SCENE := [
 	"«Ещё один грибок — и домой», — сказал %s.\nЭто было три часа назад." % HERO,
@@ -101,9 +107,10 @@ static func about() -> Array:
 const BY := "Автор: %s\n"
 const ABOUT := """Версия %s
 %s
-Звуки и музыка — OpenGameArt.org, лицензия CC0:
+Звуки и музыка — OpenGameArt.org, Freesound.org, лицензия CC0:
 artisticdude, rubberduck, Colodical, AntumDeluge, syncopika,
-cynicmusic, Emma_MA, Juhani Junkala (SubspaceAudio)
+cynicmusic, Emma_MA, Juhani Junkala (SubspaceAudio),
+PagDev, qubodup, TinyWorlds, Kinoton
 
 Шрифты: Ruslan Display и Kurale, лицензия OFL
 
