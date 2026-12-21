@@ -41,6 +41,19 @@ func _ready() -> void:
 	_add_slider(battle, "Тряска и вспышки", Juice.get_level(), Juice.MAX_LEVEL, func(level: int):
 		Juice.set_level(level))
 
+	# Название вкладки на двух языках: найдёт и тот, кто этого языка не знает
+	var language := _add_tab("Язык")
+	_tabs.set_tab_title(_tabs.get_tab_count() - 1, "Язык · Language")
+	var boards := {}
+	for code in Lang.LIST:
+		var board := Wood.button(language, Lang.LIST[code], 32, Vector2(250, 54))
+		board.chosen = code == Lang.now
+		boards[code] = board
+		board.pressed.connect(func():
+			Lang.choose(code)
+			for other in boards:
+				boards[other].chosen = other == code)
+
 	Wood.button(box, "Назад  [Esc]", 26, Vector2(230, 46)).pressed.connect(close)
 	sound.find_children("*", "HSlider", true, false)[0].grab_focus()
 
@@ -64,6 +77,7 @@ func _add_tab(text: String) -> VBoxContainer:
 	_tabs.add_child(margin)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 18)
+	column.custom_minimum_size.x = 656.0  # все вкладки одной ширины: иначе заголовки не влезают и прячутся
 	margin.add_child(column)
 	return column
 

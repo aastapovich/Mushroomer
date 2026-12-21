@@ -40,6 +40,7 @@ func extra_view() -> Vector2:
 	return (get_tree().root.get_visible_rect().size - Vector2(VIEW)).max(Vector2.ZERO)
 
 func _enter_tree() -> void:
+	Lang.start()
 	get_tree().root.size_changed.connect(_fit_screen)
 	_fit_screen()
 	_ui_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED

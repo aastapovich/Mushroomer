@@ -25,7 +25,7 @@ func _ready() -> void:
 	var lines := VBoxContainer.new()
 	paper.add_child(lines)
 	Wood.text(lines, "Король пал, но его войско унесло Лунный Шар..." if king_fallen else "Лунный Шар снова у скелетов...", 26, Wood.INK)
-	Wood.text(lines, "День: %d     Врагов повержено: %d" % [days, killed], 24, Wood.RED_INK)
+	Wood.text(lines, Lang.t("День: %d     Врагов повержено: %d") % [days, killed], 24, Wood.RED_INK)
 
 	var first: Button
 	if has_save:

@@ -15,7 +15,7 @@ A 2D platformer built with **Godot 4.8** where the player defends a shop from wa
 - Magic laser (`E`) — a gift of the Moon Orb, unlocked when the first monster house falls. One charge per night; a shot costs 10 ⭐ and burns every skeleton near the shop
 - Three difficulty levels, chosen before a new game; the numbers are the `DIFFICULTY` table in `Globals/balance.gd`
 - Slide (`S` while moving) takes half of a skeleton's health while the hero slips past; can be upgraded at the shop
-- Combat feedback (the `Juice/` folder): hit-stop and camera shake, sparks, damage numbers, skeletons bursting into bones, a hit streak counter. Shake and flash strength is in Settings → Бой (Combat), 0 turns it off
+- Combat feedback (the `Juice/` folder): hit-stop and camera shake, sparks, damage numbers, skeletons bursting into bones, a hit streak counter. Shake and flash strength is in Settings → Combat, 0 turns it off
 - Three-hit combo: mash attack and every strike still lands
 - Trading at the shop (`F`): three tabs — skills, weapons, shop (switch with `A` and `D`). Stick, basket, magnet and blue diamonds for gold; health, slide, long throw, walls and repairs for bones; a spare laser charge, a life and top upgrade levels for red diamonds (earned by repelling sieges and destroying monster houses). Once the King's army is beaten, the shop tab adds an exchange of bones for gold and red diamonds at a poor rate. All prices, upgrade steps and income live in one table: `Globals/balance.gd`
 - The shop looks better with every rebuild: from a ramshackle thatched hut to a carved tower house with a golden rooster, six looks in all (`tools/shop/shop_levels.py`)

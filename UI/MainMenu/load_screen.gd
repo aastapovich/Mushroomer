@@ -2,6 +2,8 @@ class_name LoadScreen
 extends CanvasLayer
 ## Список сохранений: открывается из главного меню, с паузы и после поражения.
 
+const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
 var _menu: Node           # меню под списком: прячем, чтобы стрелки не уходили на его кнопки
 var _button: Control      # куда вернуть фокус
 
@@ -37,11 +39,13 @@ func _ready() -> void:
 	first.grab_focus()
 
 func _describe(save: Dictionary) -> String:
-	return "День %d  ·  %s  ·  %s" % [save["day"], save["title"], Levels.LIST[save["level"]]["name"]]
+	return Lang.t("День %d  ·  %s  ·  %s") % [save["day"], Lang.t(save["title"]), Lang.t(Levels.LIST[save["level"]]["name"])]
 
 func _when(save: Dictionary) -> String:
 	var shift: int = Time.get_time_zone_from_system()["bias"] * 60
 	var at := Time.get_datetime_dict_from_unix_time(int(save["time"]) + shift)
+	if Lang.now == "en":  # 03.04 англичане и американцы прочтут по-разному, поэтому месяц словом
+		return "%d %s  %02d:%02d" % [at["day"], MONTHS[at["month"] - 1], at["hour"], at["minute"]]
 	return "%02d.%02d  %02d:%02d" % [at["day"], at["month"], at["hour"], at["minute"]]
 
 func _input(event: InputEvent) -> void:

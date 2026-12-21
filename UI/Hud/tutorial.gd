@@ -55,7 +55,7 @@ func learn(step: String) -> void:
 		return
 	Global.learned[step] = true
 	if step == _shown:
-		_label.text = "✔  " + STEPS[step]
+		_label.text = "✔  " + Lang.t(STEPS[step])
 		_label.modulate = DONE_COLOR
 		_wait = DONE_TIME + PAUSE_TIME
 

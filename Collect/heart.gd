@@ -51,7 +51,7 @@ func _on_picup_area_body_entered(body: Node2D) -> void:
 			body.add_life()
 		Kind.SHOP:
 			Signals.shop.repair(shop_repair)
-			body.hud.hint("Лавка отремонтирована: +%d 🏠" % shop_repair)
+			body.hud.hint(Lang.t("Лавка отремонтирована: +%d 🏠") % shop_repair)
 		Kind.MAGNET:
 			body.take_magnet()
 	_vanish()

@@ -67,10 +67,14 @@ func _show_page() -> void:
 		child.queue_free()
 	var page: Dictionary = pages[_page]
 	_title.text = page["title"]
+	# Текст вместе с клавишами еле помещается по высоте: такая страница плотнее
+	var tight: bool = page["text"] != "" and page.has("keys")
+	_body.add_theme_constant_override("separation", 8 if tight else 14)
+	_button.get_parent().add_theme_constant_override("separation", 12 if tight else 22)
 	if page["text"] != "":
-		Wood.text(_body, page["text"], 24, Wood.INK)
+		Wood.text(_body, page["text"], 21 if tight else 24, Wood.INK)
 	if page.has("keys"):
-		_add_keys(page["keys"])
+		_add_keys(page["keys"], tight)
 	if page.get("link", "") != "":
 		_add_link(page["link"])
 	_button.text = "Дальше" if _page < pages.size() - 1 else page.get("button", "В бой!")
@@ -106,14 +110,14 @@ func _add_link(url: String) -> void:
 	link.add_theme_color_override("font_color", Wood.RED_INK)
 	_body.add_child(link)
 
-func _add_keys(keys: Array) -> void:
+func _add_keys(keys: Array, tight: bool) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	grid.add_theme_constant_override("h_separation", 28)
-	grid.add_theme_constant_override("v_separation", 6)
+	grid.add_theme_constant_override("v_separation", 0 if tight else 6)
 	_body.add_child(grid)
 	for pair in keys:
 		for i in 2:
-			var label := Wood.text(grid, pair[i], 22, Wood.RED_INK if i == 0 else Wood.INK)
+			var label := Wood.text(grid, pair[i], 20 if tight else 22, Wood.RED_INK if i == 0 else Wood.INK)
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if i == 0 else HORIZONTAL_ALIGNMENT_LEFT

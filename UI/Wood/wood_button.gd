@@ -79,7 +79,7 @@ func _draw() -> void:
 	var base := Wood.GOLD if carved else Wood.CREAM
 	var bright := (1.0 if lit else 0.88) * (0.6 if shade < 1.0 else 1.0)
 	var color := Color(base.r * bright, base.g * bright, base.b * bright)
-	_main.write(text, letter_size, carved)
+	_main.write(atr(text), letter_size, carved)
 	if right_text == "":
 		_main.draw(self, center, color, turn)
 	else:
@@ -94,5 +94,5 @@ func _draw() -> void:
 func _draw_row(center: Vector2, color: Color, turn: float) -> void:
 	var edge := size.x / 2.0 - MARGIN * 0.9
 	_main.draw(self, center + Vector2(_main.width / 2.0 - edge, 0).rotated(turn), color, turn)
-	_right.write(right_text, letter_size, carved)
+	_right.write(atr(right_text), letter_size, carved)
 	_right.draw(self, center + Vector2(edge - _right.width / 2.0, 0).rotated(turn), color, turn)

@@ -7,6 +7,8 @@ signal resume_pressed
 signal menu_pressed
 signal quit_pressed
 
+var _level_label: Label
+
 ## Включает always-режим и устанавливает фокус на первую кнопку.
 func _ready():
 	# Устанавливаем режим обработки - работает даже на паузе
@@ -17,7 +19,9 @@ func _ready():
 
 # Выбранная сложность под словом «ПАУЗА»
 func _show_level() -> void:
-	var label := Wood.text($Background/Container/Spacer, "Сложность: " + Levels.now()["name"].to_lower(), 20)
+	_level_label = Wood.text($Background/Container/Spacer, "", 20)
+	_write_level()
+	var label := _level_label
 	label.add_theme_constant_override("outline_size", 8)
 	label.add_theme_color_override("font_outline_color", Wood.DARK)
 	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -25,6 +29,14 @@ func _show_level() -> void:
 	sign.setup($Background/Container/Title, $Background/Container)
 	$Background.add_child(sign)
 	$Background.move_child(sign, 0)
+
+func _write_level() -> void:
+	_level_label.text = Lang.t("Сложность: %s") % Lang.t(Levels.now()["name"]).to_lower()
+
+# В настройках сменили язык
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and _level_label:
+		_write_level()
 
 ## Esc на паузе возвращает в игру: game.gd сам стоит на паузе и клавишу не слышит.
 ## Первый Esc сюда не попадает: меню ещё скрыто. Открытые настройки забирают Esc себе.

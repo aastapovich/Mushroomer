@@ -86,8 +86,8 @@ func _find_goal(houses: Array) -> String:
 			return "Дом палкой не возьмёшь. Осмотри всё вокруг" if _edge_side(house) == 0 else "Обследуй лес: монстры откуда-то приходят"
 		if absf(away) < NEAR_HOUSE:
 			return "Бей дерево возле дома: в нём его сердце"
-		var side := "слева" if away < 0.0 else "справа"
-		return ("Разрушь логово Короля: оно %s" if house.royal else "Разрушь Дом монстров: он %s") % side
+		# Только намёк: где искать, игрок вспоминает сам
+		return "Король просыпается. Его логово где-то в чаще" if house.royal else "Дом монстров ещё дышит. Где-то в чаще бьётся его сердце"
 	if game.boss_state == game.Boss.DEFEATED:
 		return "Лес спасён! Защищай лавку дальше"
 	if game.is_night():
@@ -107,13 +107,11 @@ func _show_goal(text: String) -> void:
 func _update_time() -> void:
 	var left: float = game.timer.time_left
 	if game.is_night():
-		_time.text = "До рассвета " + _clock_text(left)
+		_time.text = Lang.t("До рассвета %s") % _clock_text(left)
 		return
 	left += (game.NIGHT - game.state) * game.morning_time
-	_time.text = "До ночи " + _clock_text(left)
 	var hurry: bool = left < HURRY_TIME and _edge_side(Signals.shop) != 0
-	if hurry:
-		_time.text += " — пора к лавке!"
+	_time.text = Lang.t("До ночи %s — пора к лавке!" if hurry else "До ночи %s") % _clock_text(left)
 	_time.modulate = Color(1.0, 0.65, 0.45) if hurry else Color.WHITE
 
 func _clock_text(seconds: float) -> String:
@@ -144,7 +142,7 @@ func _add_arrow(target: Node2D, title: String, color: Color) -> void:
 		return
 	var away := absf(target.global_position.x - game.player.global_position.x)
 	_arrows.append({"side": side, "color": color,
-		"text": "%s %d м" % [title, roundi(away / PIXELS_IN_METER)]})
+		"text": Lang.t("%s %d м") % [Lang.t(title), roundi(away / PIXELS_IN_METER)]})
 
 func _draw() -> void:
 	var font := get_theme_default_font()

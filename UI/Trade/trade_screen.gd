@@ -158,7 +158,7 @@ func _cost(id: String) -> Dictionary:
 
 func _title(item: Dictionary) -> String:
 	if not item["text"].contains("%d"):
-		return item["text"]
+		return Lang.t(item["text"])
 	var step: Variant
 	match item["id"]:
 		"repair": step = Balance.REPAIR_HEALTH
@@ -167,7 +167,7 @@ func _title(item: Dictionary) -> String:
 		_: step = Balance.step(item["id"])
 	if item["text"].contains("%%"):
 		step *= 100.0  # доля — в проценты
-	return item["text"] % roundi(step)
+	return Lang.t(item["text"]) % roundi(step)
 
 # Сколько осад ещё отбить до следующего уровня; 0 — он уже открыт
 func _sieges_left(id: String) -> int:
@@ -199,7 +199,7 @@ func _can_buy(id: String) -> bool:
 func _unavailable_text(id: String) -> String:
 	var sieges := _sieges_left(id)
 	if sieges > 0:
-		return "ещё %d %s" % [sieges, "осада" if sieges == 1 else ("осады" if sieges < 5 else "осад")]
+		return Lang.t("ещё %d осада" if sieges == 1 else ("ещё %d осады" if sieges < 5 else "ещё %d осад")) % sieges
 	if id == "repair":
 		return "лавка цела"
 	if id == "charge" and not game.player.laser_unlocked:
@@ -216,46 +216,46 @@ func _show_about(id: String) -> void:
 	var next := ""
 	match id:
 		"vitality":
-			now = "Здоровье героя: %d" % hero.max_health
+			now = Lang.t("Здоровье героя: %d") % hero.max_health
 			next = str(hero.max_health + Balance.step("vitality"))
 		"slide":
-			now = "Подкат отнимает у скелета %d%%" % roundi(hero.slide_power * 100.0)
+			now = Lang.t("Подкат отнимает у скелета %d%%") % roundi(hero.slide_power * 100.0)
 			next = "%d%%" % roundi((hero.slide_power + Balance.step("slide")) * 100.0)
 		"magnet":
-			now = "Магнит работает %d сек" % roundi(hero.magnet_time)
-			next = "%d сек" % roundi(hero.magnet_time + Balance.step("magnet"))
+			now = Lang.t("Магнит работает %d сек") % roundi(hero.magnet_time)
+			next = Lang.t("%d сек") % roundi(hero.magnet_time + Balance.step("magnet"))
 		"sword":
-			now = "Урон палки: +%d" % hero.sword_bonus
+			now = Lang.t("Урон палки: +%d") % hero.sword_bonus
 			next = "+%d" % (hero.sword_bonus + Balance.step("sword"))
 		"basket":
-			now = "В броске %s" % _throw_text(level)
+			now = Lang.t("В броске %s") % _throw_text(level)
 			next = _throw_text(level + 1)
 		"reach":
-			now = "Шары летят %d%% от обычного" % roundi(hero.ball_reach * 100.0)
+			now = Lang.t("Шары летят %d%% от обычного") % roundi(hero.ball_reach * 100.0)
 			next = "%d%%" % roundi((hero.ball_reach + Balance.step("reach")) * 100.0)
 		"walls":
-			now = "Здоровье лавки: %d" % shop.max_value_health
-			next = "%d, и она похорошеет" % (shop.max_value_health + Balance.step("walls"))
+			now = Lang.t("Здоровье лавки: %d") % shop.max_value_health
+			next = Lang.t("%d, и она похорошеет") % (shop.max_value_health + Balance.step("walls"))
 		"repair":
-			now = "Сейчас у лавки %d из %d. Ремонт дорожает с каждым днём" % [shop.health, shop.max_value_health]
+			now = Lang.t("Сейчас у лавки %d из %d. Ремонт дорожает с каждым днём") % [shop.health, shop.max_value_health]
 		"diamond":
-			now = "Шар стоит %d 💎, полный бросок [Q] — %d 💎" % [Balance.BALL_DIAMONDS, (hero.extra_balls + 1) * Balance.BALL_DIAMONDS]
+			now = Lang.t("Шар стоит %d 💎, полный бросок [Q] — %d 💎") % [Balance.BALL_DIAMONDS, (hero.extra_balls + 1) * Balance.BALL_DIAMONDS]
 		"charge":
-			now = "Запасных зарядов: %d из %d" % [hero.laser_spare, Balance.MAX_SPARE_CHARGES]
+			now = Lang.t("Запасных зарядов: %d из %d") % [hero.laser_spare, Balance.MAX_SPARE_CHARGES]
 		"life":
-			now = "Жизней: %d из %d" % [hero.lives, hero.max_lives]
+			now = Lang.t("Жизней: %d из %d") % [hero.lives, hero.max_lives]
 		"bones_gold":
 			now = "Курс невыгодный: обмен — для тех, у кого всё уже куплено"
 		"bones_red":
 			now = "Красный алмаз — жизнь, заряд лазера или верхний уровень улучшения"
 	_about.text = "%s  →  %s" % [now, next] if grows else now
 	if _sieges_left(id) > 0:
-		_about.text = "%s.  Дальше — за отбитые осады" % now
+		_about.text = Lang.t("%s.  Дальше — за отбитые осады") % Lang.t(now)
 
 func _throw_text(level: int) -> String:
 	var balls: int = 1 + level * Balance.step("basket")
-	var word := "шар" if balls == 1 else ("шара" if balls < 5 else "шаров")
-	return "%d %s за %d 💎" % [balls, word, balls * Balance.BALL_DIAMONDS]
+	var text := "%d шар за %d 💎" if balls == 1 else ("%d шара за %d 💎" if balls < 5 else "%d шаров за %d 💎")
+	return Lang.t(text) % [balls, balls * Balance.BALL_DIAMONDS]
 
 func _price_text(id: String) -> String:
 	var cost := _cost(id)

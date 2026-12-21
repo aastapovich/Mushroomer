@@ -186,7 +186,7 @@ func add_life() -> void:
 # Магнит: монетки сами летят к герою. Второй магнит заводит время заново
 func take_magnet() -> void:
 	magnet_left = magnet_time
-	hud.hint("Магнит: монетки летят к тебе %d сек 🧲" % roundi(magnet_time))
+	hud.hint(Lang.t("Магнит: монетки летят к тебе %d сек 🧲") % roundi(magnet_time))
 
 ## Газ Короля или гриба: герой еле идёт и бьёт медленнее. Подкат и корзина — как обычно
 func poison(time: float) -> void:
@@ -248,7 +248,7 @@ func move_state(delta: float):
 		if balls_to_throw() > 0:
 			state = ATTACK3
 		else:
-			hud.hint("Для шара нужен алмаз: %d 💎" % Balance.BALL_DIAMONDS)
+			hud.hint(Lang.t("Для шара нужен алмаз: %d 💎") % Balance.BALL_DIAMONDS)
 	if Input.is_action_just_pressed("laser") and atack_cooldown and _can_cast_laser():
 		state = LASER
 
@@ -336,7 +336,7 @@ func _can_cast_laser() -> bool:
 	elif not _has_laser_charge():
 		hud.hint("Лазер зарядится с наступлением ночи")
 	elif hud.skill_count < laser_cost:
-		hud.hint("Для лазера нужно %d ⭐" % laser_cost)
+		hud.hint(Lang.t("Для лазера нужно %d ⭐") % laser_cost)
 	elif abs(global_position.x - Signals.shop.global_position.x) > laser_radius:
 		hud.hint("Лазер работает только у лавки")
 	elif _laser_targets().is_empty():

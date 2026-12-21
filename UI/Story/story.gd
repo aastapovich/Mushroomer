@@ -1,6 +1,6 @@
 class_name Story
 extends RefCounted
-## Все тексты истории. Меняй их здесь: код игры трогать не нужно.
+## Все тексты истории. Меняй их здесь: код игры трогать не нужно. Английские — в Globals/english.gd.
 
 const HERO := "Лукьян"  ## Имя героя
 
@@ -94,9 +94,12 @@ const CONTROLS := [
 ]
 
 static func about() -> Array:
-	var author := "Автор: %s\n" % AUTHOR if AUTHOR != "" else ""
+	var author := Lang.t(BY) % AUTHOR if AUTHOR != "" else ""
 	return [{"title": "Mushroomer", "button": "Назад", "link": LINK, "text":
-"""Версия %s
+		Lang.t(ABOUT) % [ProjectSettings.get_setting("application/config/version"), author]}]
+
+const BY := "Автор: %s\n"
+const ABOUT := """Версия %s
 %s
 Звуки и музыка — OpenGameArt.org, лицензия CC0:
 artisticdude, rubberduck, Colodical, AntumDeluge, syncopika,
@@ -105,4 +108,4 @@ cynicmusic, Emma_MA, Juhani Junkala (SubspaceAudio)
 Шрифты: Ruslan Display и Kurale, лицензия OFL
 
 Сделано на Godot Engine, лицензия MIT
-godotengine.org/license""" % [ProjectSettings.get_setting("application/config/version"), author]}]
+godotengine.org/license"""

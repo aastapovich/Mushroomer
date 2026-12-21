@@ -32,12 +32,21 @@ func set_level(value: int) -> void:
 		return
 	level = value
 	for i in LAYERS.size():
-		[$Back, $Inside, $Front, $Light][i].texture = load(ART % [level, LAYERS[i]])
+		var path := ART % [level, LAYERS[i]]
+		var translated := path.replace(".png", "_%s.png" % Lang.now)  # вывеска на другом языке: tools/shop/sign_en.ps1
+		[$Back, $Inside, $Front, $Light][i].texture = load(translated if ResourceLoader.exists(translated) else path)
 	$Smoke.position = SMOKE[level]
 	var lamps: Node2D = $"../Light"
 	lamps.get_node("PointLight2D").position = position + LAMPS[level] * Vector2(-SIZE, SIZE)
 	lamps.get_node("PointLight2D2").position = position + LAMPS[level] * SIZE
 	lamps.get_node("PointLight2D2").visible = level > 0  # у развалюхи один фонарь
+
+# Сменили язык — сменилась и вывеска
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and level >= 0:
+		var now := level
+		level = -1
+		set_level(now)
 
 ## Только что перестроили: лавка вырастает в облаке пыли и щепок. Начнётся, когда закроют окно торговли
 func celebrate() -> void:

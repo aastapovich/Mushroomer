@@ -60,7 +60,7 @@ func board_rect() -> Rect2:
 
 # Собирает строки, возвращает ширину и высоту букв
 func _write() -> Vector2:
-	var parts := text.split("\n")
+	var parts := atr(text).split("\n")
 	_lines.resize(parts.size())
 	var zoom := 1.0
 	var area := Vector2.ZERO

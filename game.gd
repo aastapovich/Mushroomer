@@ -278,7 +278,7 @@ func add_day_text():
 	current_day = day_count
 	_update_difficulty()
 	get_tree().call_group("mushrooms", "grow")
-	day_text.text = "День " + str(day_count)
+	day_text.text = Lang.t("День %d") % day_count
 	day_nigth.text = str(day_count)
 	_grow_mycelia()
 
@@ -440,6 +440,7 @@ func _setup_siege() -> void:
 	_siege_text.modulate.a = 0.0
 	$UI.add_child(_siege_text)
 	_siege_text.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_siege_text.grow_horizontal = Control.GROW_DIRECTION_BOTH  # длинная надпись остаётся посередине
 	_siege_text.custom_minimum_size.y = 160.0
 	_siege_text.position.y = 200.0
 
@@ -452,7 +453,7 @@ func _begin_night() -> void:
 	if not _siege_coming:
 		start_siege()
 	_siege_coming = false
-	_show_siege_text("Ночь %d: скелеты идут!" % _siege_night)
+	_show_siege_text(Lang.t("Ночь %d: скелеты идут!") % _siege_night)
 	player.recharge_laser()
 	if current_day > 1:
 		get_tree().create_timer(randf_range(15.0, night_time * 0.6), false).timeout.connect(_shop_stretches)
@@ -525,8 +526,8 @@ func _on_siege_skeleton_died() -> void:
 		sieges_won += 1
 		set_upgrades({})
 		Signals.shop.repair(Balance.SHOP_PER_SIEGE)
-		_show_siege_text("Осада отбита!\n+%d 💰   +%d 💎   +%d ♦️   +%d 🏠" % [gold, Balance.SIEGE_DIAMONDS, Balance.SIEGE_RED, Balance.SHOP_PER_SIEGE]
-			+ ("\nВ лавке открыт %d-й уровень улучшений" % Balance.open_level(sieges_won) if sieges_won in Balance.SIEGES_FOR_LEVEL else ""))
+		_show_siege_text(Lang.t("Осада отбита!\n+%d 💰   +%d 💎   +%d ♦️   +%d 🏠") % [gold, Balance.SIEGE_DIAMONDS, Balance.SIEGE_RED, Balance.SHOP_PER_SIEGE]
+			+ (Lang.t("\nВ лавке открыт %d-й уровень улучшений") % Balance.open_level(sieges_won) if sieges_won in Balance.SIEGES_FOR_LEVEL else ""))
 
 func _show_siege_text(text: String) -> void:
 	_siege_text.text = text
