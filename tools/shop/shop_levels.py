@@ -56,6 +56,8 @@ class Art:
         if dots: [s.dot(0xf2e6cf,x+a*h,y-b*h,h*.07,h*.055) for a,b in((-.22,.68),(.04,.88),(.25,.66))]
     def save(s,name): s.s.makeImageSnapshot().save(os.path.join(OUT,name+'.png'),skia.kPNG)
 
+# Вывеска на каждом языке: слово, половина ширины доски и размер букв по уровням
+SIGN={'':('ЛАВКА',[70,74,80,84,88,92],[27,28,30,31,32,33]), '_en':('EMPORIUM',[96,99,105,109,114,118],[27,28,30,31,32,33])}
 WIN=(-100,-186,100,-64)              # проём окна: у всех уровней один и тот же
 PEAK=[-338,-352,-392,-412,-432,-446]; EAVE=[-206,-210,-224,-232,-238,-240]; HALF=[196,202,214,222,230,234]; WALL=150
 LAMPS=[[(-176,-108)],[(-178,-112),(180,-108)],[(-182,-112),(182,-112)],[(-184,-116),(184,-116)],[(-188,-120),(188,-120)],[(-190,-122),(190,-122)]]
@@ -176,7 +178,7 @@ def inside(n):
         a.line(D,1.4,x,T,x,T+14); a.poly(0x6b7a34 if x%4 else 0x8a4a2a,x-4,T+14,x+4,T+14,x+7,T+31,x,T+36,x-7,T+31,ink=1.3,t=.12)
     a.c.restore(); a.save(f'shop{n}_inside')
 
-def front(n):
+def front(n,lang=''):
     a=Art(80+n); L,T,Rr,B=WIN; e=EAVE[n]; wood=OLD if n<2 else LOG if n==2 else NEW
     # рама окна
     if n==0: a.beam(9,L-3,T-6,L+1,-120,L-5,B+2,wood=OLD); a.beam(9,Rr+4,T-2,Rr-1,-110,Rr+3,B+2,wood=OLD); a.beam(9,L-10,T-5,0,T-1,Rr+12,T-6,wood=OLD)
@@ -213,7 +215,7 @@ def front(n):
         a.c.drawPath(a.path((-104,T-8,104,T-8,112,T+10,-112,T+10)),skia.Paint(AntiAlias=True,Shader=skia.GradientShader.MakeLinear([(0,T-8),(0,T+12)],[C(0,120),C(0,0)])))
         a.beam([0,7,8,9,10,10][n],-108,T-9,108,T-9,wood=wood)
     # вывеска
-    sy=e-12 if n else e-10; tw=[70,74,80,84,88,92][n]
+    sy=e-12 if n else e-10; word,tw,size=SIGN[lang][0],SIGN[lang][1][n],SIGN[lang][2][n]
     a.c.save(); a.c.translate(0,sy)
     if n==0: a.c.translate(12,4); a.c.rotate(-7)
     if n==1: a.c.rotate(1.5)
@@ -223,7 +225,7 @@ def front(n):
     a.line(wood[1],2.4,-tw,-18,tw,-19,a=170); a.c.restore()
     if n>=4: q=a.path((-tw+7,-14,tw-7,-15,tw-6,14,-tw+7,14)); a.c.drawPath(q,a.p(GOLDC if n==5 else 0xc9965a,1.8))
     [a.dot(0x9c9a94,x,y,2,ink=.8) for x in(-tw+9,tw-9) for y in((-12,12) if n<4 else(0,))]
-    f=skia.Font(FONT,[27,28,30,31,32,33][n]); w=f.measureText('ЛАВКА'); a.c.drawString('ЛАВКА',-w/2,11,f,a.p(INK,4)); a.c.drawString('ЛАВКА',-w/2,11,f,a.p([0xb5a486,0xc9b48a,0xd8a860,0xe8b060,0xf0b85a,0xffd070][n]))
+    f=skia.Font(FONT,size); w=f.measureText(word); a.c.drawString(word,-w/2,11,f,a.p(INK,4)); a.c.drawString(word,-w/2,11,f,a.p([0xb5a486,0xc9b48a,0xd8a860,0xe8b060,0xf0b85a,0xffd070][n]))
     if n==5: a.shroom(-tw-2,16,24); a.shroom(tw+4,16,20)
     a.c.restore()
     # гирлянды сушёных грибов
@@ -261,9 +263,9 @@ def front(n):
             a.line(0xc9b48a,1.4,*[c for i in range(9) for t in(i/8,) for c in(sx*(34+170*t),p+60+118*t+math.sin(t*math.pi)*20)])
     if n>=2:                                 # решётка подвала: там Лунный Шар
         a.poly(0x0c0808,-26,-25,26,-25,24,-5,-24,-5,ink=2.4,t=.12)
-    a.save(f'shop{n}_front')
+    a.save(f'shop{n}_front{lang}')
 
-def light(n):
+def light(n,lang=''):
     a=Art(90+n); e=EAVE[n]; p=PEAK[n]; ay=p+(e-p)*(.52 if n else .55)
     a.glow(0xff9a3a,[34,44,60,70,78,88][n],0,-124,158,120)
     if n==0:                                 # свет сочится сквозь щели
@@ -278,11 +280,11 @@ def light(n):
     for x,y in LAMPS[n]:
         k=.7 if n<2 else 1; a.glow(0xffa030,int(120*k),x,y,54); a.poly(0xffb02e if n else 0xd88a2a,x-7.5,y-15,x+7.5,y-15,x+6,y+15,x-6,y+15); a.glow(0xffffd8,255 if n else 170,x,y+2,9,15); a.line(0x1c1a1a,1.8,x,y-16,x,y+16)
     if n>=3:
-        f=skia.Font(FONT,[27,28,30,31,32,33][n]); w=f.measureText('ЛАВКА'); sy=e-12; a.glow(0xff9a30,60,0,sy,100,30); a.c.drawString('ЛАВКА',-w/2,sy+11,f,a.p([0,0,0,0xf0b868,0xffc670,0xffdc8a][n]))
+        word,tw,size=SIGN[lang][0],SIGN[lang][1][n],SIGN[lang][2][n]; f=skia.Font(FONT,size); w=f.measureText(word); sy=e-12; a.glow(0xff9a30,60,0,sy,tw+16 if lang else 100,30); a.c.drawString(word,-w/2,sy+11,f,a.p([0,0,0,0xf0b868,0xffc670,0xffdc8a][n]))
     if n==5:                                 # огоньки вдоль карниза
         for i in range(-6,7):
             if abs(i)>2: x=i*33; a.glow(0xffc050,150,x,e+22,15); a.dot(0xffe9a8,x,e+22,2.8,3.6)
-    a.save(f'shop{n}_light')
+    a.save(f'shop{n}_light{lang}')
 
 def keeper():
     # седой лавочник по пояс, прилавок закрывает его снизу. Середина лица в (0,0), смотрит чуть вправо
@@ -308,5 +310,9 @@ def keeper():
         a.poly(0xa89a84,-24,-13,-23,-20,-12,-22,0,-22.5,12,-22,23,-20,24,-13,12,-12,0,-11.5,-12,-12,ink=1.7,t=.12); [a.line(0x7c705e,1.2,x,-19,x-1.5,-14) for x in range(-19,23,5)]; [a.line(0xd2c6b0,1.2,x+2,-20,x+1,-17) for x in range(-17,21,6)]
         a.save(name)
 
-for n in range(6): back(n); inside(n); front(n); light(n)
+for n in range(6):
+    back(n); inside(n)
+    for lang in SIGN:
+        front(n,lang)
+        if n>=3 or not lang: light(n,lang)   # буквы светятся с третьего уровня
 keeper()

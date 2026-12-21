@@ -33,7 +33,7 @@ func set_level(value: int) -> void:
 	level = value
 	for i in LAYERS.size():
 		var path := ART % [level, LAYERS[i]]
-		var translated := path.replace(".png", "_%s.png" % Lang.now)  # вывеска на другом языке: tools/shop/sign_en.ps1
+		var translated := path.replace(".png", "_%s.png" % Lang.now)  # вывеска на другом языке: SIGN в tools/shop/shop_levels.py
 		[$Back, $Inside, $Front, $Light][i].texture = load(translated if ResourceLoader.exists(translated) else path)
 	$Smoke.position = SMOKE[level]
 	var lamps: Node2D = $"../Light"
