@@ -32,6 +32,8 @@ const BOMB_GAP := 0.22                      # Между бомбами одно
 const ROYAL_SIZE := 1.3                     # Во сколько раз логово больше обычного дома
 const HOUSE_SCALE := Vector2(0.4, 0.4)      # размер картинки в сцене: она нарисована в 2,5 раза крупнее
 const HOUSE_BOTTOM := 143.0                 # От центра дома до земли
+const HEART_HIDDEN := 40.0                  # Ширина сердца для удара, пока его не нашли
+const HEART_OPEN := 140.0                   # ...и когда нашли: можно бить, стоя рядом с деревом
 
 var current_health: int
 var player_in_zone: bool = false
@@ -40,7 +42,11 @@ var _bombs_left: int = 0   # ещё не вылетели из этого зал
 var is_destroyed: bool = false
 var _recoil: Tween
 var _inside := HouseInside.new()  # свет в окне и тень того, кто сейчас выйдет
-var heart_found: bool = false  # герой нашёл, куда бить: теперь можно показывать дорогу (guide.gd)
+var heart_found: bool = false:  # герой нашёл, куда бить: теперь можно показывать дорогу (guide.gd)
+	set(value):
+		heart_found = value
+		_fit_heart()
+var _tree := HeartTree.new()  # дерево шатается, роняет листья и искрит
 var _since_damage: float = 0.0
 var _regen_pool: float = 0.0  # накопленные доли HP
 
@@ -54,6 +60,10 @@ func _ready() -> void:
 	damage_text.visible  = false
 	effects.visible      = false
 	_update_zone_visuals()
+	_fit_heart()
+	_tree.tree = $Sprite2D
+	_tree.heart = $AtackDirection/DamageBox/HurtBox.global_position
+	add_child(_tree)
 	$AnimatedSprite2D.add_child(_inside)
 	if royal:
 		_dress_as_lair()
@@ -82,6 +92,13 @@ func _set_awake(awake: bool) -> void:
 		skeleton_timer.autostart = false
 		skeleton_timer.stop()
 
+# Пока сердце не найдено, попасть по нему можно только вплотную к стволу
+# (deferred: удар приходит посреди расчёта физики)
+func _fit_heart() -> void:
+	if is_inside_tree():
+		var shape: RectangleShape2D = $AtackDirection/DamageBox/HurtBox/CollisionHurtBox.shape
+		shape.set_deferred("size", Vector2(HEART_OPEN if heart_found else HEART_HIDDEN, shape.size.y))
+
 func _dress_as_lair() -> void:
 	var house := $AnimatedSprite2D
 	house.scale *= ROYAL_SIZE
@@ -90,7 +107,9 @@ func _dress_as_lair() -> void:
 
 # Герой перестал бить дерево — дом медленно лечится
 func _process(delta: float) -> void:
-	if current_health >= home_hearth:
+	_tree.heart = $AtackDirection/DamageBox/HurtBox.global_position
+	_tree.live(delta, heart_found and not is_destroyed, 1.0 - float(current_health) / home_hearth)
+	if is_destroyed or current_health >= home_hearth:
 		return
 	_since_damage += delta
 	if _since_damage < regen_delay:
@@ -142,6 +161,7 @@ func take_damage(amount: int) -> void:
 	var heart: Vector2 = $AtackDirection/DamageBox/HurtBox.global_position
 	Juice.number(heart + Vector2(0, -50), amount)
 	Juice.spray(heart, Spray.WOOD, 10, Vector2(-Juice.away_from_hero(heart), -0.7))
+	_tree.hit(1.0 - clampf(float(current_health) / home_hearth, 0.0, 1.0))
 
 	if current_health <= 0:
 		Sounds.play("Дом_рушится", global_position, 0.0)
@@ -235,6 +255,7 @@ func _on_destroyed() -> void:
 		Diamond.spawn(get_parent(), global_position, Balance.HOUSE_DIAMONDS, 200.0, 600.0)
 		Diamond.spawn(get_parent(), global_position, Balance.LAIR_RED if royal else Balance.HOUSE_RED, 200.0, 600.0, true)
 		_leave_ruins())
+	_tree.die()
 	add_child.call_deferred(fall)  # удар приходит посреди расчёта физики, новые тела в этот момент добавлять нельзя
 	destroyed.emit(self)
 
@@ -244,8 +265,7 @@ func collapse() -> void:
 	_leave_ruins()
 
 func _stop_working() -> void:
-	is_destroyed = true
-	set_process(false)
+	is_destroyed = true  # _process ещё нужен дереву: листва долетает, пока дом рушится
 	skeleton_timer.stop()
 	player_in_zone = false
 	if _recoil:

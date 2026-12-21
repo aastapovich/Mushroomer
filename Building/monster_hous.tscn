@@ -14,7 +14,7 @@
 [ext_resource type="Texture2D" uid="uid://c3ppdi16d20b3" path="res://Assets/World/Decor/window_01.png" id="12_ml1ik"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_yieoc"]
-size = Vector2(652, 33)
+size = Vector2(850, 33)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_hc7se"]
 atlas = ExtResource("1_e0qb5")
@@ -252,7 +252,8 @@ offsets = PackedFloat32Array(0.019444542, 0.81309533, 1)
 colors = PackedColorArray(0, 0.5137255, 0, 1, 0, 0.8620603, 3.85046e-06, 1, 1, 1, 1, 0)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ml1ik"]
-size = Vector2(90, 47)
+resource_local_to_scene = true
+size = Vector2(40, 47)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_5mdan"]
 size = Vector2(36.499985, 71)
@@ -264,7 +265,7 @@ script = ExtResource("1_baxyl")
 home_hearth = 600
 
 [node name="AnimatedOnOff" type="CollisionShape2D" parent="." unique_id=204966071]
-position = Vector2(-103, 131)
+position = Vector2(-202, 131)
 shape = SubResource("RectangleShape2D_yieoc")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=931291413]

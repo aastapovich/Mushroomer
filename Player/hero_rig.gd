@@ -37,6 +37,9 @@ const STRIKES := {
 		[0.27, Vector2(11, 2), 0.0, 5.0], [0.33, Vector2(8, 11), 60.0, 5.0], [0.55, Vector2(8, 11), 55.0, 4.0], [0.8, REST_HAND, REST_STICK, 0.0]],
 	"Atack3": [[0.0, REST_HAND, REST_STICK, 0.0], [0.3, Vector2(3, -6), -90.0, -1.0], [0.56, Vector2(2, -7), -98.0, -1.5],
 		[0.66, Vector2(11, 3), 0.0, 3.0], [0.9, Vector2(11, 3), 0.0, 3.0], [1.4, REST_HAND, REST_STICK, 0.0]],
+	# Лазер: палка поднята к луне, шар растёт на её конце, потом удар в землю
+	"Laser": [[0.0, REST_HAND, REST_STICK, 0.0], [0.24, Vector2(3, -5), -84.0, -0.5], [0.52, Vector2(2, -8), -96.0, -1.5], [0.64, Vector2(0, -9), -112.0, -2.5],
+		[0.78, Vector2(10, 9), 42.0, 4.5], [1.08, Vector2(10, 9.5), 45.0, 4.5], [1.4, REST_HAND, REST_STICK, 0.0]],
 }
 # Бросок шара из корзины, как воды из ведра: время, середина корзины, её поворот, рука с палкой, выпад вперёд
 const THROW := [[0.0, Vector2(7.5, 18.6), 0.0, REST_HAND, 0.0], [0.34, Vector2(-3, 17), 0.5, Vector2(-6, 8), -2.0],
@@ -152,7 +155,7 @@ func pose() -> void:
 			basket = Vector2(9, 5)
 			lean = 0.12
 		"Atack", "Atack1", "Atack2", "Atack3":
-			var key := _strike(anim, t)
+			var key := _strike(anim if anim != "Atack3" or throwing else "Laser", t)
 			var lunge: float = key[2]
 			hand = key[0]
 			stick = key[1]
@@ -177,7 +180,7 @@ func pose() -> void:
 				nod = -lean * 0.6
 				near_foot = Vector2(2.5 - maxf(key[3], 0.0) * 1.6, GROUND)
 				far_foot = Vector2(-2.5 + maxf(key[3], 0.0) * 2.8, GROUND)
-			elif anim == "Atack3":  # палка копит свет и выпускает шар
+			elif anim == "Atack3":  # палка копит свет и бьёт шаром в землю
 				glow = smoothstep(0.05, 0.55, t) * 1.8 - smoothstep(0.66, 1.1, t) * 1.8
 		"Block":
 			hip.y += 2.2
@@ -256,6 +259,11 @@ func pose() -> void:
 	_bone("glow", grip, deg_to_rad(stick))
 	_parts["glow"].modulate = Color(1, 1, 1, clampf(glow, 0.0, 1.0))
 	_update_trail(anim, t)
+
+## Конец палки на карте
+func stick_tip() -> Vector2:
+	var stick: Sprite2D = _parts["stick"]
+	return to_global(stick.position + Vector2.from_angle(stick.rotation) * BLADE)
 
 # Где на самом деле кисть: рука может не дотянуться до заданной точки
 func _grip(forearm: String) -> Vector2:

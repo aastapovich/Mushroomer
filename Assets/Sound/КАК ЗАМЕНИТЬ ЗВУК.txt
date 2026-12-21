@@ -26,6 +26,8 @@
   Удар_по_лавке          скелет или Король бьёт лавку: стук дерева
   Глухой_удар            низкий «бум» лавки, звучит вместе со стуком
   Гриб_прыжок            гриб исчез и появился у героя за спиной
+  Герой_вздох_1 … 6      герой надышался зелёным дымом: «оох», «уфф», каждый раз другой
+  Лазер_заряд            на конце палки растёт шар лазера, потом звучит «Лазер»
   Печь_треск             заставка: огонь в печи, играет по кругу, слева
   Муха                   заставка: вьётся над кувшином, играет по кругу, справа
   Шмыг_носом             заставка: Лукьян шмыгнул носом
@@ -61,10 +63,11 @@
   Гриб_гибель            Independent.nu    opengameart.org/content/8-wet-squish-slurp-impacts
   Дом_рушится, Лавка_разрушена  Independent.nu  opengameart.org/content/35-wooden-crackshitsdestructions
   Герой_ранен            qubodup           opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds
+  Герой_вздох_1 … 6      голос автора игры (обработка — tools/sound/hero_sigh.py)
   Король_чих             qubodup           opengameart.org/content/genuine-sneeze-sound
   Король_рёв             Darsycho          opengameart.org/content/big-scary-troll-sounds
   Бомба_взрыв            NenadSimic        opengameart.org/content/muffled-distant-explosion
-  Лазер                  frosty ham        opengameart.org/content/laser-beam
+  Лазер, Лазер_заряд     TAD               opengameart.org/content/doomsday-laser-cannon-sound-effect
   Алмаз                  Bobjt             opengameart.org/content/gem-collect-sfx
   Сердечко               Spring Spring     opengameart.org/content/power-up-sound-effects
   Новая_жизнь            MouseBYTE         opengameart.org/content/chimey-ui-sounds

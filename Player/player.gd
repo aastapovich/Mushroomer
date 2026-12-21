@@ -24,6 +24,9 @@ const ACTION_ANIMATION := {
 }
 const POISON_SPEED: float = 0.4       # какая доля скорости остаётся у отравленного газом
 const POISON_ATTACK: float = 0.6      # и какая доля быстроты ударов, бросков и лазера
+const GROAN_MIN: float = 3.5          # как часто герой охает, пока он в дыму (сек), от и до
+const GROAN_MAX: float = 5.5
+const GROANS: int = 6                 # сколько разных вздохов: Герой_вздох_1…6
 const STRIKE_SPEED: float = 1.3       # во сколько раз удары палкой быстрее, чем нарисованы: замах 0.23 с вместо 0.3
 const PRESS_MEMORY: float = 0.2        # столько помнится нажатие, сделанное чуть раньше времени
 const BALL_GAP: float = 0.045          # через сколько секунд из корзины вылетает следующий шар веера
@@ -66,6 +69,7 @@ var add_health: float = 0.1
 var dir
 var laser_unlocked: bool = false   # дар Лунного Шара получен (пал первый дом)
 var laser_charged: bool = false    # один заряд, восстанавливается с наступлением ночи
+var _laser: MagicLaser            # лазер, который герой сейчас выпускает
 var laser_spare: int = 0           # запасные заряды, покупаются за красные алмазы
 var sword_bonus: int = 0           # прибавка к урону меча, покупается в лавке
 var extra_balls: int = 0           # шаров в броске сверх первого: большая корзина из лавки
@@ -84,6 +88,8 @@ var poison_left: float = 0.0       # сколько секунд ещё дейс
 var puppet: bool = false           # сюжетная сценка: герой идёт сам, клавиши не слушает
 var puppet_walk: float = 0.0       # куда идёт в сценке: -1 влево, 1 вправо, 0 стоит
 var _bubble_left: float = 0.0
+var _groan_left: float = 0.0      # сколько до следующего вздоха в дыму
+var _groan_last: int = 0          # каким был прошлый: два раза подряд один не звучит
 
 func _ready() -> void:
 	_setup_laser_key()
@@ -196,11 +202,22 @@ func poison(time: float) -> void:
 	hud.hint("Ядовитый газ! Руки и ноги не слушаются ☠")
 	Juice.screen_flash(Juice.POISON, 0.15)
 
+# Надышался дымом: то «уфф», то «оох» (голос автора игры), и изо рта идёт зелёный пар
+func _groan() -> void:
+	_groan_left = randf_range(GROAN_MIN, GROAN_MAX)
+	_groan_last = wrapi(_groan_last + randi_range(1, GROANS - 1), 0, GROANS)
+	Sounds.play("Герой_вздох_%d" % (_groan_last + 1), global_position, 0.03)
+	var side := -1.0 if anim.flip_h else 1.0
+	Juice.spray(global_position + Vector2(side * 16.0, -48.0), Spray.DUST, 5, Vector2(side, -0.4), Juice.POISON)
+
 func _update_poison(delta: float) -> void:
+	_groan_left = maxf(_groan_left - delta, 0.0)
 	if poison_left <= 0.0:
 		return
 	poison_left = maxf(poison_left - delta, 0.0)
 	rig.modulate = Color(0.55, 1.0, 0.45) if poison_left > 0.0 else Color.WHITE
+	if alive and _groan_left <= 0.0:
+		_groan()
 	_bubble_left -= delta
 	if _bubble_left <= 0.0:
 		_bubble_left = 0.12
@@ -251,6 +268,8 @@ func move_state(delta: float):
 			hud.hint(Lang.t("Для шара нужен алмаз: %d 💎") % Balance.BALL_DIAMONDS)
 	if Input.is_action_just_pressed("laser") and atack_cooldown and _can_cast_laser():
 		state = LASER
+		_laser = MagicLaser.charge(self, func(): return state == LASER)
+		Sounds.play("Лазер_заряд", global_position, 0.0)
 
 func block_state():
 	velocity.x = 0
@@ -358,7 +377,10 @@ func laser_state():
 
 func _fire_laser() -> void:
 	var targets := _laser_targets()
+	if not is_instance_valid(_laser):
+		return
 	if not _has_laser_charge() or targets.is_empty() or not hud.try_spend_skill(laser_cost):
+		_laser.fizzle()
 		return
 	# Сначала ночной заряд: он восстановится сам, запасной — нет
 	if laser_charged:
@@ -366,16 +388,21 @@ func _fire_laser() -> void:
 	else:
 		laser_spare -= 1
 	notify_laser()
-	Sounds.play("Лазер", global_position, 0.0)
-	Juice.screen_flash(Juice.MOON, 0.3)
-	Juice.shake(1.0)
-	Juice.slow(0.3, 0.45)
-	MagicLaser.fire(get_parent(), Vector2(Signals.shop.global_position.x, global_position.y), laser_radius)
-	for sk in targets:
-		if sk.is_in_group("bosses"):
-			sk.take_damage(laser_boss_damage)
-		else:
-			sk.death()
+	var shop_x: float = Signals.shop.global_position.x
+	_laser.release(-1.0 if anim.flip_h else 1.0, shop_x - laser_radius, shop_x + laser_radius, targets, _laser_strike)
+
+# Луч долетел до врага
+func _laser_strike(enemy: Node2D) -> void:
+	Juice.spray(enemy.global_position + Vector2(0, -30), Spray.SOULS, 14, Vector2.UP, Juice.MOON)
+	Juice.ground(GroundFx.PILLAR, Vector2(enemy.global_position.x, Gib.GROUND - 3.0), 95.0, Juice.MOON, 0.5)
+	if enemy.is_in_group("bosses"):
+		enemy.take_damage(laser_boss_damage)
+	else:
+		enemy.death()
+
+## Конец палки: здесь растёт шар лазера
+func stick_tip() -> Vector2:
+	return rig.stick_tip()
 
 func combo_1():
 	combo = true
