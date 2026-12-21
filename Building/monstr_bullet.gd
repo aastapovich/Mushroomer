@@ -9,7 +9,7 @@ signal exploded ## Снаряд завершил полёт
 @export_group("Урон")
 @export var blast_radius: float = 300.0    ## Докуда достаёт взрыв в обе стороны
 @export var edge_damage: float = 0.35      ## Какая доля урона достаётся тому, кто на самом краю
-@export_range(0.0, 1.0, 0.01) var bomb_damage: float = 0.4  ## Какую долю полного здоровья героя снимает взрыв в середине
+@export_range(0.0, 1.0, 0.01) var bomb_damage: float = 0.6  ## Какую долю полного здоровья героя снимает взрыв в середине
 
 @onready var timer_explosion: Timer = $TimerExplosion
 @onready var particles: CPUParticles2D = $Explosion/CPUParticles2D

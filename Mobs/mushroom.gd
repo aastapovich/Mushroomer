@@ -2,11 +2,11 @@ extends CharacterBody2D
 
 @export var speed: float = 80.0          ## Скорость Моба
 @export var damage: int = 15             ## Наносимый урон
-@export_range(0.0, 1.0, 0.01) var touch_damage: float = 0.2  ## Какую долю полного здоровья теряет герой, налетев на гриба
-@export var touch_push: float = 380.0    ## С какой скоростью его при этом отбрасывает (обычный удар — 100)
+@export_range(0.0, 1.0, 0.01) var touch_damage: float = 0.4  ## Какую долю полного здоровья теряет герой, налетев на гриба
+@export var touch_push: float = 450.0    ## С какой скоростью его при этом отбрасывает (обычный удар — 100)
 @export var patrol_range: float = 450.0  ## Патрулируемая бласть
-@export var recover_time: float = 0.3    ## Время следующей атаки
-@export var pause_respawn: float = 2.0    ## Пауза перед респавном Моба
+@export var recover_time: float = 0.2    ## Время следующей атаки
+@export var pause_respawn: float = 3.0    ## Пауза перед респавном Моба
 @export var gold_coin_count: int = 5     ## Количество выпадающих монет
 @export var diamond_coin_count: int = 1  ## Количество выпадающих алмазов
 @export_range(0.0, 1.0, 0.01) var heart_chance: float = 0.12  ## Шанс уронить сердечко

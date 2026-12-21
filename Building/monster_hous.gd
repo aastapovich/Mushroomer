@@ -5,7 +5,7 @@ signal destroyed(house: Node2D)
 @export var home_hearth: int         = 1000  # HP дерева
 @export var bomb_period: float = 6.0       # Как часто раненый дом бросает бомбы (сек)
 @export var bomb_hurry: float = 0.6        # Во сколько раз короче пауза, когда он вот-вот рухнет
-@export var bomb_spread: float = 480.0     # Как далеко от героя могут упасть остальные бомбы залпа
+@export var bomb_spread: float = 400.0     # Как далеко от героя могут упасть остальные бомбы залпа
 @export var skeleton_spawn_interval: float = 20.0
 @export var skeleton_spawn_limit: int = 10
 @export var regen_per_second: float = 2.5  # Сколько HP дом возвращает в секунду
