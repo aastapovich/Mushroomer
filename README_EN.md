@@ -2,7 +2,7 @@
 
 > [Русская версия](README.md)
 
-A 2D platformer built with **Godot 4.8** where the player defends an Emporium from waves of enemies.
+A 2D platformer built with **Godot 4.8** where the player defends a forest shop, the Emporium, from waves of skeletons.
 
 ## Gameplay
 
@@ -11,7 +11,7 @@ A 2D platformer built with **Godot 4.8** where the player defends an Emporium fr
 - Monster houses periodically spawn skeletons and launch bombs
 - The monster house and the King's lair randomly swap sides in every new game; the layout is kept in the save (`shuffle_houses` on the `Game` node)
 - Mycelia: silhouettes of green mushrooms in the forest. They breathe poisonous fog: low and narrow by day, glowing and at full strength at night. Inside it the hero barely walks and attacks slower, sliding still works. The fog swells and ebbs to about half its width, so timing helps. One on the left and two on the right from day 2, one more on each side from day 4 (`MYCELIA` in `game.gd`, `Building/mycelium.gd`)
-- Magic ball (`Q`) — flung out of the basket like water from a bucket, costs 1 diamond. A bigger basket from the Emporium adds balls in a fan (up to six) and range; the first ball deals 60, the others 20
+- Magic ball (`Q`) — flung out of the basket like water from a bucket, each ball costs one blue diamond. A bigger basket from the Emporium adds balls in a fan (up to six), “Long throw” adds range; the first ball deals 60, the others 20
 - Magic laser (`E`) — a gift of the Moon Orb, unlocked when the first monster house falls. A ball grows on the tip of the stick, the hero slams it into the ground and a beam shoots both ways. One charge per night; a shot costs 10 ⭐ and burns every skeleton near the Emporium
 - Three difficulty levels, chosen before a new game; the numbers are the `DIFFICULTY` table in `Globals/balance.gd`
 - Slide (`S` while moving) takes half of a skeleton's health while the hero slips past; can be upgraded at the Emporium
@@ -24,7 +24,8 @@ A 2D platformer built with **Godot 4.8** where the player defends an Emporium fr
 - Defeat if the Emporium is destroyed
 - Night siege: every night a wave of skeletons marches on the Emporium from both edges of the map, growing each night. The night lasts 90 seconds and the wave comes in two parts with a breather; skeletons set out in the evening and reach the Emporium as the night begins
 - Upgrade levels in the Emporium unlock for repelled sieges: level 2 after two, 3 after four, 4 after six, 5 after eight
-- After day 6 enemies grow stronger and more numerous at half the pace (`Globals/balance.gd`)
+- On day one the Emporium has 500 health; every repelled siege adds 150
+- For the first two days enemies are at 70% strength, then they toughen every two days. After day 6 they grow stronger and more numerous at half the pace (`Globals/balance.gd`)
 - Autosave: every morning (the last three are kept), right before the Skeleton King fight and right after his death, before the fight with his army. All are separate from the manual save. Any of them can be loaded from the main menu, the pause menu or the defeat screen (`Globals/saves.gd`)
 - Guidance: current goal and time until night in the top left, arrows at the screen edges to the Emporium and the King. A monster house is marked only after the hero finds its weak spot
 - First-day tutorial; controls are listed in the main menu and the pause menu
@@ -41,9 +42,9 @@ A 2D platformer built with **Godot 4.8** where the player defends an Emporium fr
 
 | Enemy | Behavior |
 |-------|----------|
-| Mushroom | Patrols, chases and attacks the hero. Bumping into him costs 20% of health, sliding passes right through. From day 3 blinks behind his back, from day 6 does it more often and also releases slowing green gas (once he starts swelling, hits no longer stop it) |
-| Skeleton | Walks to the Emporium, attacks, retreats, repeats |
-| Monster House | Launches bombs and spawns skeleton guards. A stick cannot harm its walls: search carefully, its life is hidden somewhere near. Left alone, a wounded house slowly heals. The closer it is to falling, the thicker the volleys: one, two and finally three bombs. A circle on the ground marks each blast; damage fades towards its edge |
+| Mushroom | Patrols, chases and attacks the hero. Bumping into him costs 40% of health, sliding passes right through. From day 3 blinks behind his back, from day 6 does it more often and also releases slowing green gas (once he starts swelling, hits no longer stop it) |
+| Skeleton | Walks to the Emporium, attacks, retreats, repeats. If it bumps into the hero, it dies and takes as much of his health as it had left (twice that on medium, even more on hard) |
+| Monster House | Launches bombs and spawns skeleton guards. A stick cannot harm its walls: search carefully, its life is hidden somewhere near. Left alone, a wounded house slowly heals. The closer it is to falling, the thicker the volleys: one, two and finally three bombs. A circle on the ground marks each blast; at its centre the blast takes 60% of the hero's health, less towards the edge. Once found, the weak spot reacts to blows |
 | Skeleton King | Boss. Arrives once both houses are destroyed. Attacks the Emporium and the hero, enrages at half health. Punishes backstabbing with a stomp: a circular blow plus green gas that slows the hero for 2–3 seconds (block, slide or run out of the green circle). Every 10–15 seconds he leaps and lands on both feet, raising skeletons that hunt the hero |
 | The King's horde | The last stand. 40 skeletons and 30 spiders. The first 16 burst out of the fallen King along with the gold and diamonds, the rest walk in from both edges of the screen. No more than 24 are alive at once: one falls, the next one comes. Spiders gnaw at the walls. Victory comes only when the horde is beaten and the Emporium still stands, so it is wiser to finish the King close to it |
 
@@ -51,7 +52,7 @@ A 2D platformer built with **Godot 4.8** where the player defends an Emporium fr
 
 The files live in `Assets/Sound` and have Russian names: to replace a sound, drop in your own file with the same name. Per-sound volume is set in `Globals/sounds.gd`, overall volume in Settings → Sound (main menu and pause menu).
 
-All sounds and music come from OpenGameArt.org and Freesound.org under CC0. Authors: artisticdude, rubberduck, Colodical, AntumDeluge, syncopika, cynicmusic, Emma_MA, Juhani Junkala (SubspaceAudio), PagDev, qubodup, TinyWorlds, Kinoton.
+All sounds and music come from OpenGameArt.org and Freesound.org under CC0. Authors: artisticdude, rubberduck, Colodical, AntumDeluge, syncopika, cynicmusic, Emma_MA, Juhani Junkala (SubspaceAudio), Kenney, qubodup, Independent.nu, Darsycho, NenadSimic, Bobjt, Spring Spring, MouseBYTE, congusbongus, TAD, PagDev, TinyWorlds, Kinoton. The hero's groans were recorded by the author of the game.
 ## Tech Stack
 
 - **Godot 4.8** (Mobile)
@@ -64,18 +65,21 @@ All sounds and music come from OpenGameArt.org and Freesound.org under CC0. Auth
 ## Project Structure
 
 ```
-Player/       — hero, bullet
-Mobs/         — mushroom, skeleton, HP bar
-Building/     — Emporium and its chicken legs, monster house, projectile
-Collect/      — gold, diamond
-UI/           — HUD, main menu, pause menu, story and cutscenes
-Globals/      — global signals, global variables
+Player/       — hero, magic ball, laser
+Mobs/         — mushroom, skeleton, the King and his horde, spiders, green gas
+Building/     — Emporium and its chicken legs, monster house, bomb, mycelia, thicket
+Collect/      — gold, diamonds, hearts, magnet
+UI/           — HUD, menus, trading, settings, story and cutscenes
+Globals/      — balance, saves, sound, language and translation, signals, screen size
 Juice/        — combat feedback: shake, hit-stop, sparks, debris, damage numbers
 BG/           — parallax background
+Assets/       — art and sound
+tools/        — scripts that draw the art and prepare sounds, game checks and a bot; not part of the game
+Doc/          — changelog, prices, plans, handover notes (in Russian)
 ```
 
 ## How to Run
 
 1. Download [Godot 4.8](https://godotengine.org/)
 2. Open the project folder via `Import`
-3. Run the `game.tscn` scene
+3. Press F5 to open the main menu. The `game.tscn` scene starts the game directly
