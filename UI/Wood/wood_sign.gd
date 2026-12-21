@@ -4,7 +4,6 @@ extends Control
 ## Доски — соседние узлы, вывеска рисуется под ними и прячется вместе с ними.
 
 const TILT := -1.3        # наклон перекладины в градусах
-const POST := 30.0        # толщина бревна
 
 var ground: float = 0.0   ## где столбы входят в землю. 0 — уходят за край экрана
 var lush: bool = false    ## трава и мухоморы у столбов
@@ -32,11 +31,11 @@ func _draw() -> void:
 	var posts := _half_width() + 34.0
 	for side in [-1.0, 1.0]:
 		var x: float = top.x + side * posts
-		Wood.board(self, "log", Vector2(x, (top.y + bottom) / 2.0), Vector2(bottom - top.y, POST), PI / 2.0 + side * 0.008)
+		Wood.post(self, "post_0" if side < 0.0 else "post_1", Vector2(x, top.y), bottom)
 		if lush:
 			_grow(x, side)
 	var beam := maxf(head.size.x + 96.0, posts * 2.0 + 70.0)
-	Wood.board(self, "log", top, Vector2(beam, POST), deg_to_rad(TILT))
+	Wood.beam(self, top, beam, deg_to_rad(TILT))
 	for side in [-1.0, 1.0]:
 		var end := top + Vector2(side * (beam / 2.0 - 18.0), 0).rotated(deg_to_rad(TILT))
 		Wood.picture(self, "vine_0", end + Vector2(side * 10.0, 38.0))
