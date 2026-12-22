@@ -1,6 +1,7 @@
 [gd_scene format=4 uid="uid://cay3bqi0fdtqj"]
 
 [ext_resource type="PackedScene" uid="uid://c26wptxf3ctp5" path="res://BG/bg.tscn" id="1_7jktm"]
+[ext_resource type="PackedScene" path="res://BG/decor.tscn" id="decor"]
 [ext_resource type="Script" uid="uid://duasscaeucicb" path="res://game.gd" id="1_ryrav"]
 [ext_resource type="Texture2D" uid="uid://by80ahglf55dn" path="res://Assets/World/Collect/sparkle.png" id="2_215e1"]
 [ext_resource type="Script" uid="uid://n80ndhupvjhs" path="res://manager.gd" id="2_iotsf"]
@@ -557,6 +558,8 @@ position = Vector2(5670, 615)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="StopPoint2" unique_id=843170409]
 shape = SubResource("RectangleShape2D_iotsf")
+
+[node name="Decor" parent="." instance=ExtResource("decor")]
 
 [node name="House" type="Node2D" parent="." unique_id=1880424299]
 

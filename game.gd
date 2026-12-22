@@ -57,8 +57,7 @@ enum Boss {SLEEPING, ALIVE, DEFEATED, LAST_STAND}  # числа попадают
 const SHOP_VIEW := 700.0       # отсюда скелета уже видно, если стоять у лавки
 const SECOND_WAVE_AT := 0.45   # через какую долю ночи подходит вторая часть волны
 
-# Грибницы: с какого дня растёт и где (меньше нуля — слева от лавки)
-const MYCELIA := [[2, -1800.0], [2, 1100.0], [2, 3300.0], [4, -3300.0], [4, 2600.0]]
+# Грибницы, чаща у домов и передний план расставлены в BG/decor.tscn (узел Decor)
 
 var skeleton_scene = preload("res://Mobs/skeleton.tscn")
 var king_scene = preload("res://Mobs/skeleton_king.tscn")
@@ -409,20 +408,21 @@ func restore_day(day: int, stage: int) -> void:
 	story_stage = stage
 	_awaken_houses()
 
-# Сухие сосны и кусты вокруг обоих домов. Расставлены в Building/thicket.tscn.
+# Сухие сосны и кусты вокруг обоих домов (BG/thicket.tscn, стоят в BG/decor.tscn).
 # Растут сами по себе: чаща стоит и до появления дома, и после его гибели
 func _plant_thickets() -> void:
-	for house in [$House/MonsterHouse, $House/MonsterHouse2]:
-		var thicket: Node2D = preload("res://Building/thicket.tscn").instantiate()
-		thicket.position = house.position + Vector2(0, house.HOUSE_BOTTOM)
-		if house.royal:
-			thicket.scale.x = -1.0  # чтобы чащи не были одинаковыми
-		$House.add_child(thicket)
-		$House.move_child(thicket, 0)  # позади домов и героя
+	for thicket: Node2D in $Decor/Чаща.get_children():
+		for house in [$House/MonsterHouse, $House/MonsterHouse2]:
+			if house.royal and absf(house.position.x - thicket.position.x) < 1.0:
+				thicket.scale.x = -1.0  # у логова отражена, чтобы чащи не были одинаковыми
+
+## Места грибниц из BG/decor.tscn: [день, где по ширине]
+func mycelium_spots() -> Array:
+	return $Decor/Грибницы.get_children().map(func(spot: Node2D) -> Array: return [spot.day, spot.position.x])
 
 # Каждая грибница вырастает утром своего дня и остаётся до конца игры
 func _grow_mycelia() -> void:
-	for spot in MYCELIA:
+	for spot in mycelium_spots():
 		if current_day < spot[0] or _mycelia.has(spot[1]):
 			continue
 		var patch := Mycelium.new()

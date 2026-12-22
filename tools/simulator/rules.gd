@@ -150,7 +150,7 @@ func _check_story(hud: Node) -> void:
 	if king_alive:
 		_rule("Король провалился или ушёл за край мира", g.king.global_position.y > FALL_Y or absf(g.king.global_position.x) > EDGE, 0.5, str(g.king.global_position))
 		_rule("Король застыл в одном действии", g.king._state_time > 4.0 and absf(g.king.velocity.x) < 1.0, 0.5, "состояние %d" % g.king.state)
-	_rule("грибниц не столько, сколько положено к этому дню", g._mycelia.size() != g.MYCELIA.filter(func(m): return m[0] <= g.current_day).size(), 0.2, "день %d, грибниц %d" % [g.current_day, g._mycelia.size()])
+	_rule("грибниц не столько, сколько положено к этому дню", g._mycelia.size() != g.mycelium_spots().filter(func(m): return m[0] <= g.current_day).size(), 0.2, "день %d, грибниц %d" % [g.current_day, g._mycelia.size()])
 	for i in 2:
 		var house := g.get_node_or_null(["House/MonsterHouse", "House/MonsterHouse2"][i])
 		if house and not house.is_destroyed:

@@ -1,0 +1,390 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://BG/thicket.tscn" id="thicket"]
+[ext_resource type="Script" path="res://BG/mycelium_spot.gd" id="spot"]
+[ext_resource type="Script" path="res://BG/front_decor.gd" id="front"]
+[ext_resource type="Texture2D" path="res://Assets/World/Props/Передний_план/валун_1.png" id="f0"]
+[ext_resource type="Texture2D" path="res://Assets/World/Props/Передний_план/валун_2.png" id="f1"]
+[ext_resource type="Texture2D" path="res://Assets/World/Props/Передний_план/валун_3.png" id="f2"]
+[ext_resource type="Texture2D" path="res://Assets/World/Props/Передний_план/куст_1.png" id="f3"]
+[ext_resource type="Texture2D" path="res://Assets/World/Props/Передний_план/куст_2.png" id="f4"]
+[ext_resource type="Texture2D" path="res://Assets/World/Props/Передний_план/куст_3.png" id="f5"]
+[ext_resource type="Texture2D" path="res://Assets/World/Props/Передний_план/куст_4.png" id="f6"]
+[ext_resource type="Texture2D" path="res://Assets/World/Props/Передний_план/пень_1.png" id="f7"]
+[ext_resource type="Texture2D" path="res://Assets/World/Props/Передний_план/пень_2.png" id="f8"]
+[ext_resource type="Texture2D" path="res://Assets/World/Props/Передний_план/пень_3.png" id="f9"]
+
+[node name="Decor" type="Node2D"]
+
+[node name="Чаща" type="Node2D" parent="."]
+
+[node name="Чаща1" parent="Чаща" instance=ExtResource("thicket")]
+position = Vector2(-4700, 660)
+
+[node name="Чаща2" parent="Чаща" instance=ExtResource("thicket")]
+position = Vector2(4700, 660)
+
+[node name="Грибницы" type="Node2D" parent="."]
+
+[node name="Грибница1" type="Marker2D" parent="Грибницы"]
+position = Vector2(-3700, 650)
+script = ExtResource("spot")
+day = 2
+
+[node name="Грибница2" type="Marker2D" parent="Грибницы"]
+position = Vector2(3100, 650)
+script = ExtResource("spot")
+day = 2
+
+[node name="Грибница3" type="Marker2D" parent="Грибницы"]
+position = Vector2(3800, 650)
+script = ExtResource("spot")
+day = 2
+
+[node name="Грибница4" type="Marker2D" parent="Грибницы"]
+position = Vector2(-1360, 650)
+script = ExtResource("spot")
+day = 4
+
+[node name="Грибница5" type="Marker2D" parent="Грибницы"]
+position = Vector2(830, 650)
+script = ExtResource("spot")
+day = 4
+
+[node name="Спереди" type="Node2D" parent="."]
+z_index = 6
+script = ExtResource("front")
+
+[node name="Валун1" type="Sprite2D" parent="Спереди"]
+position = Vector2(-5900, 660)
+scale = Vector2(0.494, 0.494)
+texture = ExtResource("f0")
+centered = false
+offset = Vector2(-80, -80)
+flip_h = true
+
+[node name="Валун2" type="Sprite2D" parent="Спереди"]
+position = Vector2(-5836, 660)
+scale = Vector2(0.506, 0.506)
+texture = ExtResource("f0")
+centered = false
+offset = Vector2(-80, -80)
+flip_h = true
+
+[node name="Валун3" type="Sprite2D" parent="Спереди"]
+position = Vector2(-5763, 660)
+scale = Vector2(0.508, 0.508)
+texture = ExtResource("f1")
+centered = false
+offset = Vector2(-54, -60)
+
+[node name="Пень1" type="Sprite2D" parent="Спереди"]
+position = Vector2(-5300, 660)
+scale = Vector2(0.509, 0.509)
+texture = ExtResource("f8")
+centered = false
+offset = Vector2(-90, -124)
+
+[node name="Куст1" type="Sprite2D" parent="Спереди"]
+position = Vector2(-4774, 660)
+scale = Vector2(0.449, 0.449)
+texture = ExtResource("f3")
+centered = false
+offset = Vector2(-100, -120)
+flip_h = true
+
+[node name="Куст2" type="Sprite2D" parent="Спереди"]
+position = Vector2(-4245, 660)
+scale = Vector2(0.510, 0.510)
+texture = ExtResource("f5")
+centered = false
+offset = Vector2(-120, -132)
+flip_h = true
+
+[node name="Куст3" type="Sprite2D" parent="Спереди"]
+position = Vector2(-4185, 660)
+scale = Vector2(0.446, 0.446)
+texture = ExtResource("f3")
+centered = false
+offset = Vector2(-100, -120)
+
+[node name="Пень2" type="Sprite2D" parent="Спереди"]
+position = Vector2(-4050, 660)
+scale = Vector2(0.481, 0.481)
+texture = ExtResource("f7")
+centered = false
+offset = Vector2(-100, -124)
+flip_h = true
+
+[node name="Валун4" type="Sprite2D" parent="Спереди"]
+position = Vector2(-3749, 660)
+scale = Vector2(0.506, 0.506)
+texture = ExtResource("f0")
+centered = false
+offset = Vector2(-80, -80)
+
+[node name="Куст4" type="Sprite2D" parent="Спереди"]
+position = Vector2(-3146, 660)
+scale = Vector2(0.453, 0.453)
+texture = ExtResource("f3")
+centered = false
+offset = Vector2(-100, -120)
+flip_h = true
+
+[node name="Валун5" type="Sprite2D" parent="Спереди"]
+position = Vector2(-3061, 660)
+scale = Vector2(0.522, 0.522)
+texture = ExtResource("f2")
+centered = false
+offset = Vector2(-102, -100)
+
+[node name="Пень3" type="Sprite2D" parent="Спереди"]
+position = Vector2(-2600, 660)
+scale = Vector2(0.499, 0.499)
+texture = ExtResource("f7")
+centered = false
+offset = Vector2(-100, -124)
+
+[node name="Валун6" type="Sprite2D" parent="Спереди"]
+position = Vector2(-2218, 660)
+scale = Vector2(0.490, 0.490)
+texture = ExtResource("f0")
+centered = false
+offset = Vector2(-80, -80)
+flip_h = true
+
+[node name="Валун7" type="Sprite2D" parent="Спереди"]
+position = Vector2(-2155, 660)
+scale = Vector2(0.523, 0.523)
+texture = ExtResource("f1")
+centered = false
+offset = Vector2(-54, -60)
+
+[node name="Куст5" type="Sprite2D" parent="Спереди"]
+position = Vector2(-2093, 660)
+scale = Vector2(0.538, 0.538)
+texture = ExtResource("f5")
+centered = false
+offset = Vector2(-120, -132)
+flip_h = true
+
+[node name="Куст6" type="Sprite2D" parent="Спереди"]
+position = Vector2(-1690, 660)
+scale = Vector2(0.470, 0.470)
+texture = ExtResource("f5")
+centered = false
+offset = Vector2(-120, -132)
+flip_h = true
+
+[node name="Валун8" type="Sprite2D" parent="Спереди"]
+position = Vector2(-1604, 660)
+scale = Vector2(0.512, 0.512)
+texture = ExtResource("f2")
+centered = false
+offset = Vector2(-102, -100)
+
+[node name="Куст7" type="Sprite2D" parent="Спереди"]
+position = Vector2(-1305, 660)
+scale = Vector2(0.455, 0.455)
+texture = ExtResource("f4")
+centered = false
+offset = Vector2(-72, -92)
+
+[node name="Куст8" type="Sprite2D" parent="Спереди"]
+position = Vector2(-1217, 660)
+scale = Vector2(0.463, 0.463)
+texture = ExtResource("f6")
+centered = false
+offset = Vector2(-58, -76)
+
+[node name="Валун9" type="Sprite2D" parent="Спереди"]
+position = Vector2(-1148, 660)
+scale = Vector2(0.525, 0.525)
+texture = ExtResource("f1")
+centered = false
+offset = Vector2(-54, -60)
+flip_h = true
+
+[node name="Валун10" type="Sprite2D" parent="Спереди"]
+position = Vector2(-843, 660)
+scale = Vector2(0.454, 0.454)
+texture = ExtResource("f2")
+centered = false
+offset = Vector2(-102, -100)
+
+[node name="Валун11" type="Sprite2D" parent="Спереди"]
+position = Vector2(-775, 660)
+scale = Vector2(0.508, 0.508)
+texture = ExtResource("f0")
+centered = false
+offset = Vector2(-80, -80)
+
+[node name="Куст9" type="Sprite2D" parent="Спереди"]
+position = Vector2(-205, 660)
+scale = Vector2(0.488, 0.488)
+texture = ExtResource("f5")
+centered = false
+offset = Vector2(-120, -132)
+
+[node name="Куст10" type="Sprite2D" parent="Спереди"]
+position = Vector2(-125, 660)
+scale = Vector2(0.471, 0.471)
+texture = ExtResource("f6")
+centered = false
+offset = Vector2(-58, -76)
+
+[node name="Валун12" type="Sprite2D" parent="Спереди"]
+position = Vector2(428, 660)
+scale = Vector2(0.514, 0.514)
+texture = ExtResource("f0")
+centered = false
+offset = Vector2(-80, -80)
+
+[node name="Валун13" type="Sprite2D" parent="Спереди"]
+position = Vector2(494, 660)
+scale = Vector2(0.517, 0.517)
+texture = ExtResource("f2")
+centered = false
+offset = Vector2(-102, -100)
+
+[node name="Валун14" type="Sprite2D" parent="Спереди"]
+position = Vector2(899, 660)
+scale = Vector2(0.473, 0.473)
+texture = ExtResource("f2")
+centered = false
+offset = Vector2(-102, -100)
+
+[node name="Валун15" type="Sprite2D" parent="Спереди"]
+position = Vector2(1292, 660)
+scale = Vector2(0.510, 0.510)
+texture = ExtResource("f2")
+centered = false
+offset = Vector2(-102, -100)
+flip_h = true
+
+[node name="Куст11" type="Sprite2D" parent="Спереди"]
+position = Vector2(1380, 660)
+scale = Vector2(0.469, 0.469)
+texture = ExtResource("f4")
+centered = false
+offset = Vector2(-72, -92)
+flip_h = true
+
+[node name="Валун16" type="Sprite2D" parent="Спереди"]
+position = Vector2(1468, 660)
+scale = Vector2(0.464, 0.464)
+texture = ExtResource("f0")
+centered = false
+offset = Vector2(-80, -80)
+
+[node name="Пень4" type="Sprite2D" parent="Спереди"]
+position = Vector2(1800, 660)
+scale = Vector2(0.520, 0.520)
+texture = ExtResource("f9")
+centered = false
+offset = Vector2(-116, -104)
+flip_h = true
+
+[node name="Куст12" type="Sprite2D" parent="Спереди"]
+position = Vector2(1987, 660)
+scale = Vector2(0.478, 0.478)
+texture = ExtResource("f6")
+centered = false
+offset = Vector2(-58, -76)
+flip_h = true
+
+[node name="Куст13" type="Sprite2D" parent="Спереди"]
+position = Vector2(2327, 660)
+scale = Vector2(0.446, 0.446)
+texture = ExtResource("f3")
+centered = false
+offset = Vector2(-100, -120)
+
+[node name="Куст14" type="Sprite2D" parent="Спереди"]
+position = Vector2(2406, 660)
+scale = Vector2(0.450, 0.450)
+texture = ExtResource("f6")
+centered = false
+offset = Vector2(-58, -76)
+
+[node name="Валун17" type="Sprite2D" parent="Спереди"]
+position = Vector2(2493, 660)
+scale = Vector2(0.483, 0.483)
+texture = ExtResource("f1")
+centered = false
+offset = Vector2(-54, -60)
+
+[node name="Куст15" type="Sprite2D" parent="Спереди"]
+position = Vector2(2871, 660)
+scale = Vector2(0.485, 0.485)
+texture = ExtResource("f5")
+centered = false
+offset = Vector2(-120, -132)
+
+[node name="Валун18" type="Sprite2D" parent="Спереди"]
+position = Vector2(3499, 660)
+scale = Vector2(0.523, 0.523)
+texture = ExtResource("f0")
+centered = false
+offset = Vector2(-80, -80)
+
+[node name="Валун19" type="Sprite2D" parent="Спереди"]
+position = Vector2(3554, 660)
+scale = Vector2(0.483, 0.483)
+texture = ExtResource("f2")
+centered = false
+offset = Vector2(-102, -100)
+flip_h = true
+
+[node name="Пень5" type="Sprite2D" parent="Спереди"]
+position = Vector2(4100, 660)
+scale = Vector2(0.503, 0.503)
+texture = ExtResource("f9")
+centered = false
+offset = Vector2(-116, -104)
+
+[node name="Валун20" type="Sprite2D" parent="Спереди"]
+position = Vector2(4702, 660)
+scale = Vector2(0.505, 0.505)
+texture = ExtResource("f1")
+centered = false
+offset = Vector2(-54, -60)
+flip_h = true
+
+[node name="Куст16" type="Sprite2D" parent="Спереди"]
+position = Vector2(4789, 660)
+scale = Vector2(0.430, 0.430)
+texture = ExtResource("f6")
+centered = false
+offset = Vector2(-58, -76)
+
+[node name="Валун21" type="Sprite2D" parent="Спереди"]
+position = Vector2(4860, 660)
+scale = Vector2(0.475, 0.475)
+texture = ExtResource("f1")
+centered = false
+offset = Vector2(-54, -60)
+
+[node name="Пень6" type="Sprite2D" parent="Спереди"]
+position = Vector2(5250, 660)
+scale = Vector2(0.461, 0.461)
+texture = ExtResource("f8")
+centered = false
+offset = Vector2(-90, -124)
+flip_h = true
+
+[node name="Куст17" type="Sprite2D" parent="Спереди"]
+position = Vector2(5719, 660)
+scale = Vector2(0.450, 0.450)
+texture = ExtResource("f6")
+centered = false
+offset = Vector2(-58, -76)
+flip_h = true
+
+[node name="Куст18" type="Sprite2D" parent="Спереди"]
+position = Vector2(5805, 660)
+scale = Vector2(0.440, 0.440)
+texture = ExtResource("f5")
+centered = false
+offset = Vector2(-120, -132)
+flip_h = true
