@@ -13,7 +13,9 @@
 [ext_resource type="Texture2D" uid="uid://cds10xwti7dib" path="res://Assets/World/Forest/layer_10.png" id="11_ft7a8"]
 [ext_resource type="Texture2D" uid="uid://b8wgbkbbow3d8" path="res://Assets/World/Forest/layer_11.png" id="12_u25vp"]
 [ext_resource type="Texture2D" uid="uid://cwua4j67omxfk" path="res://Assets/World/Forest/moon.png" id="13_moon"]
-[ext_resource type="Script" path="res://BG/forest_bg.gd" id="14_fit"]
+[ext_resource type="Script" uid="uid://paucxfpiehay" path="res://BG/forest_bg.gd" id="14_fit"]
+[ext_resource type="Texture2D" uid="uid://bl1phm2op7vc2" path="res://Assets/World/Forest/clouds_far.png" id="15_clouds_far"]
+[ext_resource type="Texture2D" uid="uid://dtxi5qvmy817r" path="res://Assets/World/Forest/clouds_near.png" id="16_clouds_near"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_glow"]
 light_mode = 1
@@ -36,7 +38,7 @@ position = Vector2(0, -247)
 texture = ExtResource("1_kjpld")
 centered = false
 
-[node name="MoonLayer" type="Parallax2D" parent="."]
+[node name="MoonLayer" type="Parallax2D" parent="." unique_id=660512774]
 z_index = -10
 scroll_scale = Vector2(0.02, 0.02)
 repeat_size = Vector2(5000, 0)
@@ -47,6 +49,32 @@ modulate = Color(0.85, 0.85, 0.85, 1)
 material = SubResource("CanvasItemMaterial_glow")
 position = Vector2(-228, -354)
 texture = ExtResource("13_moon")
+centered = false
+
+[node name="CloudsFar" type="Parallax2D" parent="." unique_id=1381788517]
+z_index = -10
+scroll_scale = Vector2(0.04, 0.04)
+repeat_size = Vector2(2560, 0)
+autoscroll = Vector2(-3, 0)
+repeat_times = 3
+follow_viewport = false
+
+[node name="Sprite2D" type="Sprite2D" parent="CloudsFar" unique_id=1641109876]
+position = Vector2(0, -247)
+texture = ExtResource("15_clouds_far")
+centered = false
+
+[node name="CloudsNear" type="Parallax2D" parent="." unique_id=1186438862]
+z_index = -10
+scroll_scale = Vector2(0.08, 0.08)
+repeat_size = Vector2(2560, 0)
+autoscroll = Vector2(-7, 0)
+repeat_times = 3
+follow_viewport = false
+
+[node name="Sprite2D" type="Sprite2D" parent="CloudsNear" unique_id=370485528]
+position = Vector2(0, -247)
+texture = ExtResource("16_clouds_near")
 centered = false
 
 [node name="Layer_1" type="Parallax2D" parent="." unique_id=1246401604]
@@ -184,10 +212,3 @@ texture = ExtResource("12_u25vp")
 centered = false
 region_enabled = true
 region_rect = Rect2(0, 600, 1280, 367)
-
-[node name="Branches" type="Sprite2D" parent="Layer_11"]
-position = Vector2(0, -247)
-texture = ExtResource("12_u25vp")
-centered = false
-region_enabled = true
-region_rect = Rect2(0, 0, 1280, 600)

@@ -57,6 +57,7 @@ f.Save(dir+"/layer_00.png");
     for(int i=0;i<26;i++) f.Dot(mid,f.R(0,W),GROUND+13,f.R(18,46),f.R(5,10)); // кочки
     f.Ground(mid,2.5,GROUND+9); f.Grass(front,700,6,15,GROUND+21); f.Ground(front,3.5,GROUND+17);
     for(int i=0;i<60;i++) f.Dot(C(0x1a3328,200),f.R(0,W),f.R(GROUND+28,H-4),f.R(2,7),f.R(1.2,3)); // камешки
+    // ветки сверху игра больше не показывает: вместо них облака из clouds_generator.py
     n=C(0x04080c,255);
     for(int i=0;i<7;i++){ double x=(i+f.R(.1,.9))*W/7; f.Branch(n,x,236,f.R(.9,2.2),f.R(45,90),f.R(7,12),2,2.0);} f.Save(dir+"/layer_11.png");
   }
