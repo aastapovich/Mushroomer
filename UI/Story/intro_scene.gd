@@ -16,7 +16,8 @@ var _hero: CharacterBody2D
 var _home: Vector2
 var _patch: Mycelium
 var _bones: Array[Node2D] = []
-var _stashed: Array[Node] = []
+var _stashed: Array[Node] = []   # спрятанные враги: вернуть и показать
+var _asleep: Array[Node] = []    # дома: только разбудить, видны они станут в свой день
 
 func _ready() -> void:
 	super._ready()
@@ -135,7 +136,7 @@ func _stash() -> void:
 	for house in ["House/MonsterHouse", "House/MonsterHouse2"]:  # чтобы не выпустили скелета
 		if game.has_node(house) and game.get_node(house).process_mode != Node.PROCESS_MODE_DISABLED:
 			game.get_node(house).process_mode = Node.PROCESS_MODE_DISABLED
-			_stashed.append(game.get_node(house))
+			_asleep.append(game.get_node(house))
 
 func _restore() -> void:
 	for sk in _bones:
@@ -147,8 +148,11 @@ func _restore() -> void:
 		_patch.queue_free()
 	for mob in _stashed:
 		if is_instance_valid(mob):
-			mob.visible = true  # дома и так были видны
+			mob.visible = true
 			mob.process_mode = Node.PROCESS_MODE_INHERIT
+	for house in _asleep:
+		if is_instance_valid(house):
+			house.process_mode = Node.PROCESS_MODE_INHERIT
 	game.set_night(false, 0.0)
 	_hero.puppet_walk = 0.0
 	_hero.anim.flip_h = false
