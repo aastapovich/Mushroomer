@@ -50,5 +50,6 @@ static func morning_path(day: int, level: int) -> String:
 static func start(tree: SceneTree, path: String) -> void:
 	chosen = path
 	Global.load_on_start = true
+	Tuning.from_day = 0
 	tree.paused = false
 	tree.change_scene_to_file("res://game.tscn")

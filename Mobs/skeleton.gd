@@ -4,9 +4,9 @@ signal died  # этот скелет убит (нужно ночной осад�
 
 @export var speed: int = 50
 @export var gold_coin_count: int = 2   # количество монет за уничтожение
-@export var shop_damage: int = 10      # Урон наносимый скелетом
+@export var shop_damage: int = 15      # Урон наносимый скелетом
 @export var respawnable: bool = false  # true — статический скелет (2 шт. в сцене)
-@export var max_health: int = 30
+@export var max_health: int = 50
 @export_range(0.0, 1.0, 0.01) var heart_chance: float = 0.04  # шанс уронить сердечко
 @export_range(0.0, 1.0, 0.01) var magnet_chance: float = 0.03  # шанс уронить магнит
 
@@ -45,6 +45,9 @@ var _full_health: int
 var _last_slide: int = 0   # каким подкатом его уже сбили
 var _slid_under: Area2D    # герой, который проскальзывает сквозь скелета
 var _slid_time: float = 0.0
+
+func _init() -> void:
+	Tuning.apply(self, "skeleton")
 
 func _ready() -> void:
 	_grow_up()

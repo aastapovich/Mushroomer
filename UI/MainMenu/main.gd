@@ -3,8 +3,10 @@ extends Node2D
 const GROUND := 668.0      # земля на экране
 const ZOOM := 2.2          # герой и гриб крупнее, чем в игре
 const HEROES := 420.0      # на сколько герой и гриб отстоят от середины
+const HEROES_APART := 510.0  # то же, пока открыты настройки: их плашка шире досок меню
 
 var bg_scroll = preload("res://BG/bg.tscn")
+var _figures: Array[Node2D] = []  # герой и гриб
 
 func _ready() -> void:
 	var bg = bg_scroll.instantiate()
@@ -29,6 +31,9 @@ func _dress_up() -> void:
 	scene.add_child(figures)
 	_add_figure(figures, preload("res://Player/player.tscn"), -HEROES, 1.0)
 	_add_figure(figures, preload("res://Mobs/mushroom.tscn"), HEROES, -1.0)
+	$CanvasLayer.visibility_changed.connect(func():
+		if $CanvasLayer.visible:
+			_spread(HEROES))  # вернулись в меню
 	# На высоком экране лишнее место — небо: вывеска, фигуры и лес стоят у нижнего края
 	var camera := Camera2D.new()
 	camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
@@ -73,6 +78,12 @@ func _add_figure(parent: Node, scene: PackedScene, x: float, side: float) -> voi
 	figure.modulate = Color.WHITE
 	figure.get_node("AnimatedSprite2D").modulate = Color.WHITE
 	figure.get_node("AnimationPlayer").play("Idle")
+	_figures.append(figure)
+
+# Расставить героя и гриб по сторонам от плашки
+func _spread(apart: float) -> void:
+	_figures[0].position.x = -apart
+	_figures[1].position.x = apart
 
 # ─── Кнопки ──────────────────────────────────────────────────────────────────
 
@@ -81,6 +92,7 @@ func _on_load_pressed() -> void:
 
 func _on_settings_pressed() -> void:
 	SettingsScreen.open(self, $CanvasLayer, $CanvasLayer/Settings)
+	_spread(HEROES_APART)
 
 func _on_controls_pressed() -> void:
 	StoryScreen.open(self, $CanvasLayer, $CanvasLayer/Controls, Story.CONTROLS)
@@ -97,4 +109,5 @@ func _on_start_pressed() -> void:
 func _start() -> void:
 	Global.intro_seen = false
 	Global.learned.clear()
+	Tuning.from_day = 0
 	get_tree().change_scene_to_file("res://game.tscn")

@@ -41,6 +41,7 @@ const TEXTS := {
 	# ─── Настройки ───
 	"Звук": "Sound",
 	"Бой": "Combat",
+	"Язык": "Language",
 	"Общий уровень": "Master volume",
 	"Музыка в игре": "Music",
 	"Звуки в игре": "Game sounds",

@@ -74,6 +74,9 @@ var _landed_at: float = -1.0
 var _sneeze_left: float
 var _sneezed: bool = false
 
+func _init() -> void:
+	Tuning.apply(self, "king")
+
 func _ready() -> void:
 	if health <= 0:
 		health = king_health  # при загрузке сохранения здоровье задано заранее

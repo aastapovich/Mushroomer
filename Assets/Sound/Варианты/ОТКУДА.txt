@@ -1,0 +1,144 @@
+ВАРИАНТЫ ЗВУКОВ ДЛЯ АДМИНСКОЙ ПАНЕЛИ
+
+Панель находит их сама: вкладка «Звуки», последняя кнопка в строке.
+Добавить свой вариант: положить сюда файл «Имя_варN.wav» (годятся ogg и mp3), например Монета_вар7.wav.
+Имя — как у звука в папке «Звуки» или «Музыка», N — любое свободное число.
+
+Номера в списке — из библиотеки. Выбранный в игру вариант переезжает в папку «Звуки», а прежний звук игры — сюда.
+Прежние звуки под номером 7: Скелет_гибель — Colodical (skeletonsfxshortpack), Магический_шар — rubberduck (80-cc0-rpg-sfx),
+Палка_достаёт — сделан для этой игры.
+
+АВТОРЫ (OpenGameArt.org, лицензия CC0 — можно использовать свободно)
+Файлы обрезаны, переведены в моно, громкость подогнана под звуки игры.
+
+Aeva — opengameart.org/content/gold-coin-6
+  Монета_вар3
+
+AntumDeluge — opengameart.org/content/bones-2
+  Скелет_гибель_вар2
+
+AntumDeluge — opengameart.org/content/scrapes
+  Скольжение_вар1, Скольжение_вар2, Скольжение_вар3, Скольжение_вар4
+
+artisticdude — opengameart.org/content/rpg-sound-pack
+  Шаг_Король_вар2, Палка_взмах_1…3_вар6, Палка_достаёт_вар1, Палка_достаёт_вар2, Палка_достаёт_вар3, Палка_достаёт_вар4, Скелет_ранен_вар5, Король_удар_вар1, Король_удар_вар2, Король_удар_вар3, Король_гибель_вар5, Король_гибель_вар6, Гриб_атака_вар1, Гриб_атака_вар2, Гриб_атака_вар3, Гриб_ранен_вар4, Гриб_ранен_вар6, Паук_укус_вар1, Паук_укус_вар2, Паук_укус_вар3, Паук_гибель_вар2, Паук_гибель_вар3, Лазер_вар6, Магический_шар_вар5, Монета_вар1, Монета_вар2, Покупка_вар4, Кнопка_нажата_вар5
+
+artisticdude — opengameart.org/content/swishes-sound-pack
+  Палка_взмах_1…3_вар1, Палка_взмах_1…3_вар2, Палка_взмах_1…3_вар3, Палка_взмах_1…3_вар4, Палка_взмах_1…3_вар5
+
+Bobjt — opengameart.org/content/gem-collect-sfx
+  Алмаз_вар4, Алмаз_вар5
+
+Colodical — opengameart.org/content/skeletonsfxshortpack
+  Скелет_гибель_вар1
+
+congusbongus — opengameart.org/content/bones-rattle
+  Шаг_скелет_вар1, Шаг_скелет_вар2, Шаг_скелет_вар3, Шаг_скелет_вар4, Шаг_скелет_вар5, Шаг_скелет_вар6
+
+congusbongus — opengameart.org/content/new-thing-get
+  Новая_жизнь_вар4
+
+Darsycho — opengameart.org/content/big-scary-troll-sounds
+  Король_рёв_вар1, Король_рёв_вар2, Король_гибель_вар1
+
+Fantozzi — opengameart.org/content/fantozzis-footsteps-grasssand-stone
+  Шаг_земля_вар1, Шаг_земля_вар2, Шаг_земля_вар3, Шаг_земля_вар4
+
+frosty ham — opengameart.org/content/laser-beam
+  Лазер_вар1
+
+greg300 — opengameart.org/content/retro-monster-roar
+  Король_рёв_вар4
+
+Independent.nu — opengameart.org/content/35-wooden-crackshitsdestructions
+  Удар_по_лавке_вар3, Удар_по_лавке_вар4, Лавка_разрушена_вар1, Лавка_разрушена_вар2, Лавка_разрушена_вар3, Лавка_разрушена_вар4, Лавка_разрушена_вар5, Дом_рушится_вар4, Дом_рушится_вар5, Дом_ранен_вар1, Дом_ранен_вар2, Дом_ранен_вар3
+
+Independent.nu — opengameart.org/content/8-wet-squish-slurp-impacts
+  Гриб_ранен_вар1, Гриб_ранен_вар2, Гриб_гибель_вар1, Гриб_гибель_вар2, Гриб_гибель_вар3, Паук_гибель_вар1
+
+JaggedStone — opengameart.org/content/magic-spell-sfx
+  Лазер_вар5, Магический_шар_вар6, Сердечко_вар5, Новая_жизнь_вар6
+
+Joth — opengameart.org/content/chunky-explosion
+  Бомба_взрыв_вар1
+
+Kenney — opengameart.org/content/50-rpg-sound-effects
+  Шаг_трава_вар3, Шаг_трава_вар4, Шаг_трава_вар5, Шаг_земля_вар5, Шаг_земля_вар6, Шаг_Король_вар5, Палка_попадание_вар3, Палка_попадание_вар4, Палка_достаёт_вар5, Палка_достаёт_вар6, Корзина_вар6, Скелет_ранен_вар6, Скольжение_вар5, Скольжение_вар6, Покупка_вар1, Покупка_вар2, Кнопка_нажата_вар6, Удар_по_лавке_вар5, Дом_ранен_вар4
+
+Kenney — opengameart.org/content/interface-sounds
+  Алмаз_вар6, Покупка_вар6, Отказ_вар1, Отказ_вар2, Отказ_вар3, Кнопка_нажата_вар1, Кнопка_нажата_вар2, Кнопка_нажата_вар3, Кнопка_нажата_вар4, Кнопка_выбор_вар1, Кнопка_выбор_вар2, Кнопка_выбор_вар3, Кнопка_выбор_вар4, Кнопка_выбор_вар5, Кнопка_выбор_вар6
+
+Lokif — opengameart.org/content/gui-sound-effects
+  Новая_жизнь_вар3, Отказ_вар4
+
+MouseBYTE — opengameart.org/content/chimey-ui-sounds
+  Сердечко_вар6, Новая_жизнь_вар1, Новая_жизнь_вар2, Отказ_вар5
+
+NenadSimic — opengameart.org/content/muffled-distant-explosion
+  Бомба_взрыв_вар2
+
+qubodup — opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds
+  Герой_ранен_вар1, Герой_ранен_вар2, Герой_ранен_вар3, Герой_ранен_вар4, Герой_ранен_вар5, Герой_гибель_вар1, Герой_гибель_вар2, Герой_гибель_вар3
+
+qubodup — opengameart.org/content/genuine-sneeze-sound
+  Король_чих_вар1
+
+qubodup — opengameart.org/content/insect-or-alien-scream-short
+  Паук_шорох_вар6
+
+qubodup — opengameart.org/content/synthesized-explosion
+  Бомба_взрыв_вар3
+
+rubberduck — opengameart.org/content/100-cc0-sfx
+  Шаг_Король_вар6, Бомба_взрыв_вар6, Удар_по_лавке_вар6
+
+rubberduck — opengameart.org/content/25-cc0-bang-firework-sfx
+  Бомба_выстрел_вар1, Бомба_выстрел_вар2, Бомба_выстрел_вар3, Бомба_выстрел_вар4, Бомба_выстрел_вар5, Бомба_взрыв_вар4, Бомба_взрыв_вар5
+
+rubberduck — opengameart.org/content/50-cc0-sci-fi-sfx
+  Бомба_выстрел_вар6, Лазер_вар3, Лазер_вар4
+
+rubberduck — opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+  Шаг_Король_вар3, Шаг_Король_вар4, Палка_попадание_вар6, Корзина_вар5, Скелет_гибель_вар3, Скелет_гибель_вар4, Скелет_гибель_вар5, Скелет_ранен_вар1, Скелет_ранен_вар2, Удар_по_лавке_вар1, Удар_по_лавке_вар2, Лавка_разрушена_вар6, Дом_рушится_вар1, Дом_рушится_вар2, Дом_рушится_вар6, Дом_ранен_вар5, Дом_ранен_вар6
+
+rubberduck — opengameart.org/content/80-cc0-creature-sfx
+  Король_чих_вар3, Король_чих_вар4, Король_чих_вар5, Король_чих_вар6, Король_удар_вар6, Король_гибель_вар3, Гриб_гибель_вар6, Паук_шорох_вар1, Паук_шорох_вар2, Паук_укус_вар4, Паук_укус_вар6, Паук_гибель_вар6
+
+rubberduck — opengameart.org/content/80-cc0-creture-sfx-2
+  Шаг_Король_вар1, Герой_ранен_вар6, Герой_гибель_вар4, Герой_гибель_вар5, Герой_гибель_вар6, Король_рёв_вар6, Король_удар_вар4, Король_удар_вар5, Король_гибель_вар4, Гриб_атака_вар4, Гриб_атака_вар6, Гриб_ранен_вар3, Гриб_гибель_вар5, Паук_шорох_вар3, Паук_шорох_вар4, Паук_шорох_вар5, Паук_укус_вар5, Паук_гибель_вар4, Паук_гибель_вар5
+
+rubberduck — opengameart.org/content/80-cc0-rpg-sfx
+  Палка_попадание_вар1, Палка_попадание_вар2, Скелет_гибель_вар6, Скелет_ранен_вар3, Скелет_ранен_вар4, Король_рёв_вар5, Король_гибель_вар2, Гриб_атака_вар5, Гриб_ранен_вар5, Гриб_гибель_вар4, Магический_шар_вар1, Магический_шар_вар2, Магический_шар_вар3, Магический_шар_вар4, Монета_вар4, Монета_вар5, Монета_вар6, Алмаз_вар1, Алмаз_вар2, Алмаз_вар3, Покупка_вар3, Покупка_вар5, Отказ_вар6, Дом_рушится_вар3
+
+Spring Spring — opengameart.org/content/magic-words-healing-sound-effect
+  Сердечко_вар1, Новая_жизнь_вар5
+
+Spring Spring — opengameart.org/content/power-up-sound-effects
+  Сердечко_вар2, Сердечко_вар3, Сердечко_вар4
+
+StarNinjas — opengameart.org/content/10-impactshield-blocks
+  Корзина_вар1, Корзина_вар2, Корзина_вар3, Корзина_вар4
+
+StarNinjas — opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+  Палка_попадание_вар5
+
+TAD — opengameart.org/content/doomsday-laser-cannon-sound-effect
+  Лазер_вар2
+
+TinyWorlds — opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
+  Шаг_трава_вар1, Шаг_трава_вар2, Шаг_трава_вар6
+
+trazzz123 — opengameart.org/content/cc0-deep-monster-roar
+  Король_рёв_вар3
+
+zarokima — opengameart.org/content/sneeze
+  Король_чих_вар2
+
+Музыка и ночной лес (OpenGameArt.org, тоже CC0), без изменений
+  Музыка_день_вар1           congusbongus    opengameart.org/content/cathedral-in-the-forest-ambient-loop
+  Музыка_день_вар2           beardalaxy      opengameart.org/content/dark-woods-loop
+  Музыка_ночная_осада_вар1   cynicmusic      opengameart.org/content/battle-theme-a
+  Музыка_ночная_осада_вар2   cynicmusic      opengameart.org/content/battle-theme-b-for-rpg
+  Музыка_Король_вар2         nene            opengameart.org/content/boss-battle-2-symphonic-metal
+  Ночной_лес_вар1            Wolfgang_       opengameart.org/content/crickets-ambient-noise-loopable
+  Ночной_лес_вар3            Luke.RUSTLTD    opengameart.org/content/wind1

@@ -2,6 +2,7 @@
 #   python3 tools/check/check.py lang    — английский: всё ли переведено, снимки экранов (langcheck.gd)
 #   python3 tools/check/check.py shots   — как картинка ложится на разные экраны (shots.gd)
 #   python3 tools/check/check.py izba    — заставка «Изба»: три экрана, два языка, Esc и пробел (izbacheck.gd)
+#   python3 tools/check/check.py admin   — админская панель: пределы, два файла, числа в игре, вкладка «Проверка» (admincheck.gd)
 # Если Godot не нашёлся: добавить  --godot "/путь/к/Godot.app/Contents/MacOS/Godot"
 # Проверяется копия проекта во временной папке: сам проект и сохранения игрока не трогаются.
 # Около минуты, на экране открываются несколько окон игры. Снимки и журналы — в папке, которую скрипт напишет в конце.
@@ -17,6 +18,7 @@ SCREENS = [('4x3', '1024x768', ''), ('16x10', '1440x900', ''), ('16x9', '1920x10
 	('32x9', '2560x720', ''), ('full', '1280x720', 'full'), ('max', '1280x720', 'max')]
 IZBA = [('ru16x9', '1280x720', ['lang=ru']), ('en4x3', '1024x768', ['lang=en']), ('ru32x9', '2048x576', ['lang=ru']),
 	('esc', '960x540', ['lang=ru', 'esc=10.4']), ('space', '960x540', ['lang=en', 'space'])]
+ADMIN = [('16x9', '1280x720'), ('4x3', '1024x768'), ('32x9', '2560x720')]
 NOISE = re.compile(r'shader cache|resources still|ObjectDB instances')
 LIMIT = 90  # секунд на все окна
 
@@ -84,7 +86,7 @@ def main():
 	if hasattr(sys.stdout, 'reconfigure'):
 		sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 	args = argparse.ArgumentParser()
-	args.add_argument('what', choices=['lang', 'shots', 'izba'])
+	args.add_argument('what', choices=['lang', 'shots', 'izba', 'admin'])
 	args.add_argument('--godot')
 	args = args.parse_args()
 	godot = find_godot(args.godot)
@@ -92,7 +94,7 @@ def main():
 	copy, out = os.path.join(base, 'project_' + args.what), os.path.join(base, args.what)  # копии разные: можно запускать обе сразу
 	shutil.rmtree(out, ignore_errors=True)
 	os.makedirs(out)
-	script = {'lang': 'langcheck', 'shots': 'shots', 'izba': 'izbacheck'}[args.what]
+	script = {'lang': 'langcheck', 'shots': 'shots', 'izba': 'izbacheck', 'admin': 'admincheck'}[args.what]
 	copy_project(copy)
 	add_scene(copy, script)
 	if wait({'import': start([godot, '--headless', '--path', copy, '--import'], 'import', out)}, 240):
@@ -105,6 +107,9 @@ def main():
 	elif args.what == 'izba':
 		for name, size, extra in IZBA:
 			jobs[name] = start(common + ['--resolution', size, 'res://izbacheck.tscn', '--', folder, 'name=' + name] + extra, name, out)
+	elif args.what == 'admin':
+		for name, size in ADMIN:
+			jobs[name] = start(common + ['--resolution', size, 'res://admincheck.tscn', '--', folder, 'name=' + name], name, out)
 	else:
 		for name, size, extra in SCREENS:
 			tail = [folder, 'name=' + name] + ([extra] if extra else [])

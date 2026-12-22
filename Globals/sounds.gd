@@ -57,7 +57,7 @@ const VOLUME := {
 	"Лавка_скрип": -4.0,           # лавка привстаёт на курьи ножки
 	"Лавка_шаг": -3.0,             # и ступает
 	"Печь_треск": -9.0,            # заставка «Изба»: играет по кругу
-	"Муха": -10.0,                 # там же, вьётся справа над кувшином
+	"Муха": -6.0,                  # там же, вьётся справа над кувшином
 	"Шмыг_носом": -5.0,
 	"Рукав": -6.0,                 # вытер нос
 	"Шаги_изба": -6.0,             # пошёл к двери
@@ -81,11 +81,14 @@ const VOLUME := {
 # Какой ползунок в настройках чем управляет. Остальные короткие звуки — «Звуки» (бой)
 const EFFECTS := ["Монета", "Алмаз", "Магический_шар", "Лазер", "Лазер_заряд", "Сердечко", "Новая_жизнь",
 	"Покупка", "Отказ", "Кнопка_нажата", "Кнопка_выбор"]
+const AMBIENT := ["Ночной_лес", "Печь_треск", "Муха"]
 const BUSES := ["Общий", "Музыка", "Звуки", "Эффекты", "Окружение"]
 const MAX_LEVEL := 10
 const DEFAULT_LEVEL := 8         # общий уровень сначала 10
 const FOLDERS := ["res://Assets/Sound/Звуки/", "res://Assets/Sound/Музыка/"]
 const TYPES := [".wav", ".ogg", ".mp3"]
+# Что можно выбрать в админской панели: «Монета_вар3.wav»
+const VARIANTS := "res://Assets/Sound/Варианты/"
 const UI_PLAYERS := 4            # звуков без места на карте (кнопки, торговля, рёв) сразу
 const PLAYERS := 20              # сколько звуков может звучать сразу
 const SAME_MAX := 4              # из них одинаковых: толпа скелетов не превращается в кашу
@@ -98,6 +101,7 @@ const OWN_SOUND := "own_sound"   # метка кнопки, у которой с
 const FOCUS_KEYS := ["ui_up", "ui_down", "ui_left", "ui_right", "ui_focus_next", "ui_focus_prev"]
 
 static var _self: Sounds
+static var _variants := {}       # имя -> {номер: файл}
 
 var _streams := {}
 var _pool: Array[AudioStreamPlayer2D] = []
@@ -123,7 +127,7 @@ func _enter_tree() -> void:
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 	var missing: Array[String] = []
 	for sound in VOLUME:
-		_streams[sound] = _find(sound)
+		_streams[sound] = _stream(sound, chosen(sound))
 		if _streams[sound] == null:
 			missing.append(sound)
 	if OS.is_debug_build() and not missing.is_empty():
@@ -165,6 +169,27 @@ func _find(sound: String) -> AudioStream:
 				return load(folder + sound + type)
 	return null
 
+## Варианты звука для админской панели: {номер: файл}
+static func variants(sound: String) -> Dictionary:
+	if _variants.is_empty() and DirAccess.dir_exists_absolute(VARIANTS):
+		var pattern := RegEx.create_from_string("^([^.].*)_вар(\\d+)\\.(wav|ogg|mp3)$")
+		for file in ResourceLoader.list_directory(VARIANTS):  # в сборке самих файлов нет, а список верный
+			var found := pattern.search(file)
+			if found and found.get_string(2).to_int() > 0 and ResourceLoader.exists(VARIANTS + file):
+				_variants.get_or_add(found.get_string(1), {})[found.get_string(2).to_int()] = VARIANTS + file
+	return _variants.get(sound, {})
+
+## Какой вариант утверждён. 0 — звук самой игры
+static func chosen(sound: String) -> int:
+	return Tuning.edits.get("pick." + sound, 0)
+
+func _stream(sound: String, number: int) -> AudioStream:
+	return load(variants(sound)[number]) if variants(sound).has(number) else _find(sound)
+
+## Громкость звука: из VOLUME или та, что автор вписал в админской панели
+static func db(sound: String) -> float:
+	return Tuning.edits.get("sound." + sound, VOLUME[sound])
+
 # ─── Короткие звуки ──────────────────────────────────────────────────────────
 
 ## at — где прозвучал. spread — насколько случайно меняется высота, чтобы повторы не надоедали
@@ -190,7 +215,7 @@ func _play(sound: String, at: Vector2, spread: float, pitch: float) -> void:
 	free.stream = stream
 	free.bus = _bus_of(sound)
 	free.global_position = at
-	free.volume_db = VOLUME[sound]
+	free.volume_db = db(sound)
 	free.pitch_scale = pitch * randf_range(1.0 - spread, 1.0 + spread)
 	free.play()
 
@@ -205,7 +230,7 @@ static func loop(sound: String, parent: Node) -> AudioStreamPlayer:
 	parent.add_child(player)
 	if _self:
 		_self._start_loop(player, sound)
-		player.volume_db = VOLUME[sound]
+		player.volume_db = db(sound)
 	return player
 
 ## Звук без места на карте: слышно одинаково откуда угодно, в том числе на паузе
@@ -221,7 +246,7 @@ func _play_ui(sound: String) -> void:
 		if not player.playing:
 			player.stream = stream
 			player.bus = _bus_of(sound)
-			player.volume_db = VOLUME[sound]
+			player.volume_db = db(sound)
 			player.play()
 			return
 
@@ -244,29 +269,82 @@ func _on_button_focused() -> void:
 		ui("Кнопка_выбор")
 
 func _bus_of(sound: String) -> String:
-	if sound == "Ночной_лес":
+	if sound in AMBIENT:
 		return "Окружение"
+	if sound.begins_with("Музыка_"):
+		return "Музыка"
 	return "Эффекты" if sound in EFFECTS else "Звуки"
 
 ## Проба для настроек: слышно сразу, даже на паузе и в главном меню
 static func sample(sound: String) -> void:
-	if _self:
-		_self._play_sample(sound)
+	if _self and not (sound == _self._ambient_name and _self._ambient.playing):  # лес и так слышно
+		_self._play_sample(sound, _self._streams.get(sound), db(sound), 2.5)
 
-func _play_sample(sound: String) -> void:
-	if sound == _ambient_name and _ambient.playing:
-		return  # лес и так слышно
-	if _sample_tween:
-		_sample_tween.kill()
-	if not (_sample.playing and _sample.stream == _streams.get(sound) and _sample.bus == "Окружение"):
-		_sample.stream = _streams.get(sound)
+## Проба для админской панели: ещё не утверждённые громкость и вариант. Что и так играет, меняется на ходу
+static func try_out(sound: String, volume: float, number: int = 0) -> void:
+	if _self == null:
+		return
+	var stream := _self._stream(sound, number)
+	_self._stop_sample()
+	if stream and not _self._set_playing(sound, stream, volume):
+		var longest := 15.0 if sound.begins_with("Музыка_") else 6.0
+		_self._play_sample(sound, stream, volume, clampf(stream.get_length(), 0.5, longest))
+
+## После «Утвердить»: выбранные варианты, а музыка и лес, что играют сейчас, — с новой громкостью
+static func refresh() -> void:
+	if _self:
+		_self._refresh()
+
+func _refresh() -> void:
+	_stop_sample()
+	for sound in VOLUME:
+		_streams[sound] = _stream(sound, chosen(sound))
+	for pair in [[_music, _music_name], [_ambient, _ambient_name]]:
+		var stream: AudioStream = _streams.get(pair[1])
+		if stream and pair[0].playing and not _set_playing(pair[1], stream, db(pair[1])):
+			_start_loop(pair[0], pair[1])
+			_set_playing(pair[1], stream, db(pair[1]))
+
+func _set_playing(sound: String, stream: AudioStream, volume: float) -> bool:
+	if sound == _music_name and _music.playing and _music.stream == stream:
+		if _music_tween:
+			_music_tween.kill()
+		_old_music.stop()
+		_music.volume_db = volume
+		return true
+	if sound == _ambient_name and _ambient.playing and _ambient.stream == stream:
+		if _ambient_tween:
+			_ambient_tween.kill()
+		_ambient.volume_db = volume
+		return true
+	return false
+
+func _play_sample(sound: String, stream: AudioStream, volume: float, length: float) -> void:
+	if _sample.playing and _sample.stream == stream and _sample.bus == "Окружение":
+		_sample_tween.kill()  # ползунок ведут дальше: лес не начинается заново
+	else:
+		_stop_sample()
+		_pause_music(sound.begins_with("Музыка_"))  # две музыки сразу — каша
+		_ambient.stream_paused = sound == _ambient_name
+		_sample.stream = stream
 		_sample.bus = _bus_of(sound)
 		_sample.play()
-	_sample.volume_db = VOLUME[sound]
+	_sample.volume_db = volume
 	_sample_tween = create_tween()
-	_sample_tween.tween_interval(2.5)
+	_sample_tween.tween_interval(length)
 	_sample_tween.tween_property(_sample, "volume_db", SILENT, 0.5)
-	_sample_tween.tween_callback(_sample.stop)
+	_sample_tween.tween_callback(_stop_sample)
+
+func _stop_sample() -> void:
+	if _sample_tween:
+		_sample_tween.kill()
+	_sample.stop()
+	_pause_music(false)
+	_ambient.stream_paused = false
+
+func _pause_music(paused: bool) -> void:
+	_music.stream_paused = paused
+	_old_music.stream_paused = paused
 
 # ─── Музыка и шум леса ───────────────────────────────────────────────────────
 
@@ -286,7 +364,7 @@ func _change_music(sound: String) -> void:
 	_music_tween.tween_property(_old_music, "volume_db", SILENT, FADE).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
 	_start_loop(_music, sound)
 	if _music.playing:
-		_music_tween.tween_property(_music, "volume_db", VOLUME[sound], FADE * 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+		_music_tween.tween_property(_music, "volume_db", db(sound), FADE * 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
 	_music_tween.chain().tween_callback(_old_music.stop)
 
 ## Шум леса под музыкой
@@ -303,7 +381,7 @@ func _change_ambient(sound: String) -> void:
 		_ambient_tween.tween_property(_ambient, "volume_db", SILENT, FADE * 2.0)
 	_ambient_tween.tween_callback(_start_loop.bind(_ambient, sound))
 	if sound != "":
-		_ambient_tween.tween_property(_ambient, "volume_db", VOLUME[sound], FADE * 2.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+		_ambient_tween.tween_property(_ambient, "volume_db", db(sound), FADE * 2.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
 
 func _start_loop(player: AudioStreamPlayer, sound: String) -> void:
 	player.stop()

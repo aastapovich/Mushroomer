@@ -105,7 +105,7 @@ func _shots() -> void:
 	await fade(0.0)
 	say(text[4])
 	var walk := create_tween()
-	walk.tween_interval((STOP_X - SHOP_WALK) / _hero.SPEED)
+	walk.tween_interval((STOP_X - SHOP_WALK) / _hero.speed)
 	walk.tween_callback(func(): _hero.puppet_walk = 0.0)
 	await hold(7.0)
 

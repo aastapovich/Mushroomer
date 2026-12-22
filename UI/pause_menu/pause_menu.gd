@@ -9,13 +9,18 @@ signal quit_pressed
 
 var _level_label: Label
 
-## Включает always-режим и устанавливает фокус на первую кнопку.
+## Включает always-режим; фокус на первую кнопку ставится при каждом открытии.
 func _ready():
 	# Устанавливаем режим обработки - работает даже на паузе
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_show_level()
-	# Устанавливаем фокус на кнопку "Продолжить"
-	$Background/Container/ResumeButton.grab_focus()
+	# Спрятанное меню теряет фокус. Отложенно: в момент сигнала кнопки ещё не видны
+	visibility_changed.connect(_focus_first, CONNECT_DEFERRED)
+
+# Без выбранной кнопки стрелки в меню не работают
+func _focus_first() -> void:
+	if visible:
+		$Background/Container/ResumeButton.grab_focus()
 
 # Выбранная сложность под словом «ПАУЗА»
 func _show_level() -> void:

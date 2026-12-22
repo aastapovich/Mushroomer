@@ -19,7 +19,7 @@ A 2D platformer built with **Godot 4.8** where the player defends a forest shop,
 - Three-hit combo: mash attack and every strike still lands
 - Trading at the Emporium (`F`): three tabs — Skills, Weapons, Emporium (switch with `A` and `D`). Stick, basket, magnet and blue diamonds for gold; health, slide, long throw, walls and repairs for bones; a spare laser charge, a life and top upgrade levels for red diamonds (earned by repelling sieges and destroying monster houses). Once the King's army is beaten, the Emporium tab adds an exchange of bones for gold and red diamonds at a poor rate. All prices, upgrade steps and income live in one table: `Globals/balance.gd`
 - The Emporium looks better with every rebuild: from a ramshackle thatched hut to a carved tower house with a golden rooster, six looks in all (`tools/shop/shop_levels.py`)
-- Two languages, English and Russian: Settings → Язык · Language (`Globals/lang.gd`, `Globals/english.gd`)
+- Two languages, English and Russian: Settings → Language (`Globals/lang.gd`, `Globals/english.gd`)
 - Any screen from 4:3 to 32:9
 - Defeat if the Emporium is destroyed
 - Night siege: every night a wave of skeletons marches on the Emporium from both edges of the map, growing each night. The night lasts 90 seconds and the wave comes in two parts with a breather; skeletons set out in the evening and reach the Emporium as the night begins

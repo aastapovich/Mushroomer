@@ -2,9 +2,9 @@ class_name Bullet
 extends CharacterBody2D
 
 @export var bullet_damage_amount: int = 60   # урон грибу (скелету — смерть)
+@export var side_damage: int = 15            # урон остальных шаров веера: первый бьёт в полную силу
 @export var bullet_speed: float = 400.0
 
-const SIDE_DAMAGE := 20        ## урон остальных шаров веера: первый бьёт в полную силу
 const SIDE_SIZE := 0.8
 const SPEEDS := [1.0, 1.28, 0.72, 1.12, 0.58, 0.88]  ## во сколько раз каждый шар веера быстрее первого: одни обгоняют, другие отстают
 const SIDE_LIGHTS := 2         ## лампы есть только у первых: шесть в одном месте — уже прожектор
@@ -16,12 +16,15 @@ var _start_x: float
 var _travel_distance: float
 
 
+func _init() -> void:
+	Tuning.apply(self, "ball")
+
 func _ready() -> void:
 	_travel_distance = randf_range(400.0, 500.0) * _reach
 	velocity.x = _direction * bullet_speed * sqrt(_reach)  # иначе не докатится: земля тормозит
 	if _number == 0:
 		return
-	bullet_damage_amount = SIDE_DAMAGE
+	bullet_damage_amount = side_damage
 	velocity.x *= SPEEDS[_number % SPEEDS.size()] * randf_range(0.93, 1.07)
 	velocity.y = -70.0 - 85.0 * _number
 	var glow := CanvasItemMaterial.new()

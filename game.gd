@@ -3,8 +3,8 @@ extends Node2D
 @export var morning_time = 60.0 ## Сколько длятся утро, день и вечер, каждый (сек)
 @export var night_time: float = 90.0  ## Сколько длится ночь (сек)
 @export var wave_pause: float = 20.0  ## Самая короткая передышка между двумя частями ночной волны (сек)
-@export var skeleton_wave_count: int = 10  ## Скелетов в первую ночь осады
-@export var skeleton_wave_growth: int = 6  ## На сколько больше скелетов каждую следующую ночь
+@export var skeleton_wave_count: int = 20  ## Скелетов в первую ночь осады
+@export var skeleton_wave_growth: int = 10  ## На сколько больше скелетов каждую следующую ночь
 @export var skeleton_wave_max: int = 60    ## Максимум скелетов за ночь
 @export var siege_spawn_interval: float = 1.0 ## Пауза между скелетами волны (сек)
 @export var siege_spawn_x: float = 5400.0  ## Откуда идёт волна (± от магазина)
@@ -15,7 +15,7 @@ extends Node2D
 @export_group("Войско Короля")
 @export var horde_skeletons: int = 40      ## Скелетов вырывается после гибели Короля (на среднем уровне)
 @export var horde_spiders: int = 30        ## И паучков
-@export var horde_health: int = 15         ## Здоровье такого скелета: вдвое слабее обычного
+@export var horde_health: int = 15         ## Здоровье такого скелета: намного слабее обычного
 @export var horde_speed: int = 130         ## Скорость
 @export var horde_interval: float = 0.5    ## Пауза между вылетами из могилы (сек)
 @export var horde_from_grave: int = 16     ## Столько вырывается из могилы, остальные выходят из-за краёв экрана
@@ -26,7 +26,7 @@ extends Node2D
 @export var lair_day: int = 7              ## В какой день просыпается Король и появляется его логово
 @export var shuffle_houses: bool = true    ## В каждой новой игре дом и логово случайно меняются сторонами
 @export var lair_health: int = 2000        ## Здоровье логова
-@export var wanderer_interval: float = 25.0 ## Пока домов нет, раз в столько секунд из чащи выходит скелет
+@export var wanderer_interval: float = 15.0 ## Пока домов нет, раз в столько секунд из чащи выходит скелет
 @export var show_story: bool = true        ## Показывать страницы истории
 @export var start_day: int = 1             ## Для проверки: начать сразу с этого дня
 @export_group("Сложность")
@@ -58,7 +58,7 @@ const SHOP_VIEW := 700.0       # отсюда скелета уже видно, 
 const SECOND_WAVE_AT := 0.45   # через какую долю ночи подходит вторая часть волны
 
 # Грибницы: с какого дня растёт и где (меньше нуля — слева от лавки)
-const MYCELIA := [[2, -2100.0], [2, 1900.0], [2, 3300.0], [4, -3300.0], [4, 2600.0]]
+const MYCELIA := [[2, -1800.0], [2, 1100.0], [2, 3300.0], [4, -3300.0], [4, 2600.0]]
 
 var skeleton_scene = preload("res://Mobs/skeleton.tscn")
 var king_scene = preload("res://Mobs/skeleton_king.tscn")
@@ -99,10 +99,20 @@ var _sky: ForestSky                # луна, солнце и лучи
 var _tutorial: Tutorial            # только в первый день новой игры
 var cutscene: Cutscene = null     # идёт сюжетная сценка: сутки стоят, пауза и лавка недоступны
 var _hidden_ui: Array[CanvasLayer] = []
+var _fades: Array[Tween] = []     # меняют свет к утру или к ночи
+
+func _init() -> void:
+	Tuning.apply(self, "game")
 
 # Выполняется раньше _ready детей: счётчик не должен переживать перезапуск сцены
 func _enter_tree() -> void:
 	Global.sceleton_count = 0
+	Tuning.testing = Tuning.from_day > 0
+	if Tuning.testing:
+		start_day = Tuning.from_day
+	else:
+		Tuning.immortal = false
+		Tuning.strong_shop = false
 	if Global.load_on_start:
 		Global.level = Levels.saved(Saves.chosen)  # раньше всего: от уровня зависит здоровье домов
 	# Дома спят, пока не придёт их день
@@ -167,6 +177,9 @@ func _ready() -> void:
 		sieges_won = start_day - 1
 		set_upgrades({})
 		Signals.shop.repair(shop_bonus)
+	if Tuning.testing:
+		_give_upgrades(Tuning.from_upgrades)
+	$UI.add_child(AdminMark.new())
 	Signals.shop_destroyed.connect(_on_shop_destroyed)
 	_setup_siege()
 	for house in get_tree().get_nodes_in_group("monster_houses"):
@@ -215,26 +228,34 @@ func is_night() -> bool:
 	return state == MORNING
 
 func morning_state():
-	var tween = get_tree().create_tween()
-	tween.tween_property(light, "energy", 0.3, morning_time)
+	_light_to(0.3, morning_time)
 	_tween_entity_lights(0.0, morning_time)
 	_sky.morning(morning_time)
 
 func evening_state():
-	var tween = get_tree().create_tween()
-	tween.tween_property(light, "energy", 0.9, morning_time)
+	_light_to(0.9, morning_time)
 	_tween_entity_lights(1.0, morning_time)
 	_sky.evening(morning_time)
+
+func _light_to(energy: float, time: float) -> void:
+	_fade().tween_property(light, "energy", energy, time)
+
+# Рассвет и закат длятся минуту. Если ночь позвали раньше, их надо оборвать (skip_to_night)
+func _fade() -> Tween:
+	var tween := create_tween()
+	_fades = _fades.filter(func(old): return old.is_valid())
+	_fades.append(tween)
+	return tween
 
 func _tween_entity_lights(target_alpha: float, duration: float) -> void:
 	_lights_alpha = target_alpha
 	# Гасит/зажигает освещение обьектов
 	for node in get_tree().get_nodes_in_group("entity_lights"):
-		var t = create_tween()
+		var t := _fade()
 		t.tween_property(node, "modulate:a", target_alpha, duration)
 	# Гасит/зажигает слои освещения в сцене BG (Background)
 	for node in get_tree().get_nodes_in_group("bg_lights"):
-		var t = create_tween()
+		var t := _fade()
 		t.tween_property(node, "modulate:a", target_alpha, duration)
 func _process(delta: float) -> void:
 	_update_sound()
@@ -374,7 +395,7 @@ func end_cutscene() -> void:
 
 ## Для сценок: наступает ночь (или день) за столько секунд
 func set_night(night: bool, time: float) -> void:
-	create_tween().tween_property(light, "energy", 0.9 if night else 0.3, time)
+	_light_to(0.9 if night else 0.3, time)
 	_tween_entity_lights(1.0 if night else 0.0, time)
 	if night:
 		_sky.evening(time)
@@ -560,14 +581,14 @@ func open_trade() -> void:
 # Пересчитывает характеристики из уровней. Используется при покупке и при загрузке
 func set_upgrades(levels: Dictionary) -> void:
 	upgrades.merge(levels, true)  # в старых сохранениях нет новых улучшений
-	player.sword_bonus = upgrades["sword"] * Balance.step("sword")
-	player.max_health = _base_hero_health + upgrades["vitality"] * Balance.step("vitality")
-	Signals.shop.max_value_health = _base_shop_health + shop_bonus + upgrades["walls"] * Balance.step("walls")
+	player.sword_bonus = Balance.gain("sword", upgrades["sword"])
+	player.max_health = _base_hero_health + Balance.gain("vitality", upgrades["vitality"])
+	Signals.shop.max_value_health = _base_shop_health + shop_bonus + Balance.gain("walls", upgrades["walls"])
 	Signals.shop.visual.set_level(upgrades["walls"])  # крепче — значит наряднее
-	player.slide_power = _base_slide_power + upgrades["slide"] * Balance.step("slide")
-	player.extra_balls = upgrades["basket"] * Balance.step("basket")
-	player.ball_reach = 1.0 + upgrades["reach"] * Balance.step("reach")
-	player.magnet_time = _base_magnet_time + upgrades["magnet"] * Balance.step("magnet")
+	player.slide_power = minf(_base_slide_power + Balance.gain("slide", upgrades["slide"]), 1.0)
+	player.extra_balls = Balance.gain("basket", upgrades["basket"])
+	player.ball_reach = 1.0 + Balance.gain("reach", upgrades["reach"])
+	player.magnet_time = _base_magnet_time + Balance.gain("magnet", upgrades["magnet"])
 	$UI/HUD.healt_recarge()  # новые максимумы полос
 	Signals.player_health_changed.emit(player.health)
 
@@ -713,3 +734,62 @@ func restore_boss(new_state: int, saved_health: int, x: float, horde_left := Vec
 		_spawn_king(x, saved_health)
 	elif boss_state == Boss.LAST_STAND:
 		_release_horde(x, horde_left.x, horde_left.y)
+
+# ─── Админская панель (UI/Admin/admin_screen.gd) ─────────────────────────────
+
+## Утвердили новые числа: здесь то, что считается из нескольких
+func retune() -> void:
+	_base_hero_health = Tuning.now("hero.max_health")
+	_base_slide_power = Tuning.now("hero.slide_power") / 100.0
+	_base_magnet_time = Tuning.now("hero.magnet_time")
+	_base_shop_health = Balance.SHOP_HEALTH
+	_wanderers.wait_time = wanderer_interval
+	set_upgrades({})
+	player.health = mini(player.health, player.max_health)
+	Signals.player_health_changed.emit(player.health)
+	Signals.shop.health = mini(Signals.shop.health, Signals.shop.max_value_health)
+	get_tree().call_group("mushrooms", "grow")
+	for royal in [false, true]:
+		var full := roundi((lair_health if royal else first_house_health) * Balance.difficulty("boss"))
+		$Manager.resize_house(royal, full)
+		for house in get_tree().get_nodes_in_group("monster_houses"):
+			if house.royal == royal:
+				house.resize(full)
+
+func _give_upgrades(level: int) -> void:
+	var levels := {}
+	for id in upgrades:
+		levels[id] = level
+	set_upgrades(levels)
+	player.health = player.max_health
+	Signals.player_health_changed.emit(player.health)
+	Signals.shop.repair(Signals.shop.max_value_health)
+
+## Ночь сразу, не дожидаясь вечера. false — она и так идёт
+func skip_to_night() -> bool:
+	if is_night():
+		return false
+	for tween in _fades:
+		tween.kill()
+	_fades.clear()
+	set_night(true, 2.0)
+	state = NIGHT
+	_on_day_night_timeout()
+	return true
+
+## Король выходит рядом с героем, как будто логово уже пало. false — он уже был
+func call_king() -> bool:
+	if boss_state != Boss.SLEEPING:
+		return false
+	var lair := get_node_or_null("House/MonsterHouse2")
+	if lair and not lair.is_destroyed:
+		lair.collapse()
+	story_stage = 2
+	boss_state = Boss.ALIVE
+	if not player.laser_unlocked:
+		player.unlock_laser()
+		player.notify_laser()
+	var side := -1.0 if player.global_position.x > 0.0 else 1.0
+	_spawn_king(player.global_position.x + side * 900.0)
+	_show_siege_text("Король скелетов вышел на бой!")
+	return true

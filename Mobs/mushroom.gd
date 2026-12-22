@@ -1,12 +1,12 @@
 extends CharacterBody2D
 
 @export var speed: float = 80.0          ## Скорость Моба
-@export var damage: int = 15             ## Наносимый урон
-@export_range(0.0, 1.0, 0.01) var touch_damage: float = 0.4  ## Какую долю полного здоровья теряет герой, налетев на гриба
+@export var damage: int = 25             ## Наносимый урон
+@export_range(0.0, 1.0, 0.01) var touch_damage: float = 0.5  ## Какую долю полного здоровья теряет герой, налетев на гриба
 @export var touch_push: float = 450.0    ## С какой скоростью его при этом отбрасывает (обычный удар — 100)
 @export var patrol_range: float = 450.0  ## Патрулируемая бласть
 @export var recover_time: float = 0.2    ## Время следующей атаки
-@export var pause_respawn: float = 3.0    ## Пауза перед респавном Моба
+@export var pause_respawn: float = 4.0    ## Пауза перед респавном Моба
 @export var gold_coin_count: int = 5     ## Количество выпадающих монет
 @export var diamond_coin_count: int = 1  ## Количество выпадающих алмазов
 @export_range(0.0, 1.0, 0.01) var heart_chance: float = 0.12  ## Шанс уронить сердечко
@@ -64,6 +64,9 @@ var _slid_through: bool = false  # герой заехал в гриба под�
 var _jolt: float = 0.0       # раздутого ударили: дёрнулся, 1 — только что
 var _jolt_dir: float = 0.0
 var _held: bool = false # герой бьёт серией: гриб стоит под мечом, отлетит после последнего удара
+
+func _init() -> void:
+	Tuning.apply(self, "mushroom")
 
 func _ready() -> void:
 	add_to_group("mushrooms")

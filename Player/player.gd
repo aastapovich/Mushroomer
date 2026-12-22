@@ -13,7 +13,6 @@ enum {
 	DEATH,
 	LASER
 }
-const SPEED: float = 100.0
 const JUMP_VELOCITY: float = -400.0
 # С какой секунды удар можно сменить следующим: меч уже прошёл сквозь врага
 const COMBO_FROM := {"Atack": 0.4, "Atack1": 0.21}
@@ -32,7 +31,9 @@ const PRESS_MEMORY: float = 0.2        # столько помнится наж�
 const BALL_GAP: float = 0.045          # через сколько секунд из корзины вылетает следующий шар веера
 const SLIDE_DUST: float = 0.05         # как часто из-под подката летит пыль
 
+@export var speed: float = 100.0             ## Скорость шага, бегом вдвое быстрее
 @export var max_health: int  = 100           ## Здоровье
+@export var stick_damage: int = 10           ## Урон первого удара палкой, следующие вдвое сильнее
 @export var max_lives: int = 5               ## Максимальное количество жизней
 @export var recovery_health: float = 0.2     ## Скорость восстановления здоровья 0.0 - 1.0
 @export var rebound: int = 200               ## Скорость отскока при получении урона
@@ -43,7 +44,7 @@ const SLIDE_DUST: float = 0.05         # как часто из-под подк�
 @export var laser_cost: int = 10             ## Цена магического лазера (звёзды ⭐)
 @export var laser_boss_damage: int = 150     ## Урон лазера боссу (скелеты гибнут сразу)
 @export var laser_radius: float = 600.0      ## Радиус действия лазера вокруг лавки
-@export var slide_power: float = 0.5         ## Какую долю здоровья скелета отнимает подкат (1.0 — всё)
+@export var slide_power: float = 0.3         ## Какую долю здоровья скелета отнимает подкат (1.0 — всё)
 @export var magnet_time: float = 20.0        ## Сколько секунд работает магнит (автосбор монет)
 
 
@@ -64,7 +65,7 @@ var run_speed: int = 1	# Увеличение скорости при беге �
 var combo: bool = false	# Серия ударов при атаке
 var atack_cooldown: bool = true
 var freeze_atack: float = 0.15
-var damage_current: int = 10
+var damage_current: int = 0
 var add_health: float = 0.1
 var dir
 var laser_unlocked: bool = false   # дар Лунного Шара получен (пал первый дом)
@@ -90,6 +91,9 @@ var puppet_walk: float = 0.0       # куда идёт в сценке: -1 вл�
 var _bubble_left: float = 0.0
 var _groan_left: float = 0.0      # сколько до следующего вздоха в дыму
 var _groan_last: int = 0          # каким был прошлый: два раза подряд один не звучит
+
+func _init() -> void:
+	Tuning.apply(self, "hero")
 
 func _ready() -> void:
 	_setup_laser_key()
@@ -227,7 +231,7 @@ func move_state(delta: float):
 	var direction := puppet_walk if puppet else Input.get_axis("left", "right")
 	if direction:
 		dir = direction
-		velocity.x = direction * SPEED * run_speed * (POISON_SPEED if poison_left > 0.0 else 1.0)
+		velocity.x = direction * speed * run_speed * (POISON_SPEED if poison_left > 0.0 else 1.0)
 		if velocity.y == 0:
 			if run_speed == 2:
 				animation.play("Run")
@@ -237,7 +241,7 @@ func move_state(delta: float):
 		anim.flip_h = direction < 0
 		flip_atack_collision.rotation_degrees = 0 if direction > 0 else 180	
 	else:
-		velocity.x = move_toward(velocity.x, 0, SPEED)
+		velocity.x = move_toward(velocity.x, 0, speed)
 		if velocity.y == 0:
 			animation.play("Idle")
 	if puppet:
@@ -306,23 +310,23 @@ func _next_strike(current: String, next: int) -> void:
 		state = next
 
 func atack_state():
-	damage_current = 10
+	damage_current = stick_damage
 	_next_strike("Atack", ATTACK1)
 	velocity.x = 0
 	animation.play("Atack")
 
 func atack_1_state():
-	damage_current = 20
+	damage_current = stick_damage * 2
 	_next_strike("Atack1", ATTACK2)
 	animation.play("Atack1")
 
 func atack_2_state():
-	damage_current = 20
+	damage_current = stick_damage * 2
 	animation.play("Atack2")
 
 func atack_3_state():
 	velocity.x = 0
-	damage_current = 30
+	damage_current = stick_damage * 3
 	rig.throwing = true
 	animation.play("Atack3")  # выстрел — в bullet_damage(), его вызывает анимация
 
@@ -473,7 +477,8 @@ func take_damage(enemy_damage: int, from_x: float = NAN, knock: float = rebound)
 	state = DAMAGE
 	damage_animation(from_x, knock)
 	# Вычисляем оставшийся урон после вычитания из текущего здоровья
-	var remaining_damage = enemy_damage - health
+	var loss := 0 if Tuning.immortal else enemy_damage
+	var remaining_damage = loss - health
 	# Здоровье кончилось (в том числе ровно до нуля)
 	if remaining_damage >= 0:
 		# Если остались жизни, восстанавливаем здоровье до максимума
@@ -490,7 +495,7 @@ func take_damage(enemy_damage: int, from_x: float = NAN, knock: float = rebound)
 			state = DEATH
 	else:
 		# Если урона хватает для текущего здоровья
-		health -= enemy_damage
+		health -= loss
 	if not blocked:
 		Juice.hero_hurt(global_position, signf(velocity.x), enemy_damage, lives < lives_before)
 		Juice.flash(rig, Color(1.0, 0.85, 0.85))
@@ -504,6 +509,8 @@ func take_damage(enemy_damage: int, from_x: float = NAN, knock: float = rebound)
 # Корзина и подкат защищают полностью
 func take_sting(amount: int) -> void:
 	if not alive or state == BLOCK or state == SLIDE:
+		return
+	if Tuning.immortal:
 		return
 	if health <= amount:
 		take_damage(amount)  # последняя капля — обычный путь: жизни, смерть

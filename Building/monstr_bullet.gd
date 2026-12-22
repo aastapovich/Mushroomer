@@ -23,6 +23,9 @@ const GREEN := Color(0.35, 1.0, 0.45)
 var spiders: int = 0        # сколько паучков разбежится после взрыва (бомбы из логова Короля)
 var harmless: bool = false  # хлопушка гибнущего дома: взрывается, но не ранит
 
+func _init() -> void:
+	Tuning.apply(self, "bomb")
+
 func _ready() -> void:
 	timer_explosion.start(fuse)
 	particles_tail.emitting = true

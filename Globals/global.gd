@@ -41,6 +41,7 @@ func extra_view() -> Vector2:
 
 func _enter_tree() -> void:
 	Lang.start()
+	Tuning.start()
 	get_tree().root.size_changed.connect(_fit_screen)
 	_fit_screen()
 	_ui_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED

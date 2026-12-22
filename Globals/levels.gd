@@ -14,7 +14,7 @@ static func now() -> Dictionary:
 	return LIST[Global.level]
 
 static func mushroom_health() -> int:
-	return roundi(Balance.difficulty("mushroom_health") + (growth_day(Global.day) - 1.0) * Balance.difficulty("mushroom_growth"))
+	return roundi(Balance.difficulty("mushroom_health") * Tuning.share("mushroom.health") + (growth_day(Global.day) - 1.0) * Balance.difficulty("mushroom_growth"))
 
 ## Какому дню соответствует сила врагов: 6-й — шестой, 8-й — седьмой, 10-й — восьмой
 static func growth_day(day: int) -> float:

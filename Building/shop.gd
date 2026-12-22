@@ -25,7 +25,7 @@ var health = home_hearth:
 	set(value):
 		if is_destroyed:
 			return
-		health = maxi(value, 0)
+		health = maxi(value, 1 if Tuning.strong_shop else 0)
 		Signals.shop_health_progress.emit(health)
 		if health == 0:
 			is_destroyed = true

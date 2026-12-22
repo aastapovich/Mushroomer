@@ -47,6 +47,9 @@ func save_horde() -> void:
 		_hud.hint("Игра сохранена")
 
 func _save_game(path: String = Saves.MANUAL) -> bool:
+	if Tuning.testing:
+		_hud.hint(Tuning.NOT_SAVED)
+		return false
 	if not _player.alive or _player.state == _player.DEATH:
 		return false  # герой уже погибает: такое сохранение нельзя было бы продолжить
 	var cfg := ConfigFile.new()
@@ -101,6 +104,12 @@ func _save_game(path: String = Saves.MANUAL) -> bool:
 		return false
 	saved.emit(path)
 	return true
+
+## В админской панели поменяли здоровье домов: с ним и отстроится разрушенный
+func resize_house(royal: bool, full: int) -> void:
+	for setup in _house_setup.values():
+		if setup["royal"] == royal:
+			setup["home_hearth"] = full
 
 # Разрушенный дом удалён из сцены — его здоровье 0
 func _house_health(house) -> int:

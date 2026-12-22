@@ -14,7 +14,7 @@ signal destroyed(house: Node2D)
 @export var dormant: bool = false          # Спит: скрыт и ничего не делает, пока не придёт его день
 @export var royal: bool = false            # Логово Короля: больше, бомбы чаще и с паучками
 @export var royal_bomb_period: float = 4.5 # Как часто логово бросает бомбы (сек)
-@export var royal_spiders: int = 3         # Паучков в каждой бомбе логова
+@export var royal_spiders: int = 5         # Паучков в каждой бомбе логова
 
 @onready var light: Node2D = $Light
 @onready var skeleton_scene: PackedScene = preload("res://Mobs/skeleton.tscn")
@@ -49,6 +49,9 @@ var heart_found: bool = false:  # герой нашёл, куда бить: те
 var _tree := HeartTree.new()  # дерево шатается, роняет листья и искрит
 var _since_damage: float = 0.0
 var _regen_pool: float = 0.0  # накопленные доли HP
+
+func _init() -> void:
+	Tuning.apply(self, "house")
 
 func _ready() -> void:
 	add_to_group("monster_houses")
@@ -104,6 +107,15 @@ func _dress_as_lair() -> void:
 	house.scale *= ROYAL_SIZE
 	house.position.y -= HOUSE_BOTTOM * (ROYAL_SIZE - 1.0)
 	house.add_child(LairDecor.new())
+
+## В админской панели поменяли здоровье дома: раненый остаётся раненым на ту же долю
+func resize(full: int) -> void:
+	if is_destroyed or full == home_hearth:
+		return
+	current_health = maxi(roundi(float(current_health) * full / home_hearth), 1)
+	home_hearth = full
+	_half_of_life = full / 2
+	damage_text.text = str(current_health)
 
 # Герой перестал бить дерево — дом медленно лечится
 func _process(delta: float) -> void:

@@ -4,7 +4,8 @@ extends Node
 var out := ""
 var mode := "check"
 var bad := 0
-const SKIP_FILES := ["sounds.gd", "sword_sounds.gd", "english.gd", "lang.gd", "story.gd", "langcheck.gd"]
+const SKIP_FILES := ["sounds.gd", "sword_sounds.gd", "english.gd", "lang.gd", "story.gd", "langcheck.gd",
+	"tuning.gd", "admin_screen.gd", "admin_mark.gd"]  # админскую панель игроки не видят: она только по-русски
 var cyr := RegEx.create_from_string("[А-Яа-яЁё]")
 
 func _ready() -> void:
@@ -128,10 +129,11 @@ func _menu() -> void:
 	m._on_settings_pressed()
 	await _wait(0.3)
 	var s = m.get_children().filter(func(c): return c is SettingsScreen)[0]
-	s._tabs.current_tab = 2
-	await _wait(0.3)
-	await RenderingServer.frame_post_draw
-	get_tree().root.get_texture().get_image().save_png(out + "/menu_lang_ru.png")
+	for tab in ["sound", "combat", "lang"]:
+		await _wait(0.3)
+		await RenderingServer.frame_post_draw
+		get_tree().root.get_texture().get_image().save_png("%s/menu_%s_ru.png" % [out, tab])
+		if tab != "lang": s._tabs.current_tab += 1
 	s.find_children("*", "Button", true, false).filter(func(b): return b.text == "English")[0].pressed.emit()
 	await _wait(0.4)
 	await _shot("lang_en")
