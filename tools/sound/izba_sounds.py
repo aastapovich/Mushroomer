@@ -34,6 +34,10 @@ def place(name,x,rms,top,side):     # по кругу и сбоку: side от -
     x=limit(x*10**(rms/20)/x.std(),top); a=(side+1)*np.pi/4; y=np.stack((x*np.cos(a),x*np.sin(a)),1)*2**.5*.8
     with wave.open(os.path.join(OUT,name+'.wav'),'w') as o: o.setnchannels(2); o.setsampwidth(2); o.setframerate(SR); o.writeframes((np.clip(y,-1,1)*32767).astype('<i2').tobytes())
     print(name,round(len(x)/SR,2),'с, слева/справа',np.round(20*np.log10(y.std(0)),1),'дБ, стык',round(float(abs(y[0]-y[-1]).max()),3))
+# Кусок записи мухи может начинаться с неё вдалеке, почти с тишины. Взлетать ей — когда её снова слышно (на 10 дБ тише обычного)
+def heard_again(x,sits):
+    n=int(.05*SR); lvl=20*np.log10(np.sqrt(np.convolve(x*x,np.ones(n)/n,'same'))+1e-9); usual=np.median(lvl[lvl>lvl.max()-45])
+    return [(a,round(next((i/SR for i in range(int(b*SR),len(x),n//5) if lvl[i]>usual-10),b),2)) for a,b in sits]
 if os.path.isdir(SRC):
     # печь: 24 секунды по кругу, конец плавно переходит в начало. Стоит слева
     i,n,m=int(3*SR),int(24*SR),int(SR); f=band(load('печь_PagDev.wav'),70,14000); fire=f[i:i+n].copy(); q=np.linspace(0,1,m); fire[:m]=fire[:m]*np.sqrt(q)+f[i+n:i+n+m]*np.sqrt(1-q)
@@ -42,7 +46,7 @@ if os.path.isdir(SRC):
     f=calm(band(load('муха_Kinoton.mp3'),170,9000)); bits=[(5.85,17.25),(17.45,22.05),(23.2,30.0)]; rest=(1.3,1.2,1.); fly=[]; at=0.; sits=[]
     for (a,b),r in zip(bits,rest):
         x=swell(f[int(a*SR):int(b*SR)].copy(),.15,.25); at+=len(x)/SR; fly+=[x,np.zeros(int(r*SR))]; sits.append((round(at-.15,2),round(at+r,2))); at+=r
-    place('Муха',np.concatenate(fly),-25,.45,.6); print('const FLY_SITS :=',[list(v) for v in sits])
+    fly=np.concatenate(fly); place('Муха',fly,-25,.45,.6); print('const FLY_SITS :=',[list(v) for v in heard_again(fly,sits)])
     # Дверь_открылась здесь не делается: долгий скрип петель — звук автора (23.12.2026), его не перезаписывать
     save('Дверь_закрылась',swell(band(load('дверь_закрылась_qubodup.flac'),35,12000),.005,.1),-13)
     # встал и пошёл к двери: два шага, второй чуть тише (автор попросил шагов поменьше; четыре — вариант 1)

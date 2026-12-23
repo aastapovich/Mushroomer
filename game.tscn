@@ -1,7 +1,6 @@
 [gd_scene format=4 uid="uid://cay3bqi0fdtqj"]
 
 [ext_resource type="PackedScene" uid="uid://c26wptxf3ctp5" path="res://BG/bg.tscn" id="1_7jktm"]
-[ext_resource type="PackedScene" path="res://BG/decor.tscn" id="decor"]
 [ext_resource type="Script" uid="uid://duasscaeucicb" path="res://game.gd" id="1_ryrav"]
 [ext_resource type="Texture2D" uid="uid://by80ahglf55dn" path="res://Assets/World/Collect/sparkle.png" id="2_215e1"]
 [ext_resource type="Script" uid="uid://n80ndhupvjhs" path="res://manager.gd" id="2_iotsf"]
@@ -15,9 +14,10 @@
 [ext_resource type="Texture2D" uid="uid://qmopf0he87cb" path="res://Assets/World/CollectNew/heart_hud.png" id="9_hve3p"]
 [ext_resource type="PackedScene" uid="uid://ctj7ydqw2xfkb" path="res://UI/pause_menu/pause_menu.tscn" id="10_hve3p"]
 [ext_resource type="Script" uid="uid://do1pnewteilrf" path="res://UI/Wood/wood_label.gd" id="11_wood"]
+[ext_resource type="PackedScene" path="res://BG/decor.tscn" id="decor"]
 [ext_resource type="Texture2D" uid="uid://ds21atocqnwrv" path="res://Assets/World/CollectNew/coin.png" id="hud_coin"]
 [ext_resource type="Texture2D" uid="uid://bsolb7uftyi2e" path="res://Assets/World/CollectNew/crystal.png" id="hud_crystal"]
-[ext_resource type="Texture2D" path="res://Assets/World/CollectNew/crystal_red.png" id="hud_crystal_red"]
+[ext_resource type="Texture2D" uid="uid://chr56b3hegnpm" path="res://Assets/World/CollectNew/crystal_red.png" id="hud_crystal_red"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_7sc4i"]
 blend_mode = 1
@@ -559,7 +559,7 @@ position = Vector2(5670, 615)
 [node name="CollisionShape2D" type="CollisionShape2D" parent="StopPoint2" unique_id=843170409]
 shape = SubResource("RectangleShape2D_iotsf")
 
-[node name="Decor" parent="." instance=ExtResource("decor")]
+[node name="Decor" parent="." unique_id=1497462871 instance=ExtResource("decor")]
 
 [node name="House" type="Node2D" parent="." unique_id=1880424299]
 
@@ -598,7 +598,7 @@ position = Vector2(599.75, 624)
 respavn_mob = true
 
 [node name="Mushroom2" parent="Mobs" unique_id=957073848 instance=ExtResource("6_j5wjh")]
-position = Vector2(-1133, 626)
+position = Vector2(-724, 626)
 
 [node name="Skeleton_r" parent="Mobs" unique_id=783640092 instance=ExtResource("6_iotsf")]
 position = Vector2(799.75, 618)

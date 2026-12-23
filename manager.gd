@@ -64,10 +64,11 @@ func _save_game(path: String = Saves.MANUAL) -> bool:
 	cfg.set_value("player", "laser_unlocked", _player.laser_unlocked)
 	cfg.set_value("player", "laser_charged",  _player.laser_charged)
 	cfg.set_value("player", "laser_spare",    _player.laser_spare)
-	cfg.set_value("hud", "red",        _hud.red_count)
+	var loot := _loot_unpicked()
+	cfg.set_value("hud", "red",        _hud.red_count + loot.red)
 
-	cfg.set_value("hud", "gold",       _hud.gold_count)
-	cfg.set_value("hud", "diamond",    _hud.diamond_count)
+	cfg.set_value("hud", "gold",       _hud.gold_count + loot.gold)
+	cfg.set_value("hud", "diamond",    _hud.diamond_count + loot.diamond)
 	cfg.set_value("hud", "killed",     _hud.killed_count)
 	cfg.set_value("hud", "bones_bank", _hud.bones_bank_count)
 	cfg.set_value("hud", "skill",      _hud.skill_count)
@@ -75,6 +76,7 @@ func _save_game(path: String = Saves.MANUAL) -> bool:
 	cfg.set_value("trade", "upgrades", _game.upgrades)
 	cfg.set_value("world", "day",      _game.current_day)
 	cfg.set_value("world", "story",    _game.story_stage)
+	cfg.set_value("world", "house_fell", _game.house_fell_day)
 	cfg.set_value("world", "level",    Global.level)
 	cfg.set_value("world", "time",     Time.get_unix_time_from_system())
 
@@ -104,6 +106,24 @@ func _save_game(path: String = Saves.MANUAL) -> bool:
 		return false
 	saved.emit(path)
 	return true
+
+# Монеты и алмазы на земле в сохранение не пишутся, а дом пишется уже руинами.
+# Поэтому неподобранное и награда дома, который ещё падает, идут в карман: иначе после загрузки их нет нигде
+func _loot_unpicked() -> Dictionary:
+	var loot := {"gold": 0, "diamond": 0, "red": 0}
+	for piece in get_tree().get_nodes_in_group("loot"):
+		if piece._gone:
+			continue
+		if piece is Gold:
+			loot.gold += piece.value
+		else:
+			loot["red" if piece.red else "diamond"] += piece.value
+	for house in [_house1, _house2]:
+		if is_instance_valid(house) and house.reward_pending:
+			var reward: Dictionary = house.reward()
+			for kind in loot:
+				loot[kind] += reward[kind]
+	return loot
 
 ## В админской панели поменяли здоровье домов: с ним и отстроится разрушенный
 func resize_house(royal: bool, full: int) -> void:
@@ -190,6 +210,8 @@ func _load_game() -> void:
 	})
 
 	# --- День ---
+	# В старых сохранениях дня гибели нет: логово ждёт только своего дня, как раньше
+	_game.house_fell_day = cfg.get_value("world", "house_fell", 1 if cfg.get_value("houses", "house1", 1) <= 0 else 0)
 	_game.restore_day(cfg.get_value("world", "day", 1), cfg.get_value("world", "story", 0))
 
 	# --- Дома ---

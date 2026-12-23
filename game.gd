@@ -23,7 +23,8 @@ extends Node2D
 @export_group("История")
 @export var first_house_day: int = 4       ## В какой день находится первый Дом монстров
 @export var first_house_health: int = 1100 ## Его здоровье
-@export var lair_day: int = 7              ## В какой день просыпается Король и появляется его логово
+@export var lair_day: int = 7              ## Логово Короля появляется не раньше этого дня…
+@export var lair_after_house: int = 3      ## …и не раньше, чем через столько дней после гибели первого дома
 @export var shuffle_houses: bool = true    ## В каждой новой игре дом и логово случайно меняются сторонами
 @export var lair_health: int = 2000        ## Здоровье логова
 @export var wanderer_interval: float = 15.0 ## Пока домов нет, раз в столько секунд из чащи выходит скелет
@@ -89,6 +90,7 @@ var state = MORNING
 var day_count: int        # день, который наступит со следующим утром
 var current_day: int = 1  # день на экране
 var story_stage: int = 0  # 0 — лавка, 1 — найден первый дом, 2 — проснулся Король
+var house_fell_day: int = 0  # в какой день пал первый дом; 0 — ещё стоит
 var houses_swapped: bool = false  # логово слева, а первый дом справа
 var _mycelia := {}        # уже выросшие грибницы: место -> узел
 var _story_wait: float = 0.0
@@ -109,6 +111,8 @@ func _enter_tree() -> void:
 	Tuning.testing = Tuning.from_day > 0
 	if Tuning.testing:
 		start_day = Tuning.from_day
+		if start_day >= lair_day:
+			house_fell_day = 1  # проверка с позднего дня: логово приходит сразу, первый дом тоже стоит
 	else:
 		Tuning.immortal = false
 		Tuning.strong_shop = false
@@ -315,8 +319,9 @@ func _update_difficulty() -> void:
 	else:
 		Global.difficulty = minf(1.0 + (steps - to_normal) * difficulty_late_step, difficulty_max)
 
+# Логово ждёт, пока не падёт первый дом: два дома сразу не бомбят
 func _stage_for_day(day: int) -> int:
-	if day >= lair_day:
+	if house_fell_day > 0 and day >= maxi(lair_day, house_fell_day + lair_after_house):
 		return 2
 	return 1 if day >= first_house_day else 0
 
@@ -613,6 +618,8 @@ func register_house(house: Node2D) -> void:
 
 func _on_house_destroyed(house: Node2D) -> void:
 	_give_moon_gift(house)
+	if not house.royal and house_fell_day == 0:
+		house_fell_day = current_day
 	if boss_state != Boss.SLEEPING:
 		return
 	var spawn_x := house.global_position.x

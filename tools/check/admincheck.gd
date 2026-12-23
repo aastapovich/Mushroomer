@@ -357,3 +357,31 @@ func _back_to_normal() -> void:
 	Saves.start(get_tree(), "user://trial.cfg")
 	g = await _open("")
 	_is("загрузка работает", [g.current_day, Tuning.testing], [1, false])
+	await _loot_saved(g)
+
+# Дом пал, награда ещё на земле, герой погиб и загрузился: награда должна быть в кошельке
+func _loot_saved(g) -> void:
+	var hud = g.get_node("UI/HUD")
+	var house = g.get_node("House/MonsterHouse")
+	var before: Array = [hud.gold_count, hud.diamond_count, hud.red_count]
+	var reward: Dictionary = house.reward()
+	var want := [before[0] + reward.gold + 3, before[1] + reward.diamond + 2, before[2] + reward.red]
+	var saved := func(path: String) -> Array:
+		var cfg := ConfigFile.new()
+		cfg.load(path)
+		return [cfg.get_value("hud", "gold"), cfg.get_value("hud", "diamond"), cfg.get_value("hud", "red")]
+	Gold.spawn(g, Vector2(2500, 400), 3)   # просто добыча на земле, вдали от героя
+	Diamond.spawn(g, Vector2(2500, 400), 2)
+	house._on_destroyed()
+	var manager = g.get_node("Manager")
+	_is("сохранение, пока дом падает", [manager._save_game("user://loot1.cfg"), saved.call("user://loot1.cfg")], [true, want])
+	await _wait(HouseFall.AGONY + 1.0)
+	_is("награда вылетела", house.reward_pending if is_instance_valid(house) else false, false)
+	_is("сохранение, когда награда на земле", [manager._save_game("user://loot2.cfg"), saved.call("user://loot2.cfg")], [true, want])
+	Saves.start(get_tree(), "user://loot2.cfg")
+	g = await _open("")
+	hud = g.get_node("UI/HUD")
+	_is("после загрузки награда в кошельке", [hud.gold_count, hud.diamond_count, hud.red_count], want)
+	print("добыча: было %s, после загрузки %s" % [before, [hud.gold_count, hud.diamond_count, hud.red_count]])
+	var ruin = g.get_node_or_null("House/MonsterHouse")  # рухнувший дом через полторы секунды удаляется сам
+	_is("и дом руинами", ruin == null or ruin.is_destroyed, true)

@@ -40,6 +40,7 @@ var player_in_zone: bool = false
 var _half_of_life: int
 var _bombs_left: int = 0   # ещё не вылетели из этого залпа
 var is_destroyed: bool = false
+var reward_pending: bool = false  # дом уже пал, но награда ещё не вылетела: сохранение кладёт её в карман
 var _recoil: Tween
 var _inside := HouseInside.new()  # свет в окне и тень того, кто сейчас выйдет
 var heart_found: bool = false:  # герой нашёл, куда бить: теперь можно показывать дорогу (guide.gd)
@@ -262,14 +263,21 @@ func _on_destroyed() -> void:
 	fall.tree = $Sprite2D
 	fall.heart = $AtackDirection/DamageBox/HurtBox.global_position
 	fall.chimney = _chimney()
+	reward_pending = true
 	fall.burst.connect(func():
-		Gold.spawn(get_parent(), global_position, Balance.HOUSE_GOLD, 250.0, 600.0)
-		Diamond.spawn(get_parent(), global_position, Balance.HOUSE_DIAMONDS, 200.0, 600.0)
-		Diamond.spawn(get_parent(), global_position, Balance.LAIR_RED if royal else Balance.HOUSE_RED, 200.0, 600.0, true)
+		var loot := reward()
+		Gold.spawn(get_parent(), global_position, loot.gold, 250.0, 600.0)
+		Diamond.spawn(get_parent(), global_position, loot.diamond, 200.0, 600.0)
+		Diamond.spawn(get_parent(), global_position, loot.red, 200.0, 600.0, true)
+		reward_pending = false  # теперь награда лежит на земле, сохранение посчитает её там
 		_leave_ruins())
 	_tree.die()
 	add_child.call_deferred(fall)  # удар приходит посреди расчёта физики, новые тела в этот момент добавлять нельзя
 	destroyed.emit(self)
+
+## Что вылетит из дома, когда он рухнет
+func reward() -> Dictionary:
+	return {"gold": Balance.HOUSE_GOLD, "diamond": Balance.HOUSE_DIAMONDS, "red": Balance.LAIR_RED if royal else Balance.HOUSE_RED}
 
 ## Сразу превращает дом в руины: при загрузке сохранения, без наград, взрывов и босса
 func collapse() -> void:

@@ -5,9 +5,10 @@ extends CharacterBody2D
 @export var lifetime: float = 8.0  # секунд до исчезновения
 @export var value: int = 1          # сколько единиц даёт при подборе
 var add_time: int
-var _gone: bool = false  # подобрана или исчезает: магнит больше не тянет
+var _gone: bool = false  # подобрана или исчезает: магнит больше не тянет, в сохранение не идёт
 
 func _ready() -> void:
+	add_to_group("loot")  # сохранение кладёт неподобранное в карман (manager.gd)
 	add_time = randi() % 10
 	timer_set.wait_time = lifetime + add_time
 	timer_set.start()

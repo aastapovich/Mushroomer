@@ -19,6 +19,7 @@ const SOURCES := {
 	"king": "res://Mobs/skeleton_king.gd",
 	"house": "res://Building/monster_hous.gd",
 	"bomb": "res://Building/monstr_bullet.gd",
+	"spider": "res://Mobs/spider.gd",
 	"game": "res://game.gd",
 	"fx": "res://Juice/ground_fx.gd",
 }
@@ -55,6 +56,7 @@ const LIMITS := {
 	"house.bomb_spread": [200, 700],
 	"house.bomb_period": [3, 12],
 	"house.royal_spiders": [1, 6],
+	"spider.damage": [1, 10],
 	"fx.brightness": [10, 300],
 	# Лавка
 	"balance.SHOP_HEALTH": [250, 1000],
@@ -82,6 +84,7 @@ const LIMITS := {
 	"game.wanderer_interval": [10, 60],
 	"game.first_house_day": [2, 6],
 	"game.lair_day": [7, 14],
+	"game.lair_after_house": [1, 7],
 	"game.horde_skeletons": [20, 70],
 	"game.horde_spiders": [15, 50],
 	# Доходы
@@ -118,7 +121,7 @@ const LIVE := ["hero.speed", "hero.stick_damage", "hero.rebound", "hero.laser_bo
 	"king.walk_speed", "king.damage", "king.stomp_damage",
 	"house.bomb_spread", "house.bomb_period", "house.royal_spiders",
 	"game.morning_time", "game.night_time", "game.skeleton_wave_count", "game.skeleton_wave_growth", "game.skeleton_wave_max",
-	"game.wave_pause", "game.wanderer_interval", "game.first_house_day", "game.lair_day", "game.horde_skeletons", "game.horde_spiders",
+	"game.wave_pause", "game.wanderer_interval", "game.first_house_day", "game.lair_day", "game.lair_after_house", "game.horde_skeletons", "game.horde_spiders",
 	"mushroom.gold_coin_count", "mushroom.diamond_coin_count", "mushroom.heart_chance", "mushroom.magnet_chance",
 	"king.gold_reward", "king.diamond_reward"]
 
@@ -143,6 +146,7 @@ const MORE := [
 	["Взрыв подбрасывает Лукьяна вверх", "bomb.blast_hop"],
 	["Дом бросает бомбы раз в, секунд", "house.bomb_period"],
 	["Паучков в бомбе логова", "house.royal_spiders"],
+	["Укус паучка", "spider.damage"],
 	["Яркость меток на земле", "fx.brightness"],
 ]
 # Остальные вкладки: пояснение сверху и строчки «надпись, число»
@@ -173,7 +177,8 @@ const PAGES := {
 		["Враги крепнут медленнее после дня", "balance.SLOW_AFTER_DAY"],
 		["Одинокий скелет из чащи раз в", "game.wanderer_interval"],
 		["Дом монстров появляется в день", "game.first_house_day"],
-		["Король просыпается в день", "game.lair_day"],
+		["Логово появляется не раньше дня", "game.lair_day"],
+		["Логово через, дней после гибели дома", "game.lair_after_house"],
 		["Скелетов в войске Короля", "game.horde_skeletons"],
 		["Паучков в войске Короля", "game.horde_spiders"],
 	]],
@@ -234,6 +239,7 @@ const NOTES := {
 	"balance.SIEGES_FOR_LEVEL": "Каждое следующее не меньше прежнего",
 	"balance.SIEGE_GOLD": "Умножается на номер ночи",
 	"game.skeleton_wave_count": "На среднем уровне. В первые дни их меньше",
+	"game.lair_after_house": "Пока первый дом стоит, логово не появится",
 	"balance.DIFFICULTY.enemies": "Умножает урон скелетов и Короля, здоровье домов, Короля и гриба",
 	"balance.DIFFICULTY.mushroom_growth": "Столько здоровья прибавляется грибу каждый день",
 	"hero.speed": "Шагом. Бегом — вдвое быстрее",
@@ -251,6 +257,7 @@ const NOTES := {
 	"king.damage": "На среднем уровне Король бьёт слабее на пятую часть",
 	"king.stomp_damage": "Топот по кругу. На среднем уровне — слабее на пятую часть",
 	"house.bomb_period": "Логово бросает на четверть чаще",
+	"spider.damage": "Сколько здоровья отнимает у Лукьяна. Паучки из бомб логова, чиха Короля и его войска",
 	"fx.brightness": "Круг бомбы, прыжок и колдовской круг Короля. Меняется у новых меток",
 }
 

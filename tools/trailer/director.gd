@@ -235,6 +235,8 @@ func _shot_house() -> void:
 	events.append_array([
 		[1.6, func(): _face(-1)],                             # оглянулся в сторону чащи
 		[4.2, func(): _place(TREE_X + 100.0, -1)],             # пока камера в лесу, герой уже у дерева
+		[4.5, func(): _combo()],                               # и уже бьёт: камера приезжает не к стоящему
+		[5.5, func(): _combo()],
 		[6.6, func(): _combo()],
 		[8.2, func(): house._launch_volley()],                 # дом отвечает бомбами
 		[9.2, func(): _combo()],

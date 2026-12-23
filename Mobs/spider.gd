@@ -1,18 +1,18 @@
 class_name Spider
 extends CharacterBody2D
-## Паучок из-под чихнувшего Короля: бежит к герою, кусает на 1 и погибает.
+## Паучок из-под чихнувшего Короля: бежит к герою, кусает (damage) и погибает.
 ## Паучки из павшего Короля (raider) бегут не к герою, а грызть лавку.
 ## Любой удар героя его убивает. Рисуется и собирается кодом, без картинок.
 
 signal died
 
-const DAMAGE := 1
 const BITE_DISTANCE := Vector2(16, 40)
 const LIFETIME := 10.0
 const FALL_LIMIT_Y := 900.0
 const SHOP_BITE := 3          # сколько здоровья лавки отгрызает за раз
 const SHOP_BITES := 10        # после стольких укусов выдыхается
 
+var damage: int = 2           # укус героя; меняется в админской панели (spider.damage)
 var alive: bool = true
 var raider: bool = false
 var _speed: float = randf_range(110.0, 160.0)
@@ -23,6 +23,9 @@ var _wall: float = randf_range(122.0, 162.0)  # где у лавки встан�
 var _bites: int = SHOP_BITES
 var _bite_left: float = 0.5
 var _rustle_left: float = randf_range(0.0, 0.5)  # до следующего шороха
+
+func _init() -> void:
+	Tuning.apply(self, "spider")
 
 func _ready() -> void:
 	add_to_group("spiders")
@@ -109,7 +112,7 @@ func _bite_hero(hero: Node2D) -> bool:
 	if absf(to_hero.x) > BITE_DISTANCE.x or absf(to_hero.y) > BITE_DISTANCE.y:
 		return false
 	Sounds.play("Паук_укус", global_position)
-	hero.take_sting(DAMAGE)
+	hero.take_sting(damage)
 	die()
 	return true
 
