@@ -20,6 +20,7 @@ const SOURCES := {
 	"house": "res://Building/monster_hous.gd",
 	"bomb": "res://Building/monstr_bullet.gd",
 	"game": "res://game.gd",
+	"fx": "res://Juice/ground_fx.gd",
 }
 
 # Самое маленькое и самое большое. Дробей нет: доли — в процентах (PERCENT)
@@ -40,6 +41,8 @@ const LIMITS := {
 	"game.first_house_health": [600, 1700],
 	"game.lair_health": [1000, 3000],
 	"bomb.bomb_damage": [20, 80],
+	"bomb.blast_knock": [0, 900],
+	"bomb.blast_hop": [0, 700],
 	"king.walk_speed": [40, 110],
 	"king.king_health": [1000, 3000],
 	"king.damage": [15, 60],
@@ -52,6 +55,7 @@ const LIMITS := {
 	"house.bomb_spread": [200, 700],
 	"house.bomb_period": [3, 12],
 	"house.royal_spiders": [1, 6],
+	"fx.brightness": [10, 300],
 	# Лавка
 	"balance.SHOP_HEALTH": [250, 1000],
 	"balance.SHOP_PER_SIEGE": [75, 300],
@@ -103,7 +107,7 @@ const LIMITS := {
 const LISTS := ["balance.SIEGES_FOR_LEVEL", "balance.DIFFICULTY.enemies", "balance.DIFFICULTY.skeleton_damage",
 	"balance.DIFFICULTY.king_damage", "balance.DIFFICULTY.boss", "balance.DIFFICULTY.mushroom_growth",
 	"balance.DIFFICULTY.wave", "balance.DIFFICULTY.price"]
-const PERCENT := ["mushroom.touch_damage", "bomb.bomb_damage", "hero.slide_power", "up.reach.step", "up.slide.step",
+const PERCENT := ["fx.brightness", "mushroom.touch_damage", "bomb.bomb_damage", "hero.slide_power", "up.reach.step", "up.slide.step",
 	"skeleton.heart_chance", "skeleton.magnet_chance", "mushroom.heart_chance", "mushroom.magnet_chance",
 	"balance.DIFFICULTY.enemies", "balance.DIFFICULTY.skeleton_damage", "balance.DIFFICULTY.king_damage",
 	"balance.DIFFICULTY.boss", "balance.DIFFICULTY.wave", "balance.DIFFICULTY.price"]
@@ -135,8 +139,11 @@ const MORE := [
 	["Магнит работает, секунд", "hero.magnet_time"],
 	["Гриб возвращается через, секунд", "mushroom.pause_respawn"],
 	["Разлёт бомб вокруг Лукьяна", "house.bomb_spread"],
+	["Взрыв отшвыривает Лукьяна вбок", "bomb.blast_knock"],
+	["Взрыв подбрасывает Лукьяна вверх", "bomb.blast_hop"],
 	["Дом бросает бомбы раз в, секунд", "house.bomb_period"],
 	["Паучков в бомбе логова", "house.royal_spiders"],
+	["Яркость меток на земле", "fx.brightness"],
 ]
 # Остальные вкладки: пояснение сверху и строчки «надпись, число»
 const PAGES := {
@@ -239,9 +246,12 @@ const NOTES := {
 	"skeleton.max_health": "Столько же он отнимает у Лукьяна, если налетит",
 	"skeleton.shop_damage": "Урон лавке. На среднем уровне — вдвое больше",
 	"bomb.bomb_damage": "Доля полного здоровья. Бомбы у дома и логова одинаковые",
+	"bomb.blast_knock": "Скорость в середине круга, у края слабее. Обычный удар — «Отброс» Лукьяна. 0 — не отшвыривает",
+	"bomb.blast_hop": "Скорость вверх в середине круга, у края слабее. 0 — не подбрасывает",
 	"king.damage": "На среднем уровне Король бьёт слабее на пятую часть",
 	"king.stomp_damage": "Топот по кругу. На среднем уровне — слабее на пятую часть",
 	"house.bomb_period": "Логово бросает на четверть чаще",
+	"fx.brightness": "Круг бомбы, прыжок и колдовской круг Короля. Меняется у новых меток",
 }
 
 # Вкладка «Улучшения»

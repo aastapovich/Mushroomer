@@ -30,6 +30,9 @@ const STRIKE_SPEED: float = 1.3       # во сколько раз удары п
 const PRESS_MEMORY: float = 0.2        # столько помнится нажатие, сделанное чуть раньше времени
 const BALL_GAP: float = 0.045          # через сколько секунд из корзины вылетает следующий шар веера
 const SLIDE_DUST: float = 0.05         # как часто из-под подката летит пыль
+const AIR_DRAG: float = 120.0          # как быстро гаснет полёт после взрыва бомбы (пикс/с за секунду)
+const SKID_STOP: float = 0.55          # приземлившись, едет по траве и останавливается за столько секунд
+const SKID_TIME: float = 0.8           # и встаёт, когда кончится анимация подката
 
 @export var speed: float = 100.0             ## Скорость шага, бегом вдвое быстрее
 @export var max_health: int  = 100           ## Здоровье
@@ -81,6 +84,9 @@ var near_shop: bool = false        # герой в зоне лавки (сооб
 var slide_number: int = 0          # который по счёту подкат: один подкат бьёт скелета один раз
 var _stun_left: float = 0.0        # остаток оглушения после удара
 var _knock: float = 0.0            # с какой скоростью отбросил последний удар
+var _flying: bool = false          # подброшен взрывом: не управляется, пока не приземлится
+var _skid_left: float = 0.0        # приземлился и скользит по траве: столько ещё до того, как встанет
+var _skid_drag: float = 0.0        # как быстро гаснет скольжение
 var _atack_buffered: bool = false  # атаку нажали во время оглушения
 var _press_left: float = 0.0       # сколько ещё помнить нажатую атаку
 var _strike_queued: bool = false   # следующий удар серии уже нажат
@@ -420,16 +426,50 @@ func atack_freeze():
 
 func damage_state(delta: float) -> void:
 	if not alive: return
-	animation.play("Damage")
 	if Input.is_action_just_pressed("atack"):
 		_atack_buffered = true  # ударит сразу, как только придёт в себя
-	velocity.x = move_toward(velocity.x, 0.0, _knock / hit_stun * delta)
 	_stun_left -= delta
+	if _skid_left > 0.0:
+		_skid(delta)
+		return
+	animation.play("Damage")
+	if _flying:
+		velocity.x = move_toward(velocity.x, 0.0, AIR_DRAG * delta)
+		if _stun_left <= 0.0 and is_on_floor():  # оглушение уже прошло — значит, успел оторваться от земли
+			_land()
+		return
+	velocity.x = move_toward(velocity.x, 0.0, _knock / hit_stun * delta)
 	if _stun_left <= 0.0:
 		state = MOVE
 
-# from_x — откуда пришёл удар: героя толкает в противоположную сторону
-func damage_animation(from_x: float, knock: float) -> void:
+# Упал после взрыва — едет по траве ногами вперёд, как в подкате, но врагов не ранит: он всё ещё оглушён
+func _land() -> void:
+	_flying = false
+	Juice.spray(global_position + Vector2(0, 26), Spray.DUST, 10, Vector2.UP)
+	if absf(velocity.x) < 30.0:
+		state = MOVE
+		return
+	_skid_left = SKID_TIME
+	_skid_drag = absf(velocity.x) / SKID_STOP
+	anim.flip_h = velocity.x < 0.0
+	flip_atack_collision.rotation_degrees = 0 if velocity.x > 0.0 else 180
+	animation.play("Slide")
+	animation.seek(0.0, true)
+
+func _skid(delta: float) -> void:
+	_skid_left -= delta
+	velocity.x = move_toward(velocity.x, 0.0, _skid_drag * delta)
+	_dust_left -= delta
+	if _dust_left <= 0.0 and velocity.x != 0.0:
+		_dust_left = SLIDE_DUST
+		Juice.spray(global_position + Vector2(0, 26), Spray.DUST, 2, Vector2(-signf(velocity.x), -0.5))
+	animation.play("Slide")
+	if _skid_left <= 0.0:
+		velocity.x = 0.0
+		state = MOVE
+
+# from_x — откуда пришёл удар: героя толкает в противоположную сторону. hop — подбросить вверх (взрыв бомбы)
+func damage_animation(from_x: float, knock: float, hop := 0.0) -> void:
 	var push: float
 	if is_nan(from_x) or from_x == global_position.x:
 		push = 1.0 if anim.flip_h else -1.0
@@ -438,6 +478,10 @@ func damage_animation(from_x: float, knock: float) -> void:
 	_knock = knock
 	velocity.x = push * knock
 	_stun_left = hit_stun
+	_flying = hop > 0.0
+	_skid_left = 0.0  # ударили посреди скольжения — снова оглушён
+	if _flying:
+		velocity.y = -hop
 	_atack_buffered = false
 	# Удар мог прервать замах — выключаем меч, иначе он останется активным
 	disable_hit_box.set_deferred("disabled", true)
@@ -457,8 +501,8 @@ func death_state():
 	# Остановка игры
 	tree.change_scene_to_file("res://UI/MainMenu/main.tscn")
 
-## knock — скорость отскока, если она не обычная (rebound)
-func take_damage(enemy_damage: int, from_x: float = NAN, knock: float = rebound) -> void:
+## knock — скорость отскока, если она не обычная (rebound). hop — подбросить вверх (взрыв бомбы)
+func take_damage(enemy_damage: int, from_x: float = NAN, knock: float = rebound, hop := 0.0) -> void:
 	if not alive:
 		return
 	# Если игрок блокирует или скользит, уменьшаем урон
@@ -475,7 +519,10 @@ func take_damage(enemy_damage: int, from_x: float = NAN, knock: float = rebound)
 	var lives_before := lives
 	# Устанавливаем состояние урона
 	state = DAMAGE
-	damage_animation(from_x, knock)
+	if blocked:  # за корзиной устоял: толкает, как обычный удар, и не подбрасывает
+		knock = minf(knock, rebound)
+		hop = 0.0
+	damage_animation(from_x, knock, hop)
 	# Вычисляем оставшийся урон после вычитания из текущего здоровья
 	var loss := 0 if Tuning.immortal else enemy_damage
 	var remaining_damage = loss - health

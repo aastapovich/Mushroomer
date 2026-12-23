@@ -199,6 +199,8 @@ static func story() -> Dictionary:
 		# Изба: мысли Лукьяна облачком, до трёх коротких строк
 		Story.IZBA_SCENE[0]: "Now, why don't I go\nmushroom picking?\nOut in the woods...",
 		Story.IZBA_SCENE[1]: "Yes! I do believe\nI will...",
+		Story.LEAVE_SCENE[0]: "Lukyan dreamed of mushrooms for supper.",
+		Story.LEAVE_SCENE[1]: "The mushrooms dreamed of Lukyan.",
 
 		# Заставка перед первым днём, по титру на кадр
 		Story.INTRO_SCENE[0]: "“One more mushroom, then home,” said %s.\nThat was three hours ago." % HERO,

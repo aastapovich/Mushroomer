@@ -10,6 +10,10 @@ const MUSHROOMS_X := -1760.0   # грибница только для заста
 const SHOP_WALK := -600.0      # откуда подходит к лавке
 const STOP_X := -210.0         # где останавливается
 const FOLLOWERS := [560.0, 680.0, 800.0]  # на сколько отстают скелеты
+const POISON := Color(0.55, 1.0, 0.4)        # ядовито-зелёные строки на чёрном, цвет края грибницы
+const POISON_GLOW := Color(0.2, 0.85, 0.25)  # их свечение
+const LEAVE_LETTERS := 68                    # размер этих строк
+const HAZE_PUFFS := 7                        # клубов в дымке за ними
 
 var game: Node2D
 var _hero: CharacterBody2D
@@ -55,12 +59,87 @@ func _at_home() -> void:
 	_black.color.a = 1.0
 	izba.queue_free()
 
-# За кадром: шаги, собака на дворе, дверь открылась, закрылась. Пробел обрывает
+# За кадром: шаги, дверь со скрипом открылась, на дворе залаяла собака, дверь хлопнула, а собака лает дальше.
+# На чёрном — две строки (Story.LEAVE_SCENE) в зелёной дымке: первая под шаги, вторая — как хлопнет дверь.
+# Пробел — к следующему звуку
 func _leave() -> void:
-	for part in [["Шаги_изба", 1.65], ["Собака", 1.6], ["Дверь_открылась", 0.9], ["Дверь_закрылась", 0.9]]:
+	var haze := _haze()
+	var box := VBoxContainer.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 60.0
+	box.offset_right = -60.0
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 22)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(box)  # поверх чёрного и дымки
+	# каждая строка — в одну строку: длинные (по-английски) мельчают, обе одинаково
+	var letters := LEAVE_LETTERS
+	var room := get_viewport().get_visible_rect().size.x - 200.0
+	for words in Story.LEAVE_SCENE:
+		var wide := Wood.TEXT_FONT.get_string_size(atr(words), HORIZONTAL_ALIGNMENT_LEFT, -1, LEAVE_LETTERS).x
+		letters = mini(letters, int(LEAVE_LETTERS * minf(1.0, room / wide)))
+	var lines: Array[Label] = []
+	for words in Story.LEAVE_SCENE:
+		var line := Wood.text(box, words, letters, POISON)
+		line.add_theme_font_override("font", Wood.TEXT_FONT)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # на всякий случай: за край не вылезет
+		line.add_theme_color_override("font_shadow_color", Color(POISON_GLOW, 0.45))  # светится, как туман грибницы
+		line.add_theme_constant_override("shadow_offset_x", 0)
+		line.add_theme_constant_override("shadow_offset_y", 0)
+		line.add_theme_constant_override("shadow_outline_size", 22)
+		line.modulate.a = 0.0  # место занято сразу: первая строка не прыгает, когда выйдет вторая
+		lines.append(line)
+	# [звук, сколько ждать после него, какая строка появляется (-1 — никакая), насколько сгущается дымка]
+	var parts := [
+		["Шаги_изба", 1.0, 0, 0.6],         # два шага до двери
+		["Дверь_открылась", 2.0, -1, -1.0],  # долгий скрип: громкий до 1,9 с
+		["Собака", 0.6, -1, -1.0],           # залаяла, как только дверь открылась
+		["Дверь_закрылась", 2.0, 1, 1.0],    # хлопнула, а собака ещё лает
+	]
+	for part in parts:
 		Sounds.ui(part[0])
+		if part[2] >= 0:
+			create_tween().tween_property(lines[part[2]], "modulate:a", 1.0, 0.7)
+		if part[3] >= 0.0:
+			create_tween().tween_property(haze, "modulate:a", part[3], 1.2)
 		if not await hold(part[1]):
-			return
+			break
+	if not skipped:
+		var away := create_tween().set_parallel(true)
+		away.tween_property(box, "modulate:a", 0.0, 0.6)
+		away.tween_property(haze, "modulate:a", 0.0, 0.6)
+		await away.finished
+	box.queue_free()
+	haze.queue_free()
+
+# Мягкая зелёная дымка за строками: клубы медленно плывут и дышат. Сначала не видна
+func _haze() -> Control:
+	var haze := Control.new()
+	haze.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	haze.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	haze.modulate.a = 0.0
+	add_child(haze)
+	for i in HAZE_PUFFS:
+		var puff := TextureRect.new()
+		puff.texture = GasCloud.soft_circle()
+		puff.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		puff.stretch_mode = TextureRect.STRETCH_SCALE
+		puff.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		puff.modulate = Color(Mycelium.GREENS[i % Mycelium.GREENS.size()], randf_range(0.16, 0.28))
+		var half := Vector2(randf_range(220.0, 360.0), randf_range(110.0, 170.0))
+		var at := Vector2(lerpf(-420.0, 420.0, i / float(HAZE_PUFFS - 1)) + randf_range(-60.0, 60.0), randf_range(-70.0, 70.0))
+		puff.set_anchors_preset(Control.PRESET_CENTER)  # от середины экрана: на широком экране дымка тоже посередине
+		puff.offset_left = at.x - half.x
+		puff.offset_right = at.x + half.x
+		puff.offset_top = at.y - half.y
+		puff.offset_bottom = at.y + half.y
+		haze.add_child(puff)
+		var drift := Vector2(randf_range(-70.0, 70.0), randf_range(-30.0, 30.0))
+		var time := randf_range(3.0, 5.0)
+		var swim := haze.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+		swim.tween_property(puff, "position", drift, time).as_relative()
+		swim.tween_property(puff, "position", -drift, time).as_relative()
+	return haze
 
 func _shots() -> void:
 	var text: Array = Story.INTRO_SCENE

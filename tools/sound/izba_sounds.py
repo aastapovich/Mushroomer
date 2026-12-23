@@ -43,10 +43,10 @@ if os.path.isdir(SRC):
     for (a,b),r in zip(bits,rest):
         x=swell(f[int(a*SR):int(b*SR)].copy(),.15,.25); at+=len(x)/SR; fly+=[x,np.zeros(int(r*SR))]; sits.append((round(at-.15,2),round(at+r,2))); at+=r
     place('Муха',np.concatenate(fly),-25,.45,.6); print('const FLY_SITS :=',[list(v) for v in sits])
-    save('Дверь_открылась',swell(band(load('дверь_открылась_qubodup.flac'),50,12000),.01,.1),-16)
+    # Дверь_открылась здесь не делается: долгий скрип петель — звук автора (23.12.2026), его не перезаписывать
     save('Дверь_закрылась',swell(band(load('дверь_закрылась_qubodup.flac'),35,12000),.005,.1),-13)
-    # встал и пошёл к двери: четыре шага, каждый чуть тише — уходит
-    steps=[band(load('шаг_%d_TinyWorlds.wav'%k),45,9000) for k in(1,3,2,3)]; steps=[x/abs(x).max()*v for x,v in zip(steps,(1,.93,.82,.7))]
-    save('Шаги_изба',mix(1.75,*[(at,1,x) for at,x in zip((0,.44,.87,1.31),steps)]),-14)
+    # встал и пошёл к двери: два шага, второй чуть тише (автор попросил шагов поменьше; четыре — вариант 1)
+    steps=[band(load('шаг_%d_TinyWorlds.wav'%k),45,9000) for k in(1,3)]; steps=[x/abs(x).max()*v for x,v in zip(steps,(1,.93))]
+    save('Шаги_изба',mix(.8,*[(at,1,x) for at,x in zip((0,.44),steps)]),-14)
     # на дворе залаяла собака: три гавка, тишину по краям срезаем
     x=load('dog_bark1.mp3'); save('Собака',swell(x[int(.08*SR):int(1.62*SR)].copy(),.01,.12),-13)

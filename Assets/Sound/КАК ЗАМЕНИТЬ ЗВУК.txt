@@ -77,7 +77,9 @@
   Палка_достаёт, Шаг_земля, Покупка  Kenney    opengameart.org/content/50-rpg-sound-effects
   Отказ, Кнопка_нажата, Кнопка_выбор  Kenney  opengameart.org/content/interface-sounds
   Печь_треск             PagDev            opengameart.org/content/fireplace-sound-loop
-  Дверь_открылась, Дверь_закрылась  qubodup  opengameart.org/content/door-open-door-close
+  Дверь_закрылась        qubodup           opengameart.org/content/door-open-door-close
+  Дверь_открылась        звук автора игры, сделан в Logic (23.12.2026).
+                         Прежний скрип qubodup — вариант 1, набросок с zvukipro.com — вариант 3
   Шаги_изба, Шаг_трава   TinyWorlds        opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
   Собака                 CC0, добавил автор игры, имя записавшего неизвестно
   Муха                   Kinoton           freesound.org/s/352057

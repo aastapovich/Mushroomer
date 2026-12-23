@@ -10,6 +10,8 @@ signal exploded ## Снаряд завершил полёт
 @export var blast_radius: float = 300.0    ## Докуда достаёт взрыв в обе стороны
 @export var edge_damage: float = 0.35      ## Какая доля урона достаётся тому, кто на самом краю
 @export_range(0.0, 1.0, 0.01) var bomb_damage: float = 0.6  ## Какую долю полного здоровья героя снимает взрыв в середине
+@export var blast_knock: float = 360.0     ## С какой скоростью взрыв в середине отшвыривает героя вбок
+@export var blast_hop: float = 340.0       ## И подбрасывает вверх. У края круга и то и другое слабее
 
 @onready var timer_explosion: Timer = $TimerExplosion
 @onready var particles: CPUParticles2D = $Explosion/CPUParticles2D
@@ -100,4 +102,6 @@ func _blast() -> void:
 		var target = area.get_parent().get_parent().get_parent()
 		if target.has_method("take_damage"):
 			var away := clampf(absf(target.global_position.x - global_position.x) / blast_radius, 0.0, 1.0)
-			target.take_damage(roundi(target.max_health * bomb_damage * lerpf(1.0, edge_damage, away)), global_position.x)
+			var force := lerpf(1.0, 0.4, away)
+			target.take_damage(roundi(target.max_health * bomb_damage * lerpf(1.0, edge_damage, away)), global_position.x,
+				blast_knock * force, blast_hop * force)

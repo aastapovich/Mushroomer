@@ -7,7 +7,8 @@ extends Node2D
 ## RUNES — колдовской круг; PILLAR — столб света из могилы; BOLT — молния в точку target
 enum {WARNING, CRACK, WAVE, RUNES, PILLAR, BOLT}
 
-const FLAT := 0.24            # во сколько раз круг на земле ниже, чем шире
+const FLAT := 0.08            # высота круга на земле от ширины: землю видно почти сбоку, круг лежит плашмя
+const SOFT := [[9.0, 0.0225], [5.0, 0.04], [2.5, 0.065], [1.2, 0.08]]  # мягкая линия: слои [ширина, доля яркости]
 
 var _kind: int
 var _size: float
@@ -16,6 +17,10 @@ var _life: float
 var _target: Vector2
 var _age: float = 0.0
 var _lines: Array[PackedVector2Array] = []
+var brightness: float = 1.0  # яркость меток: круг бомбы, прыжок и колдовской круг Короля. Меняется в админской панели
+
+func _init() -> void:
+	Tuning.apply(self, "fx")
 
 static func add(stage: Node, kind: int, at: Vector2, size: float, color: Color, life: float, target: Vector2 = at) -> void:
 	if stage == null:
@@ -64,9 +69,9 @@ func _draw() -> void:
 
 # Граница видна сразу, а заливка дорастает до неё ровно к удару
 func _draw_warning(t: float) -> void:
-	var blink := 0.55 + 0.45 * sin(_age * lerpf(12.0, 40.0, t))
-	draw_colored_polygon(_oval(_size * maxf(t, 0.05)), Color(_color, 0.22))
-	draw_polyline(_oval(_size), Color(_color, 0.4 + 0.5 * blink), 2.5, true)
+	var blink := 0.7 + 0.3 * sin(_age * lerpf(12.0, 40.0, t))
+	_soft_fill(_size * maxf(t, 0.05), 0.17)
+	_soft_line(_oval(_size), Color(_color, 0.4 + 0.4 * blink))
 
 func _draw_crack(t: float) -> void:
 	var grown := minf(_age / 0.12, 1.0)
@@ -91,18 +96,20 @@ func _draw_wave(t: float) -> void:
 func _draw_runes(t: float) -> void:
 	var alpha := minf(t / 0.12, 1.0) * minf((1.0 - t) / 0.3, 1.0)
 	var r := _size * minf(0.3 + t / 0.15, 1.0)
-	draw_colored_polygon(_oval(r), Color(_color, 0.1 * alpha))
-	draw_polyline(_oval(r), Color(_color, alpha), 3.0, true)
-	draw_polyline(_oval(r * 0.78), Color(_color, 0.7 * alpha), 1.5, true)
+	_soft_fill(r, 0.08 * alpha)
+	_soft_line(_oval(r), Color(_color, alpha), 1.2)
+	_soft_line(_oval(r * 0.78), Color(_color, 0.7 * alpha), 0.7)
 	for turn in 2:  # два треугольника крутятся навстречу друг другу
 		var star := PackedVector2Array()
 		for i in 4:
 			star.append(_flat(r * 0.78, TAU * i / 3.0 + _age * (1.6 if turn == 0 else -1.6)))
-		draw_polyline(star, Color(_color.lightened(0.3), alpha), 2.0, true)
+		_soft_line(star, Color(_color.lightened(0.3), alpha), 0.9)
 	for i in 10:  # руны поднимаются от края
 		var foot := _flat(r * 0.89, TAU * i / 10.0 + _age * 0.7)
 		var rise := fmod(_age * 60.0 + i * 17.0, 50.0)
-		draw_line(foot + Vector2(0, -rise), foot + Vector2(0, -rise - 9.0), Color(_color.lightened(0.5), alpha * (1.0 - rise / 50.0)), 2.5)
+		var rune := Color(_color.lightened(0.5), minf(0.6 * alpha * brightness * (1.0 - rise / 50.0), 1.0))
+		draw_line(foot + Vector2(0, -rise), foot + Vector2(0, -rise - 9.0), Color(rune, rune.a * 0.3), 6.0)
+		draw_line(foot + Vector2(0, -rise), foot + Vector2(0, -rise - 9.0), rune, 2.0)
 
 func _draw_pillar(t: float) -> void:
 	var width := _size * 0.16 * sin(minf(t * 1.6, 1.0) * PI * 0.5) * (1.0 - t * t)
@@ -121,6 +128,16 @@ func _draw_bolt(t: float) -> void:
 	line.append(_target)
 	draw_polyline(line, Color(_color, 0.45 * (1.0 - t)), 9.0)
 	draw_polyline(line, Color(_color.lightened(0.7), 1.0 - t), 2.5)
+
+# Широкий бледный слой, к середине ярче: край расплывается, как в дымке
+func _soft_line(points: PackedVector2Array, color: Color, width: float = 1.0) -> void:
+	for layer: Array in SOFT:
+		draw_polyline(points, Color(color, minf(color.a * layer[1] * brightness, 1.0)), layer[0] * width, true)
+
+# Пять овалов один в другом: заливка гуще к середине, край растворяется
+func _soft_fill(r: float, alpha: float) -> void:
+	for k in 5:
+		draw_colored_polygon(_oval(r * (1.0 - k * 0.07)), Color(_color, minf(alpha * brightness / 5.0, 1.0)))
 
 func _flat(r: float, angle: float) -> Vector2:
 	return Vector2(cos(angle) * r, sin(angle) * r * FLAT)
