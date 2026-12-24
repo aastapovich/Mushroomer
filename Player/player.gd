@@ -11,7 +11,8 @@ enum {
 	SLIDE,
 	DAMAGE,
 	DEATH,
-	LASER
+	LASER,
+	LIGHTNING
 }
 const JUMP_VELOCITY: float = -400.0
 # С какой секунды удар можно сменить следующим: меч уже прошёл сквозь врага
@@ -19,7 +20,7 @@ const COMBO_FROM := {"Atack": 0.4, "Atack1": 0.21}
 # Какая анимация завершает какое действие
 const ACTION_ANIMATION := {
 	ATTACK: "Atack", ATTACK1: "Atack1", ATTACK2: "Atack2",
-	ATTACK3: "Atack3", LASER: "Atack3", SLIDE: "Slide",
+	ATTACK3: "Atack3", LASER: "Atack3", LIGHTNING: "Atack3", SLIDE: "Slide",
 }
 const POISON_SPEED: float = 0.4       # какая доля скорости остаётся у отравленного газом
 const POISON_ATTACK: float = 0.6      # и какая доля быстроты ударов, бросков и лазера
@@ -33,6 +34,11 @@ const SLIDE_DUST: float = 0.05         # как часто из-под подк�
 const AIR_DRAG: float = 120.0          # как быстро гаснет полёт после взрыва бомбы (пикс/с за секунду)
 const SKID_STOP: float = 0.55          # приземлившись, едет по траве и останавливается за столько секунд
 const SKID_TIME: float = 0.8           # и встаёт, когда кончится анимация подката
+const LIGHTNING_RAISE: float = 0.58    # молния: в этот миг «Atack3» палка поднята (поза «Laser» в hero_rig.gd)
+const LIGHTNING_GAP: float = 0.2       # между молниями серии
+const LIGHTNING_HOLD: float = 0.85     # столько держит палку от первой молнии: серия и остывание
+const LIGHTNING_DOWN: float = 1.15     # отсюда «Atack3» доигрывается: палка возвращается в руку
+const LIGHTNING_PITCH := [0.97, 0.99, 1.01, 1.03]  # один звук, у каждой молнии чуть свой тон
 
 @export var speed: float = 100.0             ## Скорость шага, бегом вдвое быстрее
 @export var max_health: int  = 100           ## Здоровье
@@ -49,6 +55,11 @@ const SKID_TIME: float = 0.8           # и встаёт, когда кончи�
 @export var laser_radius: float = 600.0      ## Радиус действия лазера вокруг лавки
 @export var slide_power: float = 0.3         ## Какую долю здоровья скелета отнимает подкат (1.0 — всё)
 @export var magnet_time: float = 20.0        ## Сколько секунд работает магнит (автосбор монет)
+@export var lightning_cooldown: float = 10.0 ## Молния (W): через сколько секунд снова готова
+@export var lightning_damage: float = 0.22   ## Какую долю полного здоровья молния отнимает у скелета и гриба
+@export var lightning_boss_damage: int = 40  ## Урон молнии Королю
+@export var lightning_reach: float = 230.0   ## Куда бьёт дальняя молния; ближняя — вдвое ближе
+@export var lightning_knock: float = 600.0   ## Как далеко молния отшвыривает скелетов
 
 
 @onready var anim = $AnimatedSprite2D
@@ -75,6 +86,11 @@ var laser_unlocked: bool = false   # дар Лунного Шара получе
 var laser_charged: bool = false    # один заряд, восстанавливается с наступлением ночи
 var _laser: MagicLaser            # лазер, который герой сейчас выпускает
 var laser_spare: int = 0           # запасные заряды, покупаются за красные алмазы
+var lightning_left: float = 0.0    # молния: столько секунд ещё заряжается. Открывается вместе с лазером
+var _storm: float = -1.0           # сколько идёт серия молний; -1 — палка ещё поднимается
+var _bolts: Array = []             # молнии серии, которые ещё не ударили: [когда, куда, толщина, тон]
+var _struck: Array = []            # кого эта серия уже ранила: каждого один раз
+var _tip: Vector2                  # конец поднятой палки: отсюда бьют молнии
 var sword_bonus: int = 0           # прибавка к урону меча, покупается в лавке
 var extra_balls: int = 0           # шаров в броске сверх первого: большая корзина из лавки
 var ball_reach: float = 1.0        # во сколько раз дальше они летят
@@ -103,6 +119,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	_setup_laser_key()
+	Global.ensure_key("lightning", KEY_W)
 	Signals.player = self
 	self.add_to_group("player")
 	light.add_to_group("entity_lights")
@@ -126,6 +143,7 @@ func _physics_process(delta: float) -> void:
 		velocity += get_gravity() * delta
 
 	magnet_left = maxf(magnet_left - delta, 0.0)
+	lightning_left = maxf(lightning_left - delta, 0.0)
 	_update_poison(delta)
 	if alive:
 		add_health += recovery_health/10 * shop_recovery * (1.0 if near_shop else _away_share()) # /10 для уменьшения скорости восстановления 
@@ -153,9 +171,13 @@ func _physics_process(delta: float) -> void:
 			death_state()
 		LASER:
 			laser_state()
+		LIGHTNING:
+			lightning_state(delta)
 	
-	var slow := poison_left > 0.0 and state in [ATTACK, ATTACK1, ATTACK2, ATTACK3, LASER]
+	var slow := poison_left > 0.0 and state in [ATTACK, ATTACK1, ATTACK2, ATTACK3, LASER, LIGHTNING]
 	animation.speed_scale = (POISON_ATTACK if slow else 1.0) * (STRIKE_SPEED if state in [ATTACK, ATTACK1, ATTACK2] else 1.0)
+	if state == LIGHTNING and _storm >= 0.0 and _storm < LIGHTNING_HOLD:
+		animation.speed_scale = 0.0  # палка поднята, пока бьют молнии
 	if velocity.y > 0:
 		animation.play("Fall")
 		
@@ -280,6 +302,10 @@ func move_state(delta: float):
 		state = LASER
 		_laser = MagicLaser.charge(self, func(): return state == LASER)
 		Sounds.play("Лазер_заряд", global_position, 0.0)
+	if Input.is_action_just_pressed("lightning") and atack_cooldown and _can_cast_lightning():
+		state = LIGHTNING
+		lightning_left = lightning_cooldown
+		_storm = -1.0
 
 func block_state():
 	velocity.x = 0
@@ -409,6 +435,88 @@ func _laser_strike(enemy: Node2D) -> void:
 		enemy.take_damage(laser_boss_damage)
 	else:
 		enemy.death()
+
+# ─── Молния ──────────────────────────────────────────────────────────────────
+# W — палка вверх, и из её конца одна за другой бьют четыре молнии: по две в каждую сторону,
+# сначала ближе, потом дальше, стороны вразброс. Ранят и отшвыривают врагов. Можно бить где угодно
+
+## Насколько молния зарядилась: 0..1; -1 — ещё не открыта
+func lightning_charge() -> float:
+	if not laser_unlocked:
+		return -1.0
+	return 1.0 - lightning_left / maxf(lightning_cooldown, 0.01)
+
+func _can_cast_lightning() -> bool:
+	if not laser_unlocked:
+		hud.hint("Дар Лунного Шара ещё спит... Разрушь дом монстров")
+		return false
+	return lightning_left <= 0.0  # заряжается — видно по полоске
+
+func lightning_state(delta: float) -> void:
+	velocity.x = 0
+	rig.throwing = false  # палка поднята, как для лазера
+	animation.play("Atack3")  # бросать шар не будет: bullet_damage() молнию пропускает
+	if _storm < 0.0:
+		if animation.current_animation_position >= LIGHTNING_RAISE:
+			_storm = 0.0
+			_plan_storm()
+		return
+	_storm += delta
+	while not _bolts.is_empty() and _bolts[0][0] <= _storm:
+		_bolt(_bolts.pop_front())
+	if _storm >= LIGHTNING_HOLD and _storm - delta < LIGHTNING_HOLD:
+		animation.seek(LIGHTNING_DOWN, true)  # молнии отгремели — палка опускается, удара в землю, как у лазера, нет
+
+func _plan_storm() -> void:
+	_tip = stick_tip()
+	_struck.clear()
+	_bolts.clear()
+	var sides := [-1.0, -1.0, 1.0, 1.0]
+	sides.shuffle()
+	var pitches := LIGHTNING_PITCH.duplicate()
+	pitches.shuffle()
+	var first := {}
+	for i in sides.size():
+		var far: bool = first.has(sides[i])
+		first[sides[i]] = true
+		var reach := lightning_reach * (randf_range(0.93, 1.0) if far else randf_range(0.4, 0.48))
+		_bolts.append([i * LIGHTNING_GAP, Vector2(global_position.x + sides[i] * reach, Gib.GROUND - 3.0), 0.8 if far else 1.0, pitches[i]])
+	Flare.add(get_parent(), _tip, Flare.STAR, 50.0, Juice.MOON)
+
+# Молния ударила в землю: ранит и отшвыривает врагов со своей стороны
+func _bolt(bolt: Array) -> void:
+	var at: Vector2 = bolt[1]
+	HeroLightning.strike(get_parent(), _tip, at, bolt[2], bolt[3])
+	Juice.shake(0.2)
+	Juice.spray(at + Vector2(0, -10), Spray.SPARKS, 8, Vector2.UP, Juice.MOON)
+	var side := signf(at.x - global_position.x)
+	var near := absf(at.x - global_position.x) + lightning_reach * 0.45  # от героя до чуть дальше места удара
+	var tree := get_tree()
+	for enemy in tree.get_nodes_in_group("skeletons") + tree.get_nodes_in_group("mushrooms") \
+			+ tree.get_nodes_in_group("bosses") + tree.get_nodes_in_group("spiders"):
+		var d: float = enemy.global_position.x - global_position.x
+		if enemy in _struck or signf(d) != side or absf(d) > near or not enemy.visible:
+			continue
+		if "alive" in enemy and not enemy.alive:
+			continue
+		_struck.append(enemy)
+		_zap(enemy, d)
+
+func _zap(enemy: Node2D, d: float) -> void:
+	enemy.modulate = Color(0.8, 1.5, 1.8)  # подсвечен молнией
+	enemy.create_tween().tween_property(enemy, "modulate", Color.WHITE, 0.5)
+	if enemy.is_in_group("bosses"):
+		enemy.take_damage(lightning_boss_damage)
+	elif enemy.is_in_group("skeletons"):
+		enemy.take_damage(maxi(roundi(enemy._full_health * lightning_damage), 1))
+		var power := 1.0 - minf(absf(d) / (lightning_reach * 1.5), 1.0) * 0.5  # ближних дальше
+		enemy.knock(Vector2(signf(d) * lightning_knock * power, -lightning_knock * 0.7 * power))
+	elif enemy.is_in_group("mushrooms"):  # отскакивает сам, как от палки
+		var life: Node = enemy.get_node("Mob_health")
+		if life.health > 0:  # уже павший гриб второй раз не умирает
+			enemy.take_damage(maxi(roundi(life.health_bar.max_value * lightning_damage), 1))
+	else:
+		enemy.take_damage(1)  # паучок
 
 ## Конец палки: здесь растёт шар лазера
 func stick_tip() -> Vector2:
@@ -572,6 +680,8 @@ func take_sting(amount: int) -> void:
 func bullet_damage() -> void:
 	if state == LASER:
 		_fire_laser()
+		return
+	if state == LIGHTNING:
 		return
 	var balls := balls_to_throw()
 	if balls == 0:

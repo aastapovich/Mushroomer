@@ -45,6 +45,9 @@ var _full_health: int
 var _last_slide: int = 0   # каким подкатом его уже сбили
 var _slid_under: Area2D    # герой, который проскальзывает сквозь скелета
 var _slid_time: float = 0.0
+var _knock: float = 0.0    # отброшен молнией: летит вбок с такой скоростью, пока не упадёт
+var _knock_time: float = 0.0
+var _spin: Tween
 
 func _init() -> void:
 	Tuning.apply(self, "skeleton")
@@ -111,6 +114,29 @@ func _fly() -> void:
 		disable_hit_box.disabled = false
 		Juice.spray(Vector2(global_position.x, Gib.GROUND - 3.0), Spray.DUST, 5, Vector2.UP)
 
+## Молния отшвыривает: летит кувырком, в полёте безопасен. Кто ещё вылезает или выходит из двери — не летит
+func knock(push: Vector2) -> void:
+	if not alive or _knock != 0.0 or thrown != Vector2.ZERO or disable_hit_box.disabled:
+		return
+	_knock = push.x
+	_knock_time = 0.0
+	velocity.y = push.y
+	disable_hit_box.set_deferred("disabled", true)
+	_spin = create_tween()
+	_spin.tween_property(rig, "rotation", TAU * signf(push.x), 0.9)
+
+func _land_knock(delta: float) -> void:
+	_knock_time += delta
+	if _knock_time < 0.15 or not is_on_floor():
+		return
+	_knock = 0.0
+	if _spin:
+		_spin.kill()
+	rig.rotation = 0.0
+	if alive:
+		disable_hit_box.set_deferred("disabled", false)
+		Juice.spray(Vector2(global_position.x, Gib.GROUND - 3.0), Spray.DUST, 5, Vector2.UP)
+
 # Увеличивает рисунок, свет и зоны удара. Здесь, а не в сцене: от неё унаследован Король, у него свой рост
 func _grow_up() -> void:
 	for part in [anim_flip, flip_light, $SmokeSprite]:
@@ -140,7 +166,11 @@ func _physics_process(delta: float) -> void:
 		velocity += get_gravity() * delta
 	if hunter and alive:
 		_hunt(delta)
+	velocity.x += _knock  # к обычному шагу: ходьба об отбросе не знает
 	move_and_slide()
+	velocity.x -= _knock
+	if _knock != 0.0:
+		_land_knock(delta)
 	_safeguard()
 	_check_after_slide(delta)
 

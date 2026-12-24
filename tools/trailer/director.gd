@@ -10,7 +10,7 @@ const TREE_X := -5101.0     # сердце первого дома (дом в -4
 const SHOP_X := 0.0
 const NIGHT := 0.62         # темнота ночи в кадре; в игре 0.9 — для видео темновато
 const REACH := 80.0         # отсюда палка достаёт врага
-const SHOTS := ["open", "intro", "fight", "grow", "siege", "house", "king", "end"]
+const SHOTS := ["open", "intro", "fight", "grow", "siege", "house", "king", "end", "cover"]  # cover — кадры для обложки, не кино
 # Титры: [имя, по-русски, по-английски]. Английский вычитывает помощник автора
 const TITLES := [
 	["t1", "В глухой чаще стоит лавка…", "Deep in the woods stands an Emporium…"],
@@ -271,6 +271,30 @@ func _shot_king() -> void:
 			punch = 0.12],
 		[11.6, func(): brain = "hit"],
 	])
+
+# Обложка (tools/trailer/cover.py): Король встаёт в столбах света, вокруг поднимается войско.
+# Камера крупно, Лукьян машет палкой в пустоту — цифр урона в кадре нет. Снимки — в out
+func _shot_cover() -> void:
+	_night()
+	_place(1650.0, 1)
+	_hide_mushrooms()
+	track_zoom = [[0.0, 2.8]]
+	pair = true
+	events.append_array([
+		[0.3, func():
+			g.call_king()
+			g.king.global_position.x = hero.global_position.x + 230.0],
+		[0.9, func(): g.king._summon_left = 0.0],
+		[6.0, func(): get_tree().quit()],
+	])
+	for t in [1.5, 2.3, 3.1, 3.9, 4.7]:
+		events.append([t, func(): _tap("atack")])
+	for i in 45:
+		events.append([1.0 + i * 0.1, func(): _snap(i)])
+
+func _snap(i: int) -> void:
+	await RenderingServer.frame_post_draw
+	get_tree().root.get_texture().get_image().save_png("%s/cover_%02d.png" % [opt.out, i])
 
 # ─── Титры и последний кадр ──────────────────────────────────────────────────
 

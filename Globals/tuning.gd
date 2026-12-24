@@ -51,6 +51,11 @@ const LIMITS := {
 	"ball.side_damage": [10, 40],
 	"hero.laser_boss_damage": [75, 300],
 	"hero.slide_power": [25, 80],
+	"hero.lightning_cooldown": [3, 30],
+	"hero.lightning_damage": [5, 60],
+	"hero.lightning_boss_damage": [10, 200],
+	"hero.lightning_reach": [120, 400],
+	"hero.lightning_knock": [0, 1200],
 	"hero.magnet_time": [10, 40],
 	"mushroom.pause_respawn": [1, 15],
 	"house.bomb_spread": [200, 700],
@@ -110,12 +115,13 @@ const LIMITS := {
 const LISTS := ["balance.SIEGES_FOR_LEVEL", "balance.DIFFICULTY.enemies", "balance.DIFFICULTY.skeleton_damage",
 	"balance.DIFFICULTY.king_damage", "balance.DIFFICULTY.boss", "balance.DIFFICULTY.mushroom_growth",
 	"balance.DIFFICULTY.wave", "balance.DIFFICULTY.price"]
-const PERCENT := ["fx.brightness", "mushroom.touch_damage", "bomb.bomb_damage", "hero.slide_power", "up.reach.step", "up.slide.step",
+const PERCENT := ["fx.brightness", "hero.lightning_damage", "mushroom.touch_damage", "bomb.bomb_damage", "hero.slide_power", "up.reach.step", "up.slide.step", "up.lightning.step",
 	"skeleton.heart_chance", "skeleton.magnet_chance", "mushroom.heart_chance", "mushroom.magnet_chance",
 	"balance.DIFFICULTY.enemies", "balance.DIFFICULTY.skeleton_damage", "balance.DIFFICULTY.king_damage",
 	"balance.DIFFICULTY.boss", "balance.DIFFICULTY.wave", "balance.DIFFICULTY.price"]
 # Меняются и у тех, кто уже на поле. Остальное — у тех, кто появится позже, или пересчитывает game.gd
 const LIVE := ["hero.speed", "hero.stick_damage", "hero.rebound", "hero.laser_boss_damage",
+	"hero.lightning_cooldown", "hero.lightning_boss_damage", "hero.lightning_reach", "hero.lightning_knock",
 	"mushroom.speed", "mushroom.damage", "mushroom.touch_damage", "mushroom.touch_push", "mushroom.pause_respawn",
 	"game.siege_speed", "game.first_house_health", "game.lair_health",
 	"king.walk_speed", "king.damage", "king.stomp_damage",
@@ -138,6 +144,11 @@ const TABLE := [
 const MORE := [
 	["Урон остальных шаров в броске", "ball.side_damage"],
 	["Урон лазера Королю", "hero.laser_boss_damage"],
+	["Молния готова снова через, секунд", "hero.lightning_cooldown"],
+	["Молния: сколько снимает у скелета и гриба", "hero.lightning_damage"],
+	["Урон молнии Королю", "hero.lightning_boss_damage"],
+	["Куда бьёт дальняя молния", "hero.lightning_reach"],
+	["Молния отшвыривает скелетов", "hero.lightning_knock"],
 	["Подкат: сколько снимает у скелета", "hero.slide_power"],
 	["Магнит работает, секунд", "hero.magnet_time"],
 	["Гриб возвращается через, секунд", "mushroom.pause_respawn"],
@@ -224,6 +235,7 @@ const NOTES := {
 	"sound.Шаг_земля": "У лавки, где вытоптано",
 	"sound.Гриб_прыжок": "Исчез и появился за спиной",
 	"sound.Лазер": "Взрыв, когда шар ударил в землю",
+	"sound.Молния": "Треск молнии героя (W)",
 	"sound.Лазер_заряд": "Шар растёт на конце палки",
 	"sound.Печь_треск": "Заставка «Изба»",
 	"sound.Муха": "Заставка «Изба»",
@@ -246,6 +258,10 @@ const NOTES := {
 	"hero.stick_damage": "Первый удар палкой. Второй и третий — вдвое сильнее",
 	"ball.bullet_damage_amount": "Первый шар из корзины. Скелетам хватает любого",
 	"hero.rebound": "Как далеко Лукьян отлетает от удара",
+	"hero.lightning_cooldown": "Полоска под здоровьем наполняется за столько секунд",
+	"hero.lightning_damage": "Без улучшения из лавки. Каждый уровень «Сильной молнии» прибавляет к этому",
+	"hero.lightning_reach": "Ближняя молния бьёт вдвое ближе. Ранит всех от Лукьяна до места удара и чуть дальше",
+	"hero.lightning_knock": "0 — не отшвыривает. Король не отлетает, грибы отскакивают, как от палки",
 	"mushroom.health": "В первый день на среднем уровне. Дальше растёт каждый день",
 	"mushroom.touch_damage": "Доля полного здоровья, если налететь на гриба",
 	"game.siege_speed": "Скорость тех, кто идёт ночью к лавке",
@@ -264,7 +280,7 @@ const NOTES := {
 # Вкладка «Улучшения»
 const UPGRADES := [
 	["Здоровье лавки", "walls"], ["Здоровье Лукьяна", "vitality"], ["Урон палки", "sword"], ["Шаров в броске", "basket"],
-	["Дальность броска", "reach"], ["Сила подката", "slide"], ["Время магнита", "magnet"],
+	["Дальность броска", "reach"], ["Сила подката", "slide"], ["Время магнита", "magnet"], ["Урон молнии", "lightning"],
 ]
 
 static var edits := {}         # отличия от кода: имя -> число или список чисел

@@ -65,12 +65,13 @@ var king_scene = preload("res://Mobs/skeleton_king.tscn")
 var _defeated: bool = false
 var _near_shop: bool = false
 # Купленные улучшения (уровни) и значения без улучшений
-var upgrades := {"sword": 0, "vitality": 0, "walls": 0, "magnet": 0, "slide": 0, "basket": 0, "reach": 0}
+var upgrades := {"sword": 0, "vitality": 0, "walls": 0, "magnet": 0, "slide": 0, "basket": 0, "reach": 0, "lightning": 0}
 var _base_hero_health: int
 var _base_shop_health: int
 var shop_bonus: int = 0         # сколько здоровья лавка набрала за отбитые осады
 var _base_magnet_time: float
 var _base_slide_power: float
+var _base_lightning_damage: float
 var boss_state: int = Boss.SLEEPING
 var _lair_x: float              # где логово, даже если оно уже разрушено
 var king: SkeletonKing = null
@@ -173,6 +174,7 @@ func _ready() -> void:
 	Global.ensure_key("trade", KEY_F)
 	_base_magnet_time = player.magnet_time
 	_base_slide_power = player.slide_power
+	_base_lightning_damage = player.lightning_damage
 	_base_hero_health = player.max_health
 	_base_shop_health = Signals.shop.max_value_health
 	if start_day > 1:  # проверка с середины игры: как будто все ночи отбиты
@@ -591,6 +593,7 @@ func set_upgrades(levels: Dictionary) -> void:
 	Signals.shop.max_value_health = _base_shop_health + shop_bonus + Balance.gain("walls", upgrades["walls"])
 	Signals.shop.visual.set_level(upgrades["walls"])  # крепче — значит наряднее
 	player.slide_power = minf(_base_slide_power + Balance.gain("slide", upgrades["slide"]), 1.0)
+	player.lightning_damage = minf(_base_lightning_damage + Balance.gain("lightning", upgrades["lightning"]), 1.0)
 	player.extra_balls = Balance.gain("basket", upgrades["basket"])
 	player.ball_reach = 1.0 + Balance.gain("reach", upgrades["reach"])
 	player.magnet_time = _base_magnet_time + Balance.gain("magnet", upgrades["magnet"])
@@ -647,7 +650,7 @@ func _give_moon_gift(house: Node2D) -> void:
 	shard.arrived.connect(func():
 		player.notify_laser()
 		if player.laser_unlocked:
-			_show_siege_text("Дар Лунного Шара:\nлазер!  [E]"))
+			_show_siege_text("Дар Лунного Шара:\nлазер [E] и молния [W]!"))
 	add_child(shard)
 	shard.global_position = house.global_position + Vector2(-399, 80)  # сердце в дереве
 
@@ -748,6 +751,7 @@ func restore_boss(new_state: int, saved_health: int, x: float, horde_left := Vec
 func retune() -> void:
 	_base_hero_health = Tuning.now("hero.max_health")
 	_base_slide_power = Tuning.now("hero.slide_power") / 100.0
+	_base_lightning_damage = Tuning.now("hero.lightning_damage") / 100.0
 	_base_magnet_time = Tuning.now("hero.magnet_time")
 	_base_shop_health = Balance.SHOP_HEALTH
 	_wanderers.wait_time = wanderer_interval

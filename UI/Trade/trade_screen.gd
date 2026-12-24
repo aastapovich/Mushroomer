@@ -21,6 +21,7 @@ const GOODS := [
 	{"id": "sword",    "tab": "weapon", "text": "⚔ Крепкая палка: +%d к урону"},
 	{"id": "basket",   "tab": "weapon", "text": "🧺 Большая корзина: шаров +%d"},
 	{"id": "reach",    "tab": "weapon", "text": "🎯 Дальний бросок: +%d%%"},
+	{"id": "lightning", "tab": "weapon", "text": "⚡ Сильная молния: +%d%% урона"},
 	{"id": "diamond",  "tab": "weapon", "text": "💎 Алмаз для броска"},
 	{"id": "charge",   "tab": "weapon", "text": "⚡ Запасной заряд лазера"},
 	{"id": "walls",    "tab": "shop",   "text": "🏠 Перестроить лавку: +%d"},
@@ -177,6 +178,8 @@ func _sieges_left(id: String) -> int:
 
 # Есть ли что покупать (деньги не учитываются)
 func _is_available(id: String) -> bool:
+	if id == "lightning" and not game.player.laser_unlocked:
+		return false  # молния — дар Лунного Шара: пока спит, качать нечего
 	if game.upgrades.has(id):
 		return game.upgrades[id] < Balance.MAX_LEVEL and _sieges_left(id) == 0
 	match id:
@@ -202,7 +205,7 @@ func _unavailable_text(id: String) -> String:
 		return Lang.t("ещё %d осада" if sieges == 1 else ("ещё %d осады" if sieges < 5 else "ещё %d осад")) % sieges
 	if id == "repair":
 		return "лавка цела"
-	if id == "charge" and not game.player.laser_unlocked:
+	if id in ["charge", "lightning"] and not game.player.laser_unlocked:
 		return "дар ещё спит"
 	return "максимум"
 
@@ -234,6 +237,9 @@ func _show_about(id: String) -> void:
 		"reach":
 			now = Lang.t("Шары летят %d%% от обычного") % roundi(hero.ball_reach * 100.0)
 			next = "%d%%" % roundi((hero.ball_reach + step) * 100.0)
+		"lightning":
+			now = Lang.t("Молния отнимает у врага %d%% здоровья") % roundi(hero.lightning_damage * 100.0)
+			next = "%d%%" % roundi(minf(hero.lightning_damage + step, 1.0) * 100.0)
 		"walls":
 			now = Lang.t("Здоровье лавки: %d") % shop.max_value_health
 			next = Lang.t("%d, и она похорошеет") % (shop.max_value_health + step)

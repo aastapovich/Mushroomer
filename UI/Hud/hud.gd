@@ -37,6 +37,8 @@ var _laser_label: Label
 var _magnet_row: HBoxContainer
 var _magnet_bar: ProgressBar
 var _magnet_text: Label
+var _lightning_row: HBoxContainer
+var _lightning_bar: ProgressBar
 var _heart_tween: Tween
 var _heart_lives: int  # сколько жизней было: сердечко бьётся, только когда их стало больше
 
@@ -61,6 +63,44 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_update_magnet()
+	_update_lightning()
+
+## Полоска молнии вверху справа, во второй строке — под здоровьем (слева там строка задания). Заполнилась — можно бить (W)
+func _update_lightning() -> void:
+	var hero = Signals.player
+	var charge: float = hero.lightning_charge() if is_instance_valid(hero) else -1.0
+	if charge < 0.0:
+		if _lightning_row:
+			_lightning_row.visible = false
+		return
+	if not _lightning_row:
+		_build_lightning_row()
+	_lightning_row.visible = true
+	_lightning_bar.value = charge
+	_lightning_row.modulate = Color.WHITE if charge >= 1.0 else Color(0.75, 0.75, 0.85, 0.75)
+
+func _build_lightning_row() -> void:
+	_lightning_row = HBoxContainer.new()
+	_lightning_row.alignment = BoxContainer.ALIGNMENT_END
+	_lightning_row.add_theme_constant_override("separation", 8)
+	var top: VBoxContainer = $MarginContainer/VBoxContainer
+	top.add_child(_lightning_row)
+	top.move_child(_lightning_row, 1)  # сразу под здоровьем, над магнитом
+	_lightning_bar = ProgressBar.new()
+	_lightning_bar.show_percentage = false
+	_lightning_bar.max_value = 1.0
+	_lightning_bar.step = 0.0
+	_lightning_bar.custom_minimum_size = Vector2(160, 14)
+	_lightning_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_lightning_bar.add_theme_stylebox_override("background", _boss_style(Color(0.02, 0.04, 0.08, 0.7)))
+	_lightning_bar.add_theme_stylebox_override("fill", _boss_style(Color(0.35, 0.85, 1.0)))
+	_lightning_row.add_child(_lightning_bar)
+	var label := Label.new()
+	label.text = "⚡ W"
+	label.modulate = Color(0.5, 0.95, 1.0)  # обводка — из темы MarginContainer
+	label.custom_minimum_size.x = 44.0  # шириной с сердечко: полоски молнии и магнита — одна под другой
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lightning_row.add_child(label)
 
 ## Полоска магнита под сердечком: сколько ещё монетки летят сами. В конце мигает
 func _update_magnet() -> void:
