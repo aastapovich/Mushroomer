@@ -19,7 +19,6 @@ const SCREEN := 640.0
 const SWORD_REACH := 60.0     # уверенная дальность до центра врага
 const FIRST_HIT := 0.33 / 1.3 # через сколько после нажатия меч бьёт
 const ACTIONS := ["left", "right", "run", "block", "atack", "super_atack", "laser"]
-const TREE_DX := -401.0       # где у дома уязвимое дерево
 
 var cfg := {"profile": "strong", "plan": "full", "seed": "1", "minutes": "40"}
 var me: Dictionary
@@ -57,6 +56,8 @@ var _shop_last := 0
 var _night := {}
 var _minute := {}
 var _trail := []
+var _purse := {}
+var _income := {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -84,7 +85,16 @@ func _ready() -> void:
 		Saves.chosen = "user://" + str(cfg["load"])
 		Global.load_on_start = true
 	Global.intro_seen = true   # заставку бот не смотрит
-	g = load("res://game.tscn").instantiate()
+	if cfg.has("swamp"):   # второй уровень: swamp=1 — награды как в игре, swamp=0 — без прибавки
+		Global.intro_seen = true
+		Global.road_loot = {"gold": 40, "diamond": 2, "red": 1}
+		if cfg["swamp"] == "0":
+			Balance.SWAMP_SKELETON_GOLD = 0
+			Balance.SWAMP_SKELETON_BONES = 0
+			Balance.SWAMP_MUSHROOM_GOLD = 0
+			Balance.SWAMP_MUSHROOM_DIAMONDS = 0
+			Balance.SWAMP_KIKIMORA_GOLD = 1
+	g = load("res://swamp.tscn" if cfg.has("swamp") else "res://game.tscn").instantiate()
 	_apply_what_if()
 	get_tree().root.add_child.call_deferred(g)
 	await g.ready
@@ -188,7 +198,8 @@ func _physics_process(delta: float) -> void:
 	if g.boss_state == g.Boss.DEFEATED:
 		_finish("победа")
 		return
-	if t >= float(cfg["minutes"]) * 60.0:
+	_count_income()
+	if t >= float(cfg["minutes"]) * 60.0 or g.current_day > int(cfg.get("days", 999)):
 		_finish("время вышло")
 		return
 	for a in _release.keys():
@@ -323,6 +334,11 @@ func _act() -> void:
 	if foe:
 		_fight(foe)
 		return
+	for kikimora in get_tree().get_nodes_in_group("kikimoras"):
+		if absf(_dx(kikimora)) < 90.0:
+			if _face(1 if _dx(kikimora) > 0 else -1) and p.atack_cooldown:
+				_swing()
+			return
 	var loot := _pick_loot()
 	if loot:
 		_go(loot.global_position.x, 6.0)
@@ -333,6 +349,10 @@ func _act() -> void:
 		"farm":
 			# Гриб рядом с лавкой — золото, алмазы и звёзды
 			var m := _nearest(_mushrooms(1400.0))
+			var coin := _nearest(get_tree().get_nodes_in_group("loot")) if cfg.has("swamp") else null   # монеты на гати
+			if coin and _to_siege() > me["early"] + 25.0 + absf(coin.global_position.x) / 150.0:
+				_go(coin.global_position.x, 6.0)
+				return
 			if m and float(p.health) / p.max_health > 0.55 and absf(m.global_position.x - _shop_x()) < 1400.0:
 				_go(m.global_position.x, 50.0)
 			else:
@@ -513,7 +533,7 @@ func _judge(key: String, hit_in: float, hold: float) -> void:
 # ── Дом монстров ────────────────────────────────────────────────────────────
 
 func _tree_x() -> float:
-	return _raid_house.global_position.x + TREE_DX
+	return _raid_house.global_position.x + _raid_house.heart_at.x
 
 func _at_tree() -> bool:
 	return is_instance_valid(_raid_house) and absf(_tree_x() - p.global_position.x) < 70.0
@@ -574,6 +594,23 @@ func _try_trade(foe: Node2D) -> bool:
 			s["buys"][id] = s["buys"].get(id, 0) + 1
 	screen.close()
 	return true
+
+# Сколько заработано и потрачено за каждый день
+func _count_income() -> void:
+	var now := {"gold": hud.gold_count, "bones": hud.bones_bank_count, "diamond": hud.diamond_count, "red": hud.red_count, "kills": hud.killed_count}
+	if _purse.is_empty():
+		_purse = now
+	var day := str(g.current_day)
+	if not _income.has(day):
+		_income[day] = {"gold": 0, "bones": 0, "diamond": 0, "red": 0, "kills": 0, "spent_gold": 0, "spent_bones": 0}
+	for kind in now:
+		var gain: int = now[kind] - _purse[kind]
+		if gain > 0:
+			_income[day][kind] += gain
+		elif gain < 0 and kind in ["gold", "bones"]:
+			_income[day]["spent_" + kind] -= gain
+	_purse = now
+	s["income"] = _income
 
 # ── Статистика ──────────────────────────────────────────────────────────────
 

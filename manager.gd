@@ -19,7 +19,7 @@ var loading: bool = false  # сцена запущена, чтобы загру�
 var _house_setup := {}  # исходные параметры домов, чтобы восстановить разрушенный
 
 func _ready() -> void:
-	save_button.pressed.connect(_save_game)
+	save_button.pressed.connect(func(): _save_game())
 	open_button.pressed.connect(_on_open_pressed)
 	if Global.load_on_start:
 		Global.load_on_start = false
@@ -33,22 +33,36 @@ func _on_open_pressed() -> void:
 
 ## Каждое утро — в свой файл, ручное сохранение не трогаем
 func save_morning() -> void:
-	if _save_game(Saves.morning_path(_game.current_day, Global.level)):
+	if _save_game(Saves.morning_path(_game.current_day, Global.level, _place())):
 		_hud.hint("Игра сохранена")
 
 ## Король вышел: проиграл ему — начинай прямо с боя
 func save_king() -> void:
-	if _save_game(Saves.KING):
+	if _save_game(Saves.at(Saves.KING, _place())):
 		_hud.hint("Игра сохранена")
 
 ## Король пал: проиграл его войску — начинай с последнего боя, а не с Короля
 func save_horde() -> void:
-	if _save_game(Saves.HORDE):
+	if _save_game(Saves.at(Saves.HORDE, _place())):
 		_hud.hint("Игра сохранена")
 
-func _save_game(path: String = Saves.MANUAL) -> bool:
+## Баба-яга прилетела на бой
+func save_yaga() -> void:
+	if _save_game(Saves.at(Saves.YAGA, _place())):
+		_hud.hint("Игра сохранена")
+
+# Какой это уровень в Globals/places.gd
+func _place() -> int:
+	return _game.level_number - 1
+
+func _save_game(path: String = "") -> bool:
+	if path == "":
+		path = Saves.at(Saves.MANUAL, _place())
 	if Tuning.testing:
 		_hud.hint(Tuning.NOT_SAVED)
+		return false
+	if not _game.saving:
+		_hud.hint("Здесь сохраниться нельзя")
 		return false
 	if not _player.alive or _player.state == _player.DEATH:
 		return false  # герой уже погибает: такое сохранение нельзя было бы продолжить
@@ -78,6 +92,7 @@ func _save_game(path: String = Saves.MANUAL) -> bool:
 	cfg.set_value("world", "story",    _game.story_stage)
 	cfg.set_value("world", "house_fell", _game.house_fell_day)
 	cfg.set_value("world", "level",    Global.level)
+	cfg.set_value("world", "place",    _place())
 	cfg.set_value("world", "time",     Time.get_unix_time_from_system())
 
 	cfg.set_value("houses", "house1",  _house_health(_house1))
@@ -102,6 +117,7 @@ func _save_game(path: String = Saves.MANUAL) -> bool:
 		cfg.set_value("boss", "pos_x", _game.horde.grave_x)
 		cfg.set_value("boss", "horde", Vector2i(_game.horde.skeletons_left(), _game.horde.spiders_left()))
 
+	_game.save_own(cfg)
 	if cfg.save(path) != OK:
 		return false
 	saved.emit(path)
@@ -112,7 +128,7 @@ func _save_game(path: String = Saves.MANUAL) -> bool:
 func _loot_unpicked() -> Dictionary:
 	var loot := {"gold": 0, "diamond": 0, "red": 0}
 	for piece in get_tree().get_nodes_in_group("loot"):
-		if piece._gone:
+		if piece._gone or piece.is_in_group("road_coins"):  # монеты на тропе ждут героя и после загрузки (swamp.gd)
 			continue
 		if piece is Gold:
 			loot.gold += piece.value
@@ -228,3 +244,4 @@ func _load_game() -> void:
 	var shop_health: int = cfg.get_value("houses", "shop", _shop.home_hearth)
 	# В старых сохранениях здоровье лавки могло уйти в минус — это не должно быть мгновенным поражением
 	_shop.health = shop_health if shop_health > 0 else _shop.home_hearth
+	_game.load_own(cfg)

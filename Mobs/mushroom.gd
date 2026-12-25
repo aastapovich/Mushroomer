@@ -52,7 +52,7 @@ var home_origin: float
 var patrol_dir: int = 1
 var player_on_collision: bool = false
 var player_on_atack: bool = false
-var spavn_position_x: float = 750.0
+var spavn_position_x: float = 690.0  # ходит на 225 в обе стороны и видит на 263: ближе 200 к лавке (trade_distance) героя не замечает
 var spavn_position_y: float = 625.0
 var rebound: int = 200 # дальность отскока при получении урона
 var _state_time: float = 0.0
@@ -376,7 +376,7 @@ func _enter_death() -> void:
 	disable_hit_box.set_deferred("disabled", true)
 	animation.play("Death")
 	await animation.animation_finished
-	Gold.spawn(get_parent(), global_position, gold_coin_count, 280.0, 480.0)
+	Gold.spawn(get_parent(), global_position, gold_coin_count * Gold.plenty, 280.0, 480.0)
 	Diamond.spawn(get_parent(), global_position, diamond_coin_count, 120.0, 580.0)
 	Heart.try_drop(get_parent(), global_position, heart_chance)
 	Heart.try_drop_magnet(get_parent(), global_position, magnet_chance)

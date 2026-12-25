@@ -37,6 +37,9 @@ const TEXTS := {
 	"После гибели Короля": "After the King's fall",
 	"Утро": "Morning",
 	"Игра сохранена": "Game saved",
+	"Здесь сохраниться нельзя": "You can't save here",
+	"Лавка ушла, а монеты остались": "The Emporium is gone, but the coins remain",
+	"Монеты ведут к болоту": "The coins lead to the swamp",
 
 	# ─── Настройки ───
 	"Звук": "Sound",
@@ -264,7 +267,13 @@ or stay and keep defending it: the nights in this forest are not over yet.""",
 		Story.FAREWELL_SCENE[2]: "%s decided he had breathed in too much mushroom after all." % HERO,
 		Story.FAREWELL_SCENE[3]: "“Where are you going?!”\n“Wherever someone else is lost!”",
 		Story.FAREWELL_SCENE[4]: "One single mushroom was left in the basket.\nThe mushroom winked.",
-		Story.THE_END: "The End",
+		Story.WOW: "“Whoa!”",
+		Story.TO_BE_CONTINUED: "To be continued…",
+
+		# Болото
+		Story.SWAMP_SCENE[0]: "Coins glinted on the trail, one after another.",
+		Story.SWAMP_SCENE[1]: "“Wait! What about my change?!”",
+		Story.SWAMP_SCENE[2]: "The forest was ending. Beyond it lay the swamp.",
 
 		Story.BY: "Author: %s\n",
 		Story.ABOUT:

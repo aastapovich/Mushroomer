@@ -8,6 +8,9 @@ const ART := "res://Assets/World/Shop/shop%d_%s.png"
 const LAYERS := ["back", "inside", "front", "light"]
 const ORIGIN := Vector2(300, 530) * 2.0       # середина лавки на земле внутри картинки (она вдвое крупнее)
 const KEEPER_AT := Vector2(0, -101)           # лицо лавочника
+const FACE := 0.215                          # как в shop.tscn
+const FACE_NEAR := 0.25                      # ближе к нам, когда на прилавке поднос
+const LEAN_UP := 25.0
 const SMOKE := [Vector2(115, -332), Vector2(115, -352), Vector2(133, -384), Vector2(133, -404), Vector2(133, -424), Vector2(133, -458)]
 const LAMPS := [Vector2(176, -108), Vector2(180, -110), Vector2(182, -112), Vector2(184, -116), Vector2(188, -120), Vector2(190, -122)]
 const WIDE := 190.0 * SIZE                       # полширины: откуда летит пыль при перестройке
@@ -17,6 +20,7 @@ const WIDE := 190.0 * SIZE                       # полширины: отку�
 @onready var light: Sprite2D = $Light
 
 var level: int = -1
+var leaning: float = 0.0       # лавочник привстал за подносом: 0..1 (morning_tray.gd)
 var _time: float = 0.0
 
 func _ready() -> void:
@@ -66,7 +70,9 @@ func _puff() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	keeper.position = KEEPER_AT + Vector2(0, sin(_time * 1.8) * 1.5)
+	keeper.position = KEEPER_AT + Vector2(0, sin(_time * 1.8) * 1.5 - LEAN_UP * leaning)
+	for face in keeper.get_children():
+		face.scale = Vector2.ONE * lerpf(FACE, FACE_NEAR, leaning)
 	if is_instance_valid(Signals.player):
 		var side: float = -1.0 if Signals.player.global_position.x < global_position.x - 20.0 else 1.0
 		keeper.scale.x = move_toward(keeper.scale.x, side, delta * 8.0)

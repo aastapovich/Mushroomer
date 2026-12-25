@@ -13,8 +13,10 @@ signal destroyed(house: Node2D)
 
 @export var dormant: bool = false          # Спит: скрыт и ничего не делает, пока не придёт его день
 @export var royal: bool = false            # Логово Короля: больше, бомбы чаще и с паучками
+@export var terem: bool = false            # Терем хромого Короля на болоте: свой рисунок, дерево со стороны лавки (terem_look.gd)
 @export var royal_bomb_period: float = 4.5 # Как часто логово бросает бомбы (сек)
 @export var royal_spiders: int = 5         # Паучков в каждой бомбе логова
+@export var spider_fury: int = 1           # Во сколько раз больнее кусают эти паучки
 
 @onready var light: Node2D = $Light
 @onready var skeleton_scene: PackedScene = preload("res://Mobs/skeleton.tscn")
@@ -42,6 +44,11 @@ var _bombs_left: int = 0   # ещё не вылетели из этого зал
 var is_destroyed: bool = false
 var reward_pending: bool = false  # дом уже пал, но награда ещё не вылетела: сохранение кладёт её в карман
 var _recoil: Tween
+# Где что у этого дома, от его середины. У логова и терема Короля — своё
+var heart_at := Vector2(-399.0, 80.0)
+var _door := DOOR
+var _chimney_at := BOMB_START
+var _house_scale := HOUSE_SCALE
 var _inside := HouseInside.new()  # свет в окне и тень того, кто сейчас выйдет
 var heart_found: bool = false:  # герой нашёл, куда бить: теперь можно показывать дорогу (guide.gd)
 	set(value):
@@ -64,13 +71,15 @@ func _ready() -> void:
 	damage_text.visible  = false
 	effects.visible      = false
 	_update_zone_visuals()
+	if terem:
+		TeremLook.dress(self)
+	elif royal:
+		_dress_as_lair()
 	_fit_heart()
 	_tree.tree = $Sprite2D
 	_tree.heart = $AtackDirection/DamageBox/HurtBox.global_position
 	add_child(_tree)
 	$AnimatedSprite2D.add_child(_inside)
-	if royal:
-		_dress_as_lair()
 	if dormant:
 		_set_awake(false)
 		return
@@ -105,7 +114,10 @@ func _fit_heart() -> void:
 
 func _dress_as_lair() -> void:
 	var house := $AnimatedSprite2D
-	house.scale *= ROYAL_SIZE
+	_house_scale *= ROYAL_SIZE
+	_door.x *= ROYAL_SIZE
+	_chimney_at += Vector2(BOMB_START.x, BOMB_START.y - HOUSE_BOTTOM) * (ROYAL_SIZE - 1.0)
+	house.scale = _house_scale
 	house.position.y -= HOUSE_BOTTOM * (ROYAL_SIZE - 1.0)
 	house.add_child(LairDecor.new())
 
@@ -205,8 +217,7 @@ func _launch_volley() -> void:
 		_launch_bomb(false)
 
 func _chimney() -> Vector2:
-	var at := global_position + BOMB_START
-	return at + Vector2(BOMB_START.x, BOMB_START.y - HOUSE_BOTTOM) * (ROYAL_SIZE - 1.0) if royal else at
+	return global_position + _chimney_at
 
 # Первая бомба залпа летит к герою, остальные — вразброс вокруг него
 func _launch_bomb(aimed: bool) -> void:
@@ -217,6 +228,7 @@ func _launch_bomb(aimed: bool) -> void:
 	bomb.global_position = from
 	if royal:
 		bomb.spiders = royal_spiders
+		bomb.spider_fury = spider_fury
 	var x: float = Signals.player.global_position.x
 	x += randf_range(-70.0, 70.0) if aimed else randf_range(0.45, 1.0) * bomb_spread * [-1.0, 1.0].pick_random()
 	bomb.spawn(current_health < _half_of_life, x)
@@ -229,11 +241,10 @@ func _puff(from: Vector2) -> void:
 	Juice.spray(from, Spray.DUST, 8, Vector2.UP)
 	Juice.shake_at(from, 0.18)
 	var house := $AnimatedSprite2D
-	var size: float = ROYAL_SIZE if royal else 1.0
 	if _recoil:
 		_recoil.kill()
 	_recoil = create_tween().set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	_recoil.tween_property(house, "scale", HOUSE_SCALE * size, 0.6).from(HOUSE_SCALE * size * Vector2(1.05, 0.94))
+	_recoil.tween_property(house, "scale", _house_scale, 0.6).from(_house_scale * Vector2(1.05, 0.94))
 
 func _update_zone_visuals() -> void:
 	var show_runtime_vfx := player_in_zone and current_health < home_hearth
@@ -263,10 +274,11 @@ func _on_destroyed() -> void:
 	fall.tree = $Sprite2D
 	fall.heart = $AtackDirection/DamageBox/HurtBox.global_position
 	fall.chimney = _chimney()
+	fall.piece = 72.0 if terem else 46.0  # терем большой: режем крупнее, чтобы не тормозило
 	reward_pending = true
 	fall.burst.connect(func():
 		var loot := reward()
-		Gold.spawn(get_parent(), global_position, loot.gold, 250.0, 600.0)
+		Gold.spawn(get_parent(), global_position, loot.gold * Gold.plenty, 250.0, 600.0)
 		Diamond.spawn(get_parent(), global_position, loot.diamond, 200.0, 600.0)
 		Diamond.spawn(get_parent(), global_position, loot.red, 200.0, 600.0, true)
 		reward_pending = false  # теперь награда лежит на земле, сохранение посчитает её там
@@ -296,6 +308,8 @@ func _leave_ruins() -> void:
 	var crash = HOME_CRASH_SCENE.instantiate()
 	crash.add_to_group("house_ruins")
 	crash.position = position  # точное совпадение позиции
+	if terem:
+		TeremLook.dress_ruins(crash)
 	get_parent().add_child.call_deferred(crash)
 	var tween = create_tween().set_parallel(true)
 	tween.tween_property(self, "modulate:a", 0.0, 1.5)
@@ -322,13 +336,13 @@ func _let_out() -> void:
 		return
 	var sk = skeleton_scene.instantiate()
 	# Позиция — до add_child: в _ready скелет выбирает по ней направление
-	sk.position = position + Vector2(DOOR.x * (ROYAL_SIZE if royal else 1.0), DOOR.y)
+	sk.position = position + _door
 	sk.from_door = true
 	get_parent().add_child(sk)
 
 	if sk.has_node("Light"):
-		var game_root = get_tree().get_root().get_node("Game")
-		if game_root:
+		var game_root = get_tree().current_scene  # лес или болото
+		if game_root and "_lights_alpha" in game_root:
 			sk.get_node("Light").modulate.a = game_root._lights_alpha
 
 	Global.sceleton_count += 1

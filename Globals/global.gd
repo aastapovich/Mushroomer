@@ -5,6 +5,7 @@ var difficulty: float = 1.0      # сила врагов сегодня, 1.0 —
 var intro_seen: bool = false     # предыстория уже показана: после поражения не повторяем
 var level: int = Levels.MEDIUM   # выбранная сложность (levels.gd)
 var day: int = 1                 # какой сегодня день (считает game.gd)
+var road_loot := {}              # что Лукьян собрал, пока шёл за лавкой: с этим он приходит на второй уровень
 var learned := {}                # пройденные подсказки обучения (tutorial.gd)
 
 # Ночь (DirectionalLight2D) затемняет и надписи. Всем элементам интерфейса, даже

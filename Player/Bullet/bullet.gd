@@ -7,6 +7,8 @@ extends CharacterBody2D
 
 const SIDE_SIZE := 0.8
 const SPEEDS := [1.0, 1.28, 0.72, 1.12, 0.58, 0.88]  ## во сколько раз каждый шар веера быстрее первого: одни обгоняют, другие отстают
+const GRAVITY := 980.0         ## get_gravity() в первый миг ещё ноль
+const AIM_REACH := 520.0       ## до стольких точек видит летящего
 const SIDE_LIGHTS := 2         ## лампы есть только у первых: шесть в одном месте — уже прожектор
 
 var _number: int = 0           # который в броске: 0 — главный, остальные летят дугами всё выше
@@ -23,10 +25,12 @@ func _ready() -> void:
 	_travel_distance = randf_range(400.0, 500.0) * _reach
 	velocity.x = _direction * bullet_speed * sqrt(_reach)  # иначе не докатится: земля тормозит
 	if _number == 0:
+		_aim_up.call_deferred()
 		return
 	bullet_damage_amount = side_damage
 	velocity.x *= SPEEDS[_number % SPEEDS.size()] * randf_range(0.93, 1.07)
 	velocity.y = -70.0 - 85.0 * _number
+	_aim_up.call_deferred()
 	var glow := CanvasItemMaterial.new()
 	glow.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED  # без своей лампы ночью были бы чёрными
 	for part in get_children():
@@ -39,6 +43,16 @@ func _ready() -> void:
 		$Sprite2D.modulate = Color(1.0, 0.55, 0.15)
 		$Sprite2D2.modulate = Color(0.95, 0.15, 0.05)
 
+
+# Кто-то летает впереди (Баба-яга в ступе) — шар сам взмывает к нему
+func _aim_up() -> void:
+	for flyer in get_tree().get_nodes_in_group("flyers"):
+		var way: Vector2 = flyer.global_position + Vector2(0, -80) - global_position
+		if way.x * _direction < -30.0 or absf(way.x) > AIM_REACH or way.y > -90.0:
+			continue
+		var time := maxf(absf(way.x) / bullet_speed, 0.4) + 0.05 * _number
+		velocity = Vector2(way.x / time, way.y / time - 0.5 * GRAVITY * time)
+		return
 
 func _physics_process(_delta: float) -> void:
 	

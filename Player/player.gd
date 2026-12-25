@@ -30,6 +30,7 @@ const GROANS: int = 6                 # сколько разных вздохо
 const STRIKE_SPEED: float = 1.3       # во сколько раз удары палкой быстрее, чем нарисованы: замах 0.23 с вместо 0.3
 const PRESS_MEMORY: float = 0.2        # столько помнится нажатие, сделанное чуть раньше времени
 const BALL_GAP: float = 0.045          # через сколько секунд из корзины вылетает следующий шар веера
+const SLIDE_BLAST: float = 0.5         # какую долю урона бомбы получает в подкате
 const SLIDE_DUST: float = 0.05         # как часто из-под подката летит пыль
 const AIR_DRAG: float = 120.0          # как быстро гаснет полёт после взрыва бомбы (пикс/с за секунду)
 const SKID_STOP: float = 0.55          # приземлившись, едет по траве и останавливается за столько секунд
@@ -82,6 +83,7 @@ var freeze_atack: float = 0.15
 var damage_current: int = 0
 var add_health: float = 0.1
 var dir
+var lightning_gift: bool = false   # молния своя, без Лунного Шара: с ней он приходит на второй уровень
 var laser_unlocked: bool = false   # дар Лунного Шара получен (пал первый дом)
 var laser_charged: bool = false    # один заряд, восстанавливается с наступлением ночи
 var _laser: MagicLaser            # лазер, который герой сейчас выпускает
@@ -91,6 +93,10 @@ var _storm: float = -1.0           # сколько идёт серия молн
 var _bolts: Array = []             # молнии серии, которые ещё не ударили: [когда, куда, толщина, тон]
 var _struck: Array = []            # кого эта серия уже ранила: каждого один раз
 var _tip: Vector2                  # конец поднятой палки: отсюда бьют молнии
+var stick_power: float = 1.0       # утренние грибы (Building/morning_treat.gd): сила палки,
+var lightning_rest: float = 1.0    # отдых между молниями
+var pace: float = 1.0              # и ноги
+var hat: bool = true               # ворона может унести: put_hat()
 var sword_bonus: int = 0           # прибавка к урону меча, покупается в лавке
 var extra_balls: int = 0           # шаров в броске сверх первого: большая корзина из лавки
 var ball_reach: float = 1.0        # во сколько раз дальше они летят
@@ -108,6 +114,8 @@ var _press_left: float = 0.0       # сколько ещё помнить наж
 var _strike_queued: bool = false   # следующий удар серии уже нажат
 var _dust_left: float = 0.0
 var poison_left: float = 0.0       # сколько секунд ещё действует ядовитый газ
+var held_left: float = 0.0         # столько ещё держит за ноги кикимора: идти нельзя, бить и скользить можно
+var dazed_left: float = 0.0        # столько ещё стоит в ступоре: кикимора таскает монеты из кармана
 var puppet: bool = false           # сюжетная сценка: герой идёт сам, клавиши не слушает
 var puppet_walk: float = 0.0       # куда идёт в сценке: -1 влево, 1 вправо, 0 стоит
 var _bubble_left: float = 0.0
@@ -259,7 +267,7 @@ func move_state(delta: float):
 	var direction := puppet_walk if puppet else Input.get_axis("left", "right")
 	if direction:
 		dir = direction
-		velocity.x = direction * speed * run_speed * (POISON_SPEED if poison_left > 0.0 else 1.0)
+		velocity.x = direction * speed * pace * run_speed * (POISON_SPEED if poison_left > 0.0 else 1.0)
 		if velocity.y == 0:
 			if run_speed == 2:
 				animation.play("Run")
@@ -275,6 +283,17 @@ func move_state(delta: float):
 	if puppet:
 		run_speed = 1
 		return
+	if dazed_left > 0.0:
+		dazed_left -= delta
+		velocity.x = 0.0
+		animation.play("Idle")
+		return
+	if held_left > 0.0:
+		held_left -= delta
+		velocity.x = 0.0
+		if Input.is_action_just_pressed("block") and direction:  # вырвался подкатом
+			held_left = 0.0
+			velocity.x = direction * speed * run_speed
 	if Input.is_action_pressed("run"):
 		run_speed = 2
 	else:
@@ -304,7 +323,7 @@ func move_state(delta: float):
 		Sounds.play("Лазер_заряд", global_position, 0.0)
 	if Input.is_action_just_pressed("lightning") and atack_cooldown and _can_cast_lightning():
 		state = LIGHTNING
-		lightning_left = lightning_cooldown
+		lightning_left = lightning_cooldown * lightning_rest
 		_storm = -1.0
 
 func block_state():
@@ -432,7 +451,7 @@ func _laser_strike(enemy: Node2D) -> void:
 	Juice.spray(enemy.global_position + Vector2(0, -30), Spray.SOULS, 14, Vector2.UP, Juice.MOON)
 	Juice.ground(GroundFx.PILLAR, Vector2(enemy.global_position.x, Gib.GROUND - 3.0), 95.0, Juice.MOON, 0.5)
 	if enemy.is_in_group("bosses"):
-		enemy.take_damage(laser_boss_damage)
+		enemy.take_magic(laser_boss_damage)
 	else:
 		enemy.death()
 
@@ -442,12 +461,15 @@ func _laser_strike(enemy: Node2D) -> void:
 
 ## Насколько молния зарядилась: 0..1; -1 — ещё не открыта
 func lightning_charge() -> float:
-	if not laser_unlocked:
+	if not has_lightning():
 		return -1.0
-	return 1.0 - lightning_left / maxf(lightning_cooldown, 0.01)
+	return 1.0 - lightning_left / maxf(lightning_cooldown * lightning_rest, 0.01)
+
+func has_lightning() -> bool:
+	return laser_unlocked or lightning_gift
 
 func _can_cast_lightning() -> bool:
-	if not laser_unlocked:
+	if not has_lightning():
 		hud.hint("Дар Лунного Шара ещё спит... Разрушь дом монстров")
 		return false
 	return lightning_left <= 0.0  # заряжается — видно по полоске
@@ -493,7 +515,7 @@ func _bolt(bolt: Array) -> void:
 	var near := absf(at.x - global_position.x) + lightning_reach * 0.45  # от героя до чуть дальше места удара
 	var tree := get_tree()
 	for enemy in tree.get_nodes_in_group("skeletons") + tree.get_nodes_in_group("mushrooms") \
-			+ tree.get_nodes_in_group("bosses") + tree.get_nodes_in_group("spiders"):
+			+ tree.get_nodes_in_group("bosses") + tree.get_nodes_in_group("spiders") + tree.get_nodes_in_group("kikimoras") + tree.get_nodes_in_group("crows"):
 		var d: float = enemy.global_position.x - global_position.x
 		if enemy in _struck or signf(d) != side or absf(d) > near or not enemy.visible:
 			continue
@@ -506,7 +528,7 @@ func _zap(enemy: Node2D, d: float) -> void:
 	enemy.modulate = Color(0.8, 1.5, 1.8)  # подсвечен молнией
 	enemy.create_tween().tween_property(enemy, "modulate", Color.WHITE, 0.5)
 	if enemy.is_in_group("bosses"):
-		enemy.take_damage(lightning_boss_damage)
+		enemy.take_magic(lightning_boss_damage)
 	elif enemy.is_in_group("skeletons"):
 		enemy.take_damage(maxi(roundi(enemy._full_health * lightning_damage), 1))
 		var power := 1.0 - minf(absf(d) / (lightning_reach * 1.5), 1.0) * 0.5  # ближних дальше
@@ -515,8 +537,10 @@ func _zap(enemy: Node2D, d: float) -> void:
 		var life: Node = enemy.get_node("Mob_health")
 		if life.health > 0:  # уже павший гриб второй раз не умирает
 			enemy.take_damage(maxi(roundi(life.health_bar.max_value * lightning_damage), 1))
+	elif enemy.is_in_group("kikimoras"):
+		enemy.take_damage(1)  # убить нельзя, монеты сыплются
 	else:
-		enemy.take_damage(1)  # паучок
+		enemy.take_damage(1)  # паучок или ворона
 
 ## Конец палки: здесь растёт шар лазера
 func stick_tip() -> Vector2:
@@ -609,8 +633,8 @@ func death_state():
 	# Остановка игры
 	tree.change_scene_to_file("res://UI/MainMenu/main.tscn")
 
-## knock — скорость отскока, если она не обычная (rebound). hop — подбросить вверх (взрыв бомбы)
-func take_damage(enemy_damage: int, from_x: float = NAN, knock: float = rebound, hop := 0.0) -> void:
+## knock — скорость отскока, если она не обычная (rebound). hop — подбросить вверх, blast — это взрыв бомбы
+func take_damage(enemy_damage: int, from_x: float = NAN, knock: float = rebound, hop := 0.0, blast := false) -> void:
 	if not alive:
 		return
 	# Если игрок блокирует или скользит, уменьшаем урон
@@ -619,18 +643,26 @@ func take_damage(enemy_damage: int, from_x: float = NAN, knock: float = rebound,
 		Juice.block(global_position, -1.0 if anim.flip_h else 1.0)
 		enemy_damage /= 5
 	elif state == SLIDE:
-		return
+		if not blast:
+			return
+		enemy_damage = roundi(enemy_damage * SLIDE_BLAST)  # от взрыва не увернуться, но скользит дальше
+	if not hat:
+		enemy_damage = ceili(enemy_damage * Balance.HATLESS_DAMAGE)
 	if enemy_damage <= 0:
 		return  # корзина поглотила удар целиком
+	dazed_left = 0.0  # от удара приходит в себя
 
 	var blocked := state == BLOCK
+	var sliding := state == SLIDE
 	var lives_before := lives
 	# Устанавливаем состояние урона
-	state = DAMAGE
+	if not sliding:
+		state = DAMAGE
 	if blocked:  # за корзиной устоял: толкает, как обычный удар, и не подбрасывает
 		knock = minf(knock, rebound)
 		hop = 0.0
-	damage_animation(from_x, knock, hop)
+	if not sliding:
+		damage_animation(from_x, knock, hop)
 	# Вычисляем оставшийся урон после вычитания из текущего здоровья
 	var loss := 0 if Tuning.immortal else enemy_damage
 	var remaining_damage = loss - health
@@ -659,6 +691,22 @@ func take_damage(enemy_damage: int, from_x: float = NAN, knock: float = rebound,
 		Sounds.play("Герой_ранен", global_position)
 	# Отправляем сигнал о количестве здоровья
 	Signals.player_health_changed.emit(health)
+
+## Ворона сорвала шляпу или её вернули
+func put_hat(on: bool) -> void:
+	hat = on
+	rig.set_hat(on)
+
+## Ступор на столько секунд. false — не вышло: закрылся корзиной или скользит
+func daze(time: float) -> bool:
+	if not alive or state in [BLOCK, SLIDE, DEATH]:
+		return false
+	state = MOVE
+	disable_hit_box.set_deferred("disabled", true)  # замах мог остаться включённым
+	atack_cooldown = true
+	dazed_left = time
+	Dazed.on(self)
+	return true
 
 # Укус паучка: без оглушения и отскока, иначе стая обездвижит героя.
 # Корзина и подкат защищают полностью
@@ -717,4 +765,4 @@ func _on_hit_box_area_entered(area: Area2D) -> void:
 	if target.has_method("take_damage"):
 		Juice.sword_hit(disable_hit_box.global_position.lerp(area.global_position, 0.5),
 			-1.0 if anim.flip_h else 1.0, maxi(state - ATTACK, 0) if state <= ATTACK2 else 0)
-		target.take_damage(damage_current + sword_bonus)
+		target.take_damage(roundi((damage_current + sword_bonus) * stick_power))

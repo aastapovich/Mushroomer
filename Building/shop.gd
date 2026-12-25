@@ -19,6 +19,7 @@ const PEEK := 48.0                         # на сколько лавка пр
 var _hit_light := PointLight2D.new()
 var legs := ChickenLegs.new()             # курьи ножки: до финала их почти не видно
 var _hit_tween: Tween
+var _legs_tween: Tween
 var _visual_x: float
 
 var health = home_hearth:
@@ -76,6 +77,7 @@ func stretch() -> void:
 	Sounds.play("Лавка_скрип", global_position, 0.05)
 	legs.plant()
 	var tween := create_tween()
+	_legs_tween = tween
 	tween.tween_property(legs, "lift", PEEK, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(legs, "wiggle", 1.0, 0.15)
 	tween.tween_interval(1.0)
@@ -85,15 +87,29 @@ func stretch() -> void:
 		Sounds.play("Лавка_шаг", global_position, 0.05, 1.1)
 		Juice.spray(global_position + Vector2(0.0, 80.0), Spray.DUST, 10, Vector2.UP))
 
-## Финал: лавка встаёт на курьи ножки во весь рост
-func stand_up(time: float = 1.4) -> void:
+## Лавка встаёт на курьи ножки: в финале и на свист Бабы-яги — во весь рост, ночью сытая — пониже (hut_kick.gd)
+func stand_up(time: float = 1.4, height: float = ChickenLegs.STAND) -> void:
+	if _legs_tween:
+		_legs_tween.kill()
+	legs.wiggle = 0.0
 	legs.plant()
 	Sounds.play("Лавка_скрип", global_position, 0.0, 0.9)
 	var tween := create_tween()
-	tween.tween_property(legs, "lift", ChickenLegs.STAND, time).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_legs_tween = tween
+	tween.tween_property(legs, "lift", height, time).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	for side in [-1.0, 1.0]:
 		Juice.spray(global_position + Vector2(side * WALL, 80.0), Spray.DUST, 14, Vector2(side * 0.3, -1.0))
 	await tween.finished
+
+## Нагулялась: садится на землю, ножки прячутся
+func sit_down() -> void:
+	if _legs_tween:
+		_legs_tween.kill()
+	_legs_tween = create_tween()
+	_legs_tween.tween_property(legs, "lift", 0.0, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_legs_tween.tween_callback(func():
+		Sounds.play("Лавка_шаг", global_position, 0.05, 0.9)
+		Juice.spray(global_position + Vector2(0.0, 80.0), Spray.DUST, 16, Vector2.UP))
 
 ## Паучок грызёт стену: тихо, без вспышки — их много
 func nibble(amount: int, from_x: float) -> void:

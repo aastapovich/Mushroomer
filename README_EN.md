@@ -53,7 +53,7 @@ A 2D platformer built with **Godot 4.8** where the player defends a forest shop,
 
 The files live in `Assets/Sound` and have Russian names: to replace a sound, drop in your own file with the same name. Per-sound volume is set in `Globals/sounds.gd`, overall volume in Settings → Sound (main menu and pause menu).
 
-All sounds and music come from OpenGameArt.org and Freesound.org under CC0. Authors: artisticdude, rubberduck, Colodical, AntumDeluge, syncopika, cynicmusic, Emma_MA, Juhani Junkala (SubspaceAudio), Kenney, qubodup, Independent.nu, Darsycho, NenadSimic, Bobjt, Spring Spring, MouseBYTE, congusbongus, TAD, PagDev, TinyWorlds, Kinoton. The hero's groans were recorded by the author of the game.
+All sounds and music come from OpenGameArt.org and Freesound.org under CC0. Authors: artisticdude, rubberduck, Colodical, AntumDeluge, syncopika, cynicmusic, Emma_MA, Juhani Junkala (SubspaceAudio), Kenney, qubodup, Independent.nu, Darsycho, NenadSimic, Bobjt, Spring Spring, MouseBYTE, congusbongus, TAD, PagDev, TinyWorlds, Kinoton, CleytonKauffman, gtjuks, sound368, Vrymaa, BMacZero, TRP, evsecrets, CapsLok. The hero's groans were recorded by the author of the game.
 ## Tech Stack
 
 - **Godot 4.8** (Mobile)

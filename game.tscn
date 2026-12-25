@@ -594,11 +594,11 @@ occluder = SubResource("OccluderPolygon2D_mfdv2")
 [node name="Mobs" type="Node2D" parent="." unique_id=1952626885]
 
 [node name="Mushroom1" parent="Mobs" unique_id=814583472 instance=ExtResource("6_j5wjh")]
-position = Vector2(599.75, 624)
+position = Vector2(690, 624)
 respavn_mob = true
 
 [node name="Mushroom2" parent="Mobs" unique_id=957073848 instance=ExtResource("6_j5wjh")]
-position = Vector2(-724, 626)
+position = Vector2(-690, 626)
 
 [node name="Skeleton_r" parent="Mobs" unique_id=783640092 instance=ExtResource("6_iotsf")]
 position = Vector2(799.75, 618)

@@ -30,6 +30,8 @@ var _boss_box: Control
 var _boss_bar: ProgressBar
 var _boss_trail: ProgressBar  # светлый след: сколько сняли последними ударами
 var _boss_value: Label
+var extra_bones: int = 0       # на болоте скелеты костлявее (swamp.gd)
+var boss_title := "👑 Король скелетов 👑"  # на болоте — другой Король (swamp.gd)
 var _boss_title: WoodLabel
 var _boss_mark: ColorRect
 var _boss_tween: Tween
@@ -39,6 +41,7 @@ var _magnet_bar: ProgressBar
 var _magnet_text: Label
 var _lightning_row: HBoxContainer
 var _lightning_bar: ProgressBar
+var _mushroom: TextureRect     # съеденный утром гриб (Building/morning_treat.gd)
 var _heart_tween: Tween
 var _heart_lives: int  # сколько жизней было: сердечко бьётся, только когда их стало больше
 
@@ -103,6 +106,25 @@ func _build_lightning_row() -> void:
 	var gap := Control.new()  # отступ до числа здоровья
 	gap.custom_minimum_size.x = 14.0
 	_lightning_row.add_child(gap)
+
+## Утренний гриб в первой строке, пока действует; null — прошёл
+func show_mushroom(art: Texture2D) -> void:
+	if not _mushroom:
+		if art == null:
+			return
+		_mushroom = TextureRect.new()
+		_mushroom.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_mushroom.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_mushroom.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_mushroom.custom_minimum_size = Vector2(38, 34)
+		_mushroom.pivot_offset = Vector2(19, 17)
+		var row: HBoxContainer = $MarginContainer/VBoxContainer/Row1
+		row.add_child(_mushroom)
+		row.move_child(_mushroom, (_lightning_row if _lightning_row else _magnet_row if _magnet_row else health_text).get_index())
+	_mushroom.visible = art != null
+	_mushroom.texture = art
+	var tween := create_tween()
+	tween.tween_property(_mushroom, "scale", Vector2.ONE, 0.6).from(Vector2.ONE * 1.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 ## Полоска магнита в первой строке: сколько ещё монетки летят сами. В конце мигает
 func _update_magnet() -> void:
@@ -193,7 +215,7 @@ func _on_laser_changed(unlocked: bool, charged: bool, spare: int) -> void:
 func _on_boss_health_changed(value: int, max_value: int) -> void:
 	if not _boss_box:
 		_build_boss_bar()
-	_boss_title.text = "👑 Король скелетов 👑"
+	_boss_title.text = boss_title
 	_boss_mark.visible = true
 	var fresh := not _boss_box.visible
 	_boss_box.visible = value > 0
@@ -320,6 +342,10 @@ func _on_died_changed(di_value: int) -> void:
 		lives_text.text = str(di_value)
 		healt_recarge()
 
+## Лавка ушла: её полоска больше не нужна
+func hide_shop() -> void:
+	shop_bar.get_parent().hide()
+
 func _on_shop_hearth_changed(value: int):
 	shop_bar.value = value
 	shop_health_text.text = str(value)
@@ -328,7 +354,7 @@ func _on_shop_hearth_changed(value: int):
 func _on_skeleton_killed() -> void:
 	killed_count += 1
 	killed.text = str(killed_count)
-	bones_bank_count += Balance.SKELETON_BONES
+	bones_bank_count += Balance.SKELETON_BONES + extra_bones
 	bones_bank.text = str(bones_bank_count)
 	skeleton_kill_count += 1
 	if skeleton_kill_count % 10 == 0:

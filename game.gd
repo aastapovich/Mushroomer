@@ -28,8 +28,13 @@ extends Node2D
 @export var shuffle_houses: bool = true    ## В каждой новой игре дом и логово случайно меняются сторонами
 @export var lair_health: int = 2000        ## Здоровье логова
 @export var wanderer_interval: float = 15.0 ## Пока домов нет, раз в столько секунд из чащи выходит скелет
+@export var level_number: int = 1          ## Номер уровня: столько часов дня на ходиках в избе
 @export var show_story: bool = true        ## Показывать страницы истории
 @export var start_day: int = 1             ## Для проверки: начать сразу с этого дня
+@export_range(0.0, 1.0, 0.05) var vignette: float = 0.7  ## Насколько темны края кадра
+@export var show_tutorial: bool = true     ## Подсказки обучения в первый день
+@export var saving: bool = true            ## Можно ли сохраняться (в погоне за лавкой нельзя)
+@export var near_trees: Array[float] = [-5400.0, -4050.0, -3400.0, -2650.0, -1950.0, -1050.0, 1000.0, 1700.0, 2700.0, 3350.0, 4050.0, 5400.0]  ## Размытые стволы у самой камеры (BG/near_trees.gd)
 @export_group("Сложность")
 @export var difficulty_start: float = 0.7  ## Сила врагов в первые дни (1.0 — обычная)
 @export var difficulty_days: int = 2       ## Раз в сколько дней она растёт
@@ -41,6 +46,8 @@ extends Node2D
 @export var floor_y: float = 610.0        ## Y-координата пола для спавна скелетов
 @export var world_edge_x: float = 5600.0  ## Граница мира по X
 @export var edge_fade_start: float = 220.0 ## Дистанция начала затемнения
+@export var night_dark: float = 0.9        ## Насколько темно ночью
+@export var day_dark: float = 0.3          ## И днём
 
 @onready var light = $DirectionalLight2D
 @onready var day_text = $UI/Day
@@ -60,6 +67,11 @@ const SECOND_WAVE_AT := 0.45   # через какую долю ночи под�
 
 # Грибницы, чаща у домов и передний план расставлены в BG/decor.tscn (узел Decor)
 
+const GOLD_SCENE := preload("res://Collect/gold.tscn")
+const DIAMOND_SCENE := preload("res://Collect/diamond.tscn")
+const RED_SCENE := preload("res://Collect/red_diamond.tscn")
+const CHASE_END := 2200.0      # докуда Лукьян идёт за лавкой: на самом широком экране она скрывается у 1300
+const CHASE_STEP := 110.0      # через сколько точек лежат кучки монет на этом пути
 var skeleton_scene = preload("res://Mobs/skeleton.tscn")
 var king_scene = preload("res://Mobs/skeleton_king.tscn")
 var _defeated: bool = false
@@ -73,6 +85,8 @@ var _base_magnet_time: float
 var _base_slide_power: float
 var _base_lightning_damage: float
 var boss_state: int = Boss.SLEEPING
+var wave_share: float = 1.0       # утренние грибы (Building/morning_treat.gd): сколько скелетов ночью
+var health_share: float = 1.0     # и сколько здоровья у героя, 1 — как обычно
 var _lair_x: float              # где логово, даже если оно уже разрушено
 var king: SkeletonKing = null
 var horde: KingHorde = null     # войско, которое вырвалось из павшего Короля
@@ -99,6 +113,8 @@ var _wanderers: Timer
 var _edge_warning: EdgeWarning
 var _sky: ForestSky                # луна, солнце и лучи
 var _tutorial: Tutorial            # только в первый день новой игры
+var chasing: bool = false         # лавка ушла: Лукьян идёт за монетами до конца пути
+var _purse := {"gold": 0, "diamond": 0, "red": 0}  # сколько было в кошельке, когда лавка встала
 var cutscene: Cutscene = null     # идёт сюжетная сценка: сутки стоят, пауза и лавка недоступны
 var _hidden_ui: Array[CanvasLayer] = []
 var _fades: Array[Tween] = []     # меняют свет к утру или к ночи
@@ -109,6 +125,7 @@ func _init() -> void:
 # Выполняется раньше _ready детей: счётчик не должен переживать перезапуск сцены
 func _enter_tree() -> void:
 	Global.sceleton_count = 0
+	Gold.plenty = 1
 	Tuning.testing = Tuning.from_day > 0
 	if Tuning.testing:
 		start_day = Tuning.from_day
@@ -159,6 +176,8 @@ func _toggle_pause() -> void:
 	pause_menu.visible = get_tree().paused
 
 func _ready() -> void:
+	Vignette.add(self, vignette)
+	NearTrees.add(self, near_trees)
 	pause_menu.visible = false
 	pause_menu.resume_pressed.connect(_toggle_pause)
 	pause_menu.menu_pressed.connect(func():
@@ -194,7 +213,7 @@ func _ready() -> void:
 	var guide := Guide.new()
 	guide.game = self
 	$UI.add_child(guide)
-	if start_day == 1 and not $Manager.loading:
+	if show_tutorial and start_day == 1 and not $Manager.loading:
 		_tutorial = Tutorial.new()
 		_tutorial.game = self
 		$UI.add_child(_tutorial)
@@ -232,13 +251,17 @@ func _on_day_night_timeout() -> void:
 func is_night() -> bool:
 	return state == MORNING
 
+## Настоящая ночь, а не минута перед рассветом, с которой начинаются игра и загрузка
+func deep_night() -> bool:
+	return is_night() and _siege_night == current_day and not _siege_coming
+
 func morning_state():
-	_light_to(0.3, morning_time)
+	_light_to(day_dark, morning_time)
 	_tween_entity_lights(0.0, morning_time)
 	_sky.morning(morning_time)
 
 func evening_state():
-	_light_to(0.9, morning_time)
+	_light_to(night_dark, morning_time)
 	_tween_entity_lights(1.0, morning_time)
 	_sky.evening(morning_time)
 
@@ -266,13 +289,23 @@ func _process(delta: float) -> void:
 	_update_sound()
 	if cutscene:
 		return
+	if chasing:
+		_update_chase()
+		return
 	if state == NIGHT and not _siege_coming and timer.time_left <= _walk_time():
 		start_siege()  # вечер: выходят заранее, чтобы прийти к лавке с наступлением ночи
 	_update_story(delta)
 	_update_edge_fade()
 	_update_shop_zone()
 
+## Что ещё показать стрелками у края экрана: [узел, подпись]. У каждого уровня своё
+func landmarks() -> Array:
+	return []
+
 # Музыка идёт за событиями: день, осада, Король. Вечером и ночью поют сверчки
+var calm_music: String = "Музыка_день"
+var siege_music: String = "Музыка_ночная_осада"
+
 func _update_sound() -> void:
 	if cutscene:
 		Sounds.music("")
@@ -281,9 +314,9 @@ func _update_sound() -> void:
 	elif (is_instance_valid(king) and king.alive) or boss_state == Boss.LAST_STAND:
 		Sounds.music("Музыка_Король")
 	elif _siege_remaining > 0 and not _siege_coming:
-		Sounds.music("Музыка_ночная_осада")
+		Sounds.music(siege_music)
 	else:
-		Sounds.music("Музыка_день")
+		Sounds.music(calm_music)
 	Sounds.ambient("Ночной_лес" if _lights_alpha > 0.5 else "")
 
 func _update_edge_fade() -> void:
@@ -370,9 +403,71 @@ func _play_intro() -> void:
 	begin_cutscene(intro)
 
 func _play_farewell() -> void:
+	for money in _purse:
+		_purse[money] = $UI/HUD.balance(money)
 	var farewell := FarewellScene.new()
 	farewell.game = self
+	farewell.finished.connect(func():
+		end_cutscene()
+		begin_chase())
 	begin_cutscene(farewell)
+
+## Лавка скрылась за краем экрана. Сутки стоят, врагов нет, монеты лежат до конца пути — CHASE_END
+func begin_chase() -> void:
+	chasing = true
+	saving = false
+	_near_shop = false
+	player.near_shop = false
+	for t in [timer, timer_spavn, _wanderers]:
+		t.paused = true
+	Signals.shop.hide()
+	Signals.shop.process_mode = Node.PROCESS_MODE_DISABLED
+	$UI/HUD.hide_shop()
+	if is_instance_valid(_tutorial):
+		_tutorial.queue_free()
+	for patch: Node2D in _mycelia.values():  # туман рассеялся
+		patch.process_mode = Node.PROCESS_MODE_DISABLED
+		var tween := create_tween()
+		tween.tween_property(patch, "modulate:a", 0.0, 2.0)
+		tween.tween_callback(patch.queue_free)
+	_mycelia.clear()
+	for piece in get_tree().get_nodes_in_group("loot"):
+		if piece is Gold:
+			piece.timer_set.stop()  # обронённое лавкой не исчезает
+	var from: float = player.global_position.x + 350.0
+	lay_coins(from, CHASE_END - 150.0, CHASE_STEP)
+	for i in 3:  # два синих алмаза и последним красный
+		var gem: Diamond = (RED_SCENE if i == 2 else DIAMOND_SCENE).instantiate()
+		gem.lifetime = 100000.0
+		gem.position = Vector2(lerpf(from, CHASE_END - 150.0, [0.3, 0.6, 0.9][i]), Gib.GROUND - 30.0)
+		$Mobs.add_child(gem)
+
+## Кучки монет вдоль дороги. Сами они не исчезают
+func lay_coins(from: float, to: float, step: float = 230.0) -> void:
+	var x := from
+	while x < to:
+		for i in randi_range(1, 3):
+			_lay_coin(x + i * 34.0)
+		x += step * randf_range(0.8, 1.2)
+
+func _lay_coin(x: float) -> void:
+	var coin: Gold = GOLD_SCENE.instantiate()
+	coin.lifetime = 100000.0
+	coin.add_to_group("road_coins")
+	coin.position = Vector2(x, Gib.GROUND - 30.0)
+	$Mobs.add_child(coin)
+
+# В конце пути темнеет — и это уже дорога на следующий уровень. Собранное по пути герой уносит с собой
+func _update_chase() -> void:
+	if player.global_position.x > CHASE_END:
+		for money in _purse:
+			Global.road_loot[money] = $UI/HUD.balance(money) - _purse[money]
+		Saves.keep_start(level_number)
+		var leave := LeaveScene.new()
+		leave.game = self
+		begin_cutscene(leave)
+		return
+	edge_overlay.modulate.a = clampf(remap(world_edge_x + player.global_position.x, edge_fade_start, 0.0, 0.0, 1.0), 0.0, 1.0)
 
 ## Сценка идёт прямо в игре: сутки и волны стоят, интерфейс спрятан, герой идёт сам
 func begin_cutscene(scene: Cutscene) -> void:
@@ -401,7 +496,7 @@ func end_cutscene() -> void:
 
 ## Для сценок: наступает ночь (или день) за столько секунд
 func set_night(night: bool, time: float) -> void:
-	_light_to(0.9 if night else 0.3, time)
+	_light_to(night_dark if night else day_dark, time)
 	_tween_entity_lights(1.0 if night else 0.0, time)
 	if night:
 		_sky.evening(time)
@@ -422,6 +517,10 @@ func _plant_thickets() -> void:
 		for house in [$House/MonsterHouse, $House/MonsterHouse2]:
 			if house.royal and absf(house.position.x - thicket.position.x) < 1.0:
 				thicket.scale.x = -1.0  # у логова отражена, чтобы чащи не были одинаковыми
+
+## Своя цель вверху экрана вместо обычной; пусто — обычная (swamp.gd)
+func own_goal() -> String:
+	return "Лавка ушла, а монеты остались" if chasing else ""
 
 ## Места грибниц из BG/decor.tscn: [день, где по ширине]
 func mycelium_spots() -> Array:
@@ -500,7 +599,7 @@ func start_siege() -> void:
 	_siege_night = current_day
 	var growth := roundi((Levels.growth_day(_siege_night) - 1.0) * skeleton_wave_growth)
 	var count := mini(skeleton_wave_count + growth, skeleton_wave_max)
-	count = maxi(roundi(count * Global.difficulty * Balance.difficulty("wave")), 1)
+	count = maxi(roundi(count * Global.difficulty * Balance.difficulty("wave") * wave_share), 1)
 	_siege_to_spawn += count
 	_second_wave = floori(count / 2.0)
 	_siege_remaining += count
@@ -569,11 +668,18 @@ func _show_siege_text(text: String) -> void:
 # ─── Торговля ────────────────────────────────────────────────────────────────
 
 func _update_shop_zone() -> void:
-	var near: bool = abs(player.global_position.x - Signals.shop.global_position.x) <= trade_distance
+	var near: bool = abs(player.global_position.x - Signals.shop.global_position.x) <= trade_distance and shop_open()
 	if near and not _near_shop:
-		$UI/HUD.hint("[F] — торговать в лавке")
+		$UI/HUD.hint(shop_hint())
 	_near_shop = near
 	player.near_shop = near  # возле лавки герой лечится быстрее
+
+func shop_hint() -> String:
+	return "[F] — торговать в лавке"
+
+## На ходу лавка не торгует
+func shop_open() -> bool:
+	return true
 
 func open_trade() -> void:
 	if is_instance_valid(_tutorial):
@@ -589,7 +695,7 @@ func open_trade() -> void:
 func set_upgrades(levels: Dictionary) -> void:
 	upgrades.merge(levels, true)  # в старых сохранениях нет новых улучшений
 	player.sword_bonus = Balance.gain("sword", upgrades["sword"])
-	player.max_health = _base_hero_health + Balance.gain("vitality", upgrades["vitality"])
+	player.max_health = roundi((_base_hero_health + Balance.gain("vitality", upgrades["vitality"])) * health_share)
 	Signals.shop.max_value_health = _base_shop_health + shop_bonus + Balance.gain("walls", upgrades["walls"])
 	Signals.shop.visual.set_level(upgrades["walls"])  # крепче — значит наряднее
 	player.slide_power = minf(_base_slide_power + Balance.gain("slide", upgrades["slide"]), 1.0)
@@ -608,7 +714,7 @@ func _on_shop_destroyed() -> void:
 	Sounds.ui("Лавка_разрушена")
 	get_tree().paused = true
 	var screen := DefeatScreen.new()
-	screen.has_save = Saves.any()
+	screen.has_save = saving and Saves.any()
 	screen.days = int(day_nigth.text)
 	screen.killed = $UI/HUD.killed_count
 	screen.king_fallen = boss_state == Boss.LAST_STAND
@@ -650,9 +756,9 @@ func _give_moon_gift(house: Node2D) -> void:
 	shard.arrived.connect(func():
 		player.notify_laser()
 		if player.laser_unlocked:
-			_show_siege_text("Дар Лунного Шара:\nлазер [E] и молния [W]!"))
+			_show_siege_text("Дар Лунного Шара:\nлазер [E]!" if player.lightning_gift else "Дар Лунного Шара:\nлазер [E] и молния [W]!"))
 	add_child(shard)
-	shard.global_position = house.global_position + Vector2(-399, 80)  # сердце в дереве
+	shard.global_position = house.global_position + house.heart_at  # сердце в дереве
 
 func _spawn_king(x: float, saved_health: int = 0) -> void:
 	king = king_scene.instantiate()
@@ -715,6 +821,8 @@ func _release_horde(x: float, skeletons: int = -1, spiders: int = -1) -> void:
 
 func _on_horde_finished() -> void:
 	boss_state = Boss.DEFEATED
+	Global.road_loot = {}
+	Saves.keep_start(level_number)   # пройден: дальше можно начать со следующего
 	_show_siege_text("Войско Короля разбито!\nЛавка выстояла")
 	await get_tree().create_timer(4.0, false).timeout
 	if show_story and player.alive:
@@ -725,6 +833,13 @@ func _on_horde_finished() -> void:
 					_play_farewell.call_deferred()
 				else:
 					$UI/HUD.hint("В лавке открылся обмен: кости на золото и красные алмазы ⚖"))
+
+## Что ещё запомнить про этот уровень и как вернуть: у болота своё (swamp.gd)
+func save_own(_cfg: ConfigFile) -> void:
+	pass
+
+func load_own(_cfg: ConfigFile) -> void:
+	pass
 
 # Вызывается из manager.gd при загрузке сохранения
 func restore_boss(new_state: int, saved_health: int, x: float, horde_left := Vector2i(-1, -1)) -> void:

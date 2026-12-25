@@ -1,18 +1,21 @@
 class_name FarewellScene
 extends Cutscene
-## Финал «Проводить лавку»: рассвет, лавка встаёт на курьи ножки и уходит в лес,
-## роняя монеты, а Лукьян остаётся один. Потом «Конец» и главное меню. Тексты — Story.FAREWELL_SCENE.
+## Финал «Проводить лавку»: рассвет, лавка встаёт на курьи ножки и уходит вправо, роняя монеты.
+## Лукьян стоит, пока она не скроется за краем экрана, потом игрок сам идёт по следу: game.begin_chase().
+## Тексты — Story.FAREWELL_SCENE и Story.WOW.
 
-const MENU := "res://UI/MainMenu/main.tscn"
 const HERO_GAP := 260.0        # где герой стоит слева от лавки
-const PACE := 90.0             # как быстро уходит лавка
-const COIN_EVERY := Vector2(0.5, 1.3)  # раз в сколько секунд роняет монету
+const PACE := Vector2(80.0, 210.0)     # как быстро лавка идёт сначала и когда разойдётся
+const SPEED_UP := 45.0         # на сколько прибавляет за секунду
+const COIN_EVERY := Vector2(0.4, 0.8)  # раз в сколько секунд роняет монету
 const BOB := 10.0              # на сколько лавка качается на ходу
+const HALF := 260.0            # полширины лавки с крышей: столько ей пройти за край, чтобы скрыться
 
 var game: Node2D
 var _hero: CharacterBody2D
 var _shop: Node2D
 var _walking: bool = false
+var _pace: float = PACE.x
 var _time: float = 0.0
 var _coin_left: float = 1.0
 
@@ -39,41 +42,45 @@ func _play() -> void:
 		say(text[1])
 		Sounds.play("Лавка_скрип", _shop.global_position, 0.05)
 		if await hold(3.5):
-			# 3. Лавка встаёт на курьи ножки
-			say(text[2])
-			await _shop.stand_up()
-			if await hold(3.0):
-				# 4. И уходит, роняя монеты
-				_go()
-				say(text[3])
-				if await hold(4.5):
-					_hero.puppet_walk = 1.0  # пару шагов вдогонку
-					await hold(1.4)
-					_hero.puppet_walk = 0.0
-					# 5. Гриб подмигнул
-					if await hold(1.5):
-						say(text[4])
-						await hold(5.0)
-	skipped = false  # «Конец» показываем и после Esc
-	await fade(1.0, 1.0)
-	clear_caption()
-	_hint.hide()
-	var title := Wood.text(_black, Story.THE_END, 72, Wood.GOLD)
-	title.add_theme_font_override("font", Wood.TITLE_FONT)
-	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title.modulate.a = 0.0
-	var tween := create_tween()
-	tween.tween_property(title, "modulate:a", 1.0, 1.0)
-	tween.tween_interval(2.5)
-	await tween.finished
-	get_tree().paused = false
-	get_tree().change_scene_to_file(MENU)
+			# 3. Лавка трогается с места — и сразу лицо Лукьяна крупно: встаёт на курьи ножки она у него в глазах. Ого!
+			_shop.stand_up()
+			if await hold(0.35):
+				await _close_up()
+			# 4. И вот она вся. Долго не стоит (просил автор): шагает, пока строка ещё печатается
+			if not skipped:
+				say(text[2])
+				await hold(0.7)
+	if not skipped:
+		# 5. И уходит, роняя монеты. Герой ждёт, пока она не скроется
+		_go()
+		await hold(1.9)
+		if not skipped:
+			say(text[3])
+		while not _gone() and not skipped:
+			await get_tree().process_frame
+		await hold(0.6)
+	_walking = false
+	close()
 
-# В кадре только герой и лавка: мобы, монеты и дома замирают и прячутся
+# Крупный план закрывает собой лес, но лежит под чёрными полосами
+func _close_up() -> void:
+	var shot := WowShot.new()
+	shot.level = _shop.visual.level
+	add_child(shot)
+	move_child(shot, 0)
+	await shot.play(self)
+	shot.queue_free()
+
+# На любом экране: крыша ушла за правый край
+func _gone() -> bool:
+	var left := _shop.global_position.x - HALF
+	return (_shop.get_viewport().get_canvas_transform() * Vector2(left, 0.0)).x > _shop.get_viewport_rect().size.x
+
+# В кадре только герой и лавка: мобы и дома замирают и прячутся. Добыча на земле остаётся
 func _clear_stage() -> void:
 	for node in game.get_node("Mobs").get_children():
+		if node.is_in_group("loot"):
+			continue
 		if node is CanvasItem:
 			node.visible = false
 		node.process_mode = Node.PROCESS_MODE_DISABLED
@@ -95,7 +102,8 @@ func _process(delta: float) -> void:
 	if not _walking:
 		return
 	_time += delta
-	_shop.global_position.x += PACE * delta
+	_pace = move_toward(_pace, PACE.y, SPEED_UP * delta)
+	_shop.global_position.x += _pace * delta
 	_shop.legs.lift = ChickenLegs.STAND + sin(_time * TAU / (ChickenLegs.STEP_TIME * 2.0)) * BOB
 	_coin_left -= delta
 	if _coin_left <= 0.0:

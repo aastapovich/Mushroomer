@@ -299,7 +299,7 @@ func death() -> void:
 	await animation_player.animation_finished
 	animation_player.play("smoke")
 	await animation_player.animation_finished
-	Gold.spawn(get_parent(), global_position, gold_coin_count)
+	Gold.spawn(get_parent(), global_position, gold_coin_count * Gold.plenty)
 	Heart.try_drop(get_parent(), global_position, heart_chance)
 	Heart.try_drop_magnet(get_parent(), global_position, magnet_chance)
 	Signals.skeleton_killed.emit()

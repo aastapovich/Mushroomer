@@ -2,7 +2,7 @@
 #   python3 -m pip install skia-python  &&  python3 tools/story/izba_generator.py
 # 1 единица = 1 пиксель игры, рисуется вдвое крупнее. Кадр 1280×720, сверху и снизу по 86 закроют чёрные полосы.
 # Свет окна и печи запечён в части. Места частей печатаются в конце: они продублированы в UI/Story/izba.gd
-# Краски, кисти, шляпа, палка и корзина берутся из генератора героя: это те же самые вещи.
+# Краски, кисти, палка и корзина берутся из генератора героя: это те же самые вещи.
 import skia, math, random, os
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.join(HERE,'..','..'); BAR=86
 OUT=os.path.join(ROOT,'Assets','Story','Izba'); os.makedirs(OUT,exist_ok=True)
@@ -13,8 +13,7 @@ def thing(mark):        # вещь героя крупно: кусок его г
     exec(HERO.split('# ── '+mark)[1].split('# ── ')[0].split('# свет вокруг')[0]
          .split('\n',1)[1].replace(EMPTY,'k.O(C(0x3a2412),-7.4,7.6,0,5.6,7.4,7.6,0,9.4,ink=1.4)'),hero)
 EMPTY=next(l for l in HERO.split('\n') if l.startswith('cap(-3.6'))      # грибы в корзине: он за ними ещё не ходил
-thing('палка-ковырялка'); thing('корзина'); hero['h']=hero['Part']('hat',24,28,12,17)
-exec('\n'.join(HERO[HERO.index('q=h.O(FELT,-5.2'):HERO.index('# красный шнурок')].split('\n')),hero)
+thing('палка-ковырялка'); thing('корзина')
 image=lambda name: hero[name].s.makeImageSnapshot()
 Base=hero['Part']; C=hero['C']; hero['K']=2
 for n in 'INK LINEN LINEN_D LINEN_L RED RED_D SKIN SKIN_D NOSE HAIR HAIR_D HAIR_L'.split(): globals()[n]=hero[n]
@@ -130,10 +129,54 @@ def window(a):
         [a.L(LINEN_D,3,x+s*o,180,x+s*(o*.62),310) for o in(18,38,58)]; a.L(RED,6,x+s*90,190,x+s*76,232,x+s*46,286,x+s*24,326); a.end()
     a.L(INK,13,922,176,1178,176); a.L(C(0x7a4c2a),7,922,176,1178,176); [a.D(INK,x,176,10,10) or a.D(C(0xa87345),x,176,6.4,6.4) for x in(920,1180)]; a.c.restore()
 
-# ── вещи: шляпа на гвозде, палка в углу, корзина на лавке ──
+# ── часы с кукушкой: висят между печью и Лукьяном. Который час — номер уровня, стрелки отдельно ──
+DIAL=(466,230)
+def leaf(a,x,y,turn,k=1): a.at(x,y,k,turn); q=a.O(C(0x6f8a3e),0,0,9,-9,22,-9,32,0,22,8,9,8,ink=4); a.L(C(0x4b6129),2.2,4,0,26,0); a.c.restore()
+def clock(a):
+    x,y=DIAL; wood,dark,hi=C(0x8a4f2a),C(0x5b3019),C(0xc07f48)
+    a.glow(0x000000,150,x+6,y+4,92,120,add=False)
+    # цепочки с шишками-гирями; маятник качает игра
+    for dx,end in((-27,338),(27,366)):
+        a.L(INK,5,x+dx,270,x+dx,end); [a.D(C(0xc9a24a),x+dx,t,1.9,2.6) for t in range(274,end,7)]
+        q=a.O(C(0x7a5230),x+dx-8,end,x+dx+8,end,x+dx+11,end+14,x+dx+6,end+32,x+dx,end+38,x+dx-6,end+32,x+dx-11,end+14,ink=5); a.clip(q)
+        [a.L(C(0x4a2e18),2.4,x+dx-13,end+t,x+dx,end+t+7,x+dx+13,end+t) for t in(4,12,20,28)]; a.L(C(0xb98352),2.4,x+dx-6,end+6,x+dx-6,end+22); a.end()
+    # домик
+    q=a.path((x-47,150,x+47,150,x+47,284,x-47,284),True,False); a.c.drawPath(q,a.p(INK,13)); a.c.drawPath(q,a.p(wood)); a.clip(q)
+    a.rect(dark,x+33,140,x+50,280); [a.L(dark,2,x+o,150,x+o,280) for o in(-30,-12,8,24)]; a.L(hi,4,x-43,166,x-43,272); a.end()
+    a.G(wood,x-50,162,x,112,x+50,162)
+    a.slab(dark,x-56,279,x+56,292,5,5.5); a.L(hi,3,x-51,283,x+51,283)
+    # крыша с коньком
+    for s in(-1,1): a.L(INK,27,x+s*2,108,x+s*64,168)
+    for s in(-1,1): a.L(C(0x6d3c20) if s>0 else C(0x9c5f34),17,x+s*2,108,x+s*64,168)
+    a.L(hi,3.6,x-4,103,x-62,160); [a.L(dark,2.4,x+s*t,106+t*.97-7,x+s*t+s*-7,106+t*.97+5) for s in(-1,1) for t in(16,30,44,58)]
+    # окошко кукушки; дверцы и её саму двигает игра
+    q=a.O(C(0x1c0d07),x-14,178,x-14,152,x-9,141,x,137,x+9,141,x+14,152,x+14,178,ink=5)
+    # листья по бокам
+    leaf(a,x-44,182,152); leaf(a,x-46,262,205,.9); leaf(a,x+44,182,28); leaf(a,x+46,262,-25,.9)
+    # циферблат
+    a.D(INK,x,y,49,49); a.D(C(0xb8772f),x,y,45,45); a.D(C(0xf5e9cc),x,y,40.5,40.5); a.D(C(0xfff8e4),x-2,y-2,35,35)
+    f=skia.Font(FONT,15); f.setEdging(skia.Font.Edging.kAntiAlias); f.setEmbolden(True)
+    for n in range(1,13): t=n*math.tau/12; w=f.measureText(str(n)); a.c.drawString(str(n),x+math.sin(t)*32.5-w/2,y-math.cos(t)*32.5+5,f,a.p(C(0x2a1810)))
+def pendulum(a): x=DIAL[0]; a.L(INK,8,x,298,x,330); a.L(C(0xc9a24a),3.4,x,299.5,x,330); a.D(INK,x,338,16.5,16.5); a.D(C(0xd9a93a),x,338,12.5,12.5); a.D(C(0xf6d676),x-3,335,6,5)
+def doors_open(a):
+    x=DIAL[0]; dark=C(0x5b3019)
+    for s in(-1,1): a.O(C(0xa8683a),x+s*15,146,x+s*28,152,x+s*28,180,x+s*15,177,ink=4); a.L(dark,2,x+s*21,154,x+s*21,174)
+def doors_shut(a):
+    x=DIAL[0]; dark=C(0x5b3019); q=a.O(C(0xa8683a),x-14,178,x-14,152,x-9,141,x,137,x+9,141,x+14,152,x+14,178,ink=5); a.L(INK,2.6,x,140,x,177); [a.L(dark,2,x+s*7.5,152,x+s*7.5,172) for s in(-1,1)]; [a.D(C(0xe0b04a),x+s*3.4,161,1.7,1.7) for s in(-1,1)]
+def cuckoo(a):
+    x=DIAL[0]
+    q=a.O(C(0x8797a6),x-12,150,x-6,142,x+4,142,x+11,150,x+13,164,x+8,176,x-7,176,x-12,164,ink=5); a.clip(q); a.F(C(0xe8e4d6),x-14,160,x+4,162,x+4,182,x-14,182); [a.L(C(0x5e6b78),2,x-12,t,x+3,t+1) for t in(166,171)]; a.F(C(0x5e6b78),x+5,156,x+18,160,x+14,180,x+4,174); a.end()
+    a.G(INK,x-9,149,x-29,156,x-9,162); a.G(C(0xf0a63a),x-11,152,x-23,156,x-11,159); a.D(INK,x-3,151,3.4,3.6); a.D(C(0xffffff),x-4,150,1.2,1.2)
+# стрелки глядят вверх, поворачивает их игра
+def hand_minute(a): a.L(INK,3.6,0,5,0,-23)
+def hand_hour(a):       # часовая красная: по ней виден номер уровня
+    for col,w in((INK,4.6),(C(0xd2382c),0)): q=a.path((-1.9,3,-1.7,-8,-5.4,-9,0,-20,5.4,-9,1.7,-8,1.9,3),True,False); a.c.drawPath(q,a.p(col,w) if w else a.p(col))
+    a.D(INK,0,0,5.6,5.6); a.D(C(0xd9a93a),0,0,3,3)
+def hands(a,hour): a.at(*DIAL); hand_minute(a); a.c.restore(); a.at(*DIAL,1,hour*30); hand_hour(a); a.c.restore()
+
+# ── вещи: часы, палка в углу, корзина на лавке ──
 def things(a):
-    a.glow(0x000000,120,466,262,70,58,add=False)
-    a.put(image('h'),464,268,.8,12,17-9.4,-9); a.D(INK,460,245,6,6); a.D(C(0xa9a9ae),460,245,3.4,3.4); a.D(C(0xe6e6ea),459,244,1.3,1.3)
+    clock(a)
     # лавка вдоль стены
     a.L(INK,30,930,566,1156,566); a.L(C(0x7d5130),21,930,566,1156,566); a.L(C(0xab7647),5,930,559,1156,559)
     for x in(966,1122): a.L(INK,30,x,584,x,700); a.L(C(0x5f3b22),20,x,584,x,700)
@@ -265,7 +308,7 @@ def light(a):           # утро из окна, отсветы печи, те�
     a.c.drawRect(skia.Rect.MakeLTRB(-700,-80,1980,800),skia.Paint(Shader=skia.GradientShader.MakeRadial((640,360),800,[C(0x120805,0),C(0x120805,30),C(0x120805,190)],[0,.55,1])))
 
 def still():
-    a=Art(7); walls(a); beamtop(a); window(a); stove(a); things(a)
+    a=Art(7); walls(a); beamtop(a); window(a); stove(a); things(a); pendulum(a); doors_open(a); cuckoo(a); hands(a,1)
     x,y=634,292; a.glow(0x000000,120,x-10,y+70,215,230,add=False)
     a.at(x,y); body(a); face(a); a.c.restore()
     table(a); a.glow(0x000000,110,x,540,230,20,add=False)
@@ -292,14 +335,12 @@ def room():             # всё неподвижное, шире и выше к
     a.s.makeImageSnapshot().save(os.path.join(OUT,'room.png'),skia.kPNG)
 
 def parts():
+    # самого Лукьяна, руки и кружку рисует izba_alive.py parts, здесь — только комната
     room(); me=(634,292)
     for i,(col,k) in enumerate(FLAME): part('flame_%d'%i,lambda a: tongue(a,196,112,26,col,k))
-    part('body',body,me); part('head',head,me); part('whites',whites,me); part('rims',rims,me); part('blink',blink,me); part('smile',smile,me); part('grin',grin,me); part('moustache',moustache,me); part('nose',nose,me)
-    for i in(0,1): part('pupil_%d'%i,lambda a: pupil(a,i),me,lit=False); part('brow_%d'%i,lambda a: brow(a,i),me)
+    for n,f in(('pendulum',pendulum),('doors_open',doors_open),('doors_shut',doors_shut),('cuckoo',cuckoo)): part(n,f)
+    part('hand_minute',hand_minute,DIAL); part('hand_hour',hand_hour,DIAL)
     part('table',lambda a: (table(a),a.glow(0x000000,110,634,540,230,20,add=False),jug(a,884,548)))
-    part('mug',lambda a: (a.at(686,552),a.c.scale(-1,1),mug(a,0,0),a.c.restore()))
-    part('arm_rest',lambda a: arm(a,(-116,152),(-172,226),(-88,240),palm),me); part('arm_mug',lambda a: arm(a,(116,152),(174,226),(106,232),grip),me)
-    for n,f in(('upper',wipe_upper),('elbow',wipe_elbow),('joint',wipe_joint),('fore',wipe_fore),('hand',wipe_hand)): part('wipe_'+n,f,lit=False,frame=(-60,-60,260,60))
     part('cloud',lambda a: cloud(a,890,172,316,100),lit=False); part('bubble',lambda a: cloud(a,400,300,0,0,(),((400,300,10),)),lit=False)
     print('const SPOTS := {'+', '.join('"%s": Vector2(%d, %d)'%(n,*v) for n,v in SPOTS.items())+'}')
 

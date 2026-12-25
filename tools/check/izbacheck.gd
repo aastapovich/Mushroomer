@@ -2,7 +2,7 @@ extends Node
 # Заставка «Изба»: -- out=папка name=имя lang=ru|en [esc=секунда] [space] [every=шаг]
 # Снимает главные мгновения; esc — пропуск посреди сценки, space — пробел каждые 0,35 с, every — снимок через равное время
 
-const MARKS := [0.9, 3.6, 8.6, 9.0, 10.5, 11.0, 14.6, 17.6]  # секунды от начала: мысль, вдох, рукав, решился, палка
+const MARKS := [2.0, 5.0, 9.2, 10.6, 11.3, 12.1, 12.7, 13.5, 15.0, 15.8, 16.4, 18.6, 22.4, 25.3]  # секунды от начала: часы, мысль, муха, нос, злится, надулся, дует, доволен, опять, смирился, шмыгнул, рукав, решился, палка
 var opt := {}
 var bad := 0
 
@@ -38,7 +38,7 @@ func _go() -> void:
 		var home: bool = scene.get_children().any(func(c): return c is Izba)
 		if not home and home_end == 0.0 and t > 0.5: home_end = t
 		if not marks.is_empty() and t >= marks[0]:
-			await RenderingServer.frame_post_draw
+			RenderingServer.force_draw()  # окно могут закрыть другие окна: сам кадр тогда не рисуется
 			tree.root.get_texture().get_image().save_png("%s/%s_%04.1f.png" % [opt.out, opt.name, marks.pop_front()])
 		if opt.has("esc") and t >= float(opt.esc): _key("ui_cancel")
 		if opt.has("space") and t - press > 0.35:

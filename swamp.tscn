@@ -1,0 +1,50 @@
+[gd_scene format=3 uid="uid://bs6e21ispl5al"]
+
+[ext_resource type="PackedScene" uid="uid://cay3bqi0fdtqj" path="res://game.tscn" id="game"]
+[ext_resource type="Script" uid="uid://dmdarw6efrmry" path="res://swamp.gd" id="script"]
+
+[node name="Swamp" unique_id=646784455 instance=ExtResource("game")]
+script = ExtResource("script")
+border = 330.0
+hero_from = -2600.0
+coins_step = 230.0
+coins_to = 3400.0
+shop_mushroom = -690.0
+house_mushroom = -4000.0
+watchers = Array[float]([900.0, 1700.0, 2600.0, 3500.0, 4500.0])
+morning_time = 40.0
+lair_day = 3
+shuffle_houses = false
+lair_health = 2500
+level_number = 2
+near_trees = Array[float]([-5400.0, -4000.0, -3450.0, -2950.0, -2150.0, -1650.0, -950.0, 1650.0, 3700.0])
+show_story = false
+start_day = 3
+vignette = 0.85
+show_tutorial = false
+night_dark = 0.5
+day_dark = 0.2
+
+[node name="CloudsFar" parent="BG" parent_id_path=PackedInt32Array(816353588) index="2" unique_id=1381788517]
+modulate = Color(0.55, 0.68, 0.7, 0.85)
+
+[node name="CloudsNear" parent="BG" parent_id_path=PackedInt32Array(816353588) index="3" unique_id=1186438862]
+modulate = Color(0.48, 0.6, 0.63, 0.9)
+
+[node name="DirectionalLight2D" parent="." index="10" unique_id=1836782562]
+energy = 0.5
+
+[editable path="BG"]
+[editable path="House/MonsterHouse2"]
+[editable path="House/Shop"]
+[editable path="Mobs/Mushroom1"]
+[editable path="Mobs/Mushroom1/AtackDirection/DamageBox"]
+[editable path="Mobs/Mushroom2"]
+[editable path="Mobs/Mushroom2/AtackDirection/DamageBox"]
+[editable path="Mobs/Skeleton_r"]
+[editable path="Mobs/Skeleton_r/AtackDirection/DamageBox"]
+[editable path="Mobs/Skeleton_l"]
+[editable path="Mobs/Skeleton_l/AtackDirection/DamageBox"]
+[editable path="Player/Player"]
+[editable path="Player/Player/AtackDirection/DamageBox"]
+[editable path="UI/PauseMenu"]

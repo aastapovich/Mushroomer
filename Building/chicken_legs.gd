@@ -17,6 +17,10 @@ const STAND := 200.0           # на такую высоту лавка вст�
 const STRIDE := 120.0          # длина шага
 const STEP_TIME := 0.34
 const STEP_UP := 46.0          # как высоко поднимается лапа
+const KICK_TIME := 0.75        # пинок: отвела, ударила, поставила
+const KICK_HIT := 0.42         # в какой его доле удар
+const KICK_FAR := 205.0        # докуда достаёт лапа от середины лавки
+const KICK_UP := 62.0
 
 var lift: float = 0.0:
 	set(value):
@@ -35,8 +39,11 @@ var _from: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 var _to: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 var _bones := []               # [бедро, цевка, лапа] для каждой ножки
 var _time: float = 0.0
+var _kick: float = -1.0        # сколько идёт пинок, -1 — не пинает
+var _kick_leg: int = 0
 
 signal stomped(at: Vector2)    # лапа встала на землю
+signal kicked(side: float, at: Vector2)   # лапа долетела до врага
 
 func _ready() -> void:
 	_visual = get_parent()
@@ -59,6 +66,7 @@ func _ready() -> void:
 
 ## Лапы — прямо под креплением ножек
 func plant() -> void:
+	_kick = -1.0
 	for i in HIPS.size():
 		_feet[i] = _ground(HIPS[i] + 18.0 * facing)
 		_steps[i] = -1.0
@@ -75,6 +83,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	if walking:
 		_walk(delta)
+	elif _kick >= 0.0:
+		_swing(delta)
 	for i in HIPS.size():
 		_pose(i)
 
@@ -97,6 +107,33 @@ func _walk(delta: float) -> void:
 			_steps[i] = 0.0
 			_from[i] = _feet[i]
 			_to[i] = _ground(HIPS[i] + STRIDE * 0.55 * facing)
+
+## Пинок в эту сторону ближней ножкой
+func kick(side: float) -> void:
+	plant()
+	facing = side
+	_kick_leg = 0 if side < 0.0 else 1
+	_kick = 0.0
+
+func _swing(delta: float) -> void:
+	var before := _kick
+	_kick += delta / KICK_TIME
+	var rest := _ground(HIPS[_kick_leg] + 18.0 * facing)
+	var back := rest + Vector2(-34.0 * facing, -40.0)
+	var middle := _ground(0.0)
+	var hit := middle + Vector2(KICK_FAR * facing, -KICK_UP)
+	if _kick < KICK_HIT * 0.7:
+		_feet[_kick_leg] = rest.lerp(back, smoothstep(0.0, KICK_HIT * 0.6, _kick))
+	elif _kick < KICK_HIT:
+		_feet[_kick_leg] = back.lerp(hit, (_kick / KICK_HIT - 0.7) / 0.3)
+	else:
+		_feet[_kick_leg] = hit.lerp(rest, smoothstep(0.62, 1.0, _kick))
+	if before < KICK_HIT and _kick >= KICK_HIT:
+		kicked.emit(facing, hit)
+	if _kick >= 1.0:
+		_feet[_kick_leg] = rest
+		_kick = -1.0
+		stomped.emit(rest)
 
 # Две косточки до лапы: колено (на самом деле пятка) смотрит назад, как у курицы
 func _pose(i: int) -> void:
@@ -121,6 +158,8 @@ func _pose(i: int) -> void:
 	var toes := 0.0
 	if _steps[i] >= 0.0:
 		toes = -0.35 * sin(_steps[i] * PI)  # в шаге пальцы задираются
+	if _kick >= 0.0 and i == _kick_leg:
+		toes = -0.75 * sin(_kick * PI)
 	toes += wiggle * 0.12 * sin(_time * 22.0 + i * 2.0)
 	bones[2].rotation = toes * facing
 	bones[2].offset.x = -PIVOTS["foot"].x / PX if facing > 0.0 else -(bones[2].texture.get_width() - PIVOTS["foot"].x / PX)

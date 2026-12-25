@@ -55,29 +55,9 @@ func _dress_up() -> void:
 	$CanvasLayer.add_child(sign)
 	$CanvasLayer.move_child(sign, 0)
 
-# Только внешний вид: без своих скриптов фигура стоит и дышит
 func _add_figure(parent: Node, scene: PackedScene, x: float, side: float) -> void:
-	var figure := scene.instantiate()
-	figure.set_script(null)
-	for extra in figure.find_children("*", "", true, false):
-		if not is_instance_valid(extra):
-			continue  # ушёл вместе с родителем
-		if extra.name == "Mob_health":
-			extra.free()
-		elif extra is Area2D:
-			extra.monitoring = false
-			extra.monitorable = false
-		elif extra is Camera2D:
-			extra.enabled = false
-		elif extra is Light2D or extra is LightOccluder2D:
-			extra.hide()  # их двигает скрипт гриба: спрятать можно, убрать нельзя
-	figure.process_mode = Node.PROCESS_MODE_ALWAYS
-	parent.add_child(figure)
+	var figure := MenuFigure.add(parent, scene, ZOOM, side)
 	figure.position = Vector2(x, GROUND + 12.0 - 26.0 * ZOOM)
-	figure.scale = Vector2(side, 1.0) * ZOOM
-	figure.modulate = Color.WHITE
-	figure.get_node("AnimatedSprite2D").modulate = Color.WHITE
-	figure.get_node("AnimationPlayer").play("Idle")
 	_figures.append(figure)
 
 # Расставить героя и гриб по сторонам от плашки
@@ -103,11 +83,6 @@ func _on_about_pressed() -> void:
 func _on_quit_pressed() -> void:
 	get_tree().quit()
 
+# «Игра» → сложность → первый уровень. На остальные — только пройдя его или из «Загрузить»
 func _on_start_pressed() -> void:
-	LevelScreen.open(self, $CanvasLayer, $CanvasLayer/Start).chosen.connect(_start)
-
-func _start() -> void:
-	Global.intro_seen = false
-	Global.learned.clear()
-	Tuning.from_day = 0
-	get_tree().change_scene_to_file("res://game.tscn")
+	LevelScreen.open(self, $CanvasLayer, $CanvasLayer/Start).chosen.connect(func(): Places.start(get_tree(), 0))

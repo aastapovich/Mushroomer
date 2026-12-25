@@ -20,6 +20,10 @@ const SOURCES := {
 	"house": "res://Building/monster_hous.gd",
 	"bomb": "res://Building/monstr_bullet.gd",
 	"spider": "res://Mobs/spider.gd",
+	"lame": "res://Mobs/limping_king.gd",
+	"yaga": "res://Mobs/yaga.gd",
+	"kikimora": "res://Mobs/kikimora.gd",
+	"crow": "res://Mobs/crow.gd",
 	"game": "res://game.gd",
 	"fx": "res://Juice/ground_fx.gd",
 }
@@ -110,12 +114,40 @@ const LIMITS := {
 	"skeleton.magnet_chance": [1, 10],
 	"mushroom.heart_chance": [5, 30],
 	"mushroom.magnet_chance": [5, 30],
+	# Болото
+	"lame.king_health": [500, 2000],
+	"lame.walk_speed": [30, 80],
+	"lame.damage": [10, 60],
+	"yaga.full_health": [500, 2000],
+	"yaga.broom_hit": [8, 60],
+	"yaga.burn": [8, 50],
+	"yaga.whistle_breath": [30, 200],
+	"yaga.soup": [50, 400],
+	"kikimora.claws": [5, 35],
+	"kikimora.pinch": [2, 20],
+	"kikimora.pocket": [2, 15],
+	"crow.peck": [3, 25],
+	"balance.HATLESS_DAMAGE": [100, 200],
+	"balance.MUSHROOM_STICK": [105, 250],
+	"balance.MUSHROOM_HEALTH": [40, 100],
+	"balance.MUSHROOM_LIGHTNING": [20, 100],
+	"balance.MUSHROOM_PACE": [60, 100],
+	"balance.MUSHROOM_GOLD": [2, 5],
+	"balance.MUSHROOM_WAVE": [100, 250],
+	"balance.HUT_KICK": [5, 50],
+	"balance.SWAMP_SKELETON_GOLD": [0, 5],
+	"balance.SWAMP_SKELETON_BONES": [0, 10],
+	"balance.SWAMP_MUSHROOM_GOLD": [0, 12],
+	"balance.SWAMP_MUSHROOM_DIAMONDS": [0, 4],
+	"balance.SWAMP_KIKIMORA_GOLD": [0, 6],
+	"balance.CROW_GOLD": [0, 12],
 }
 # Здесь не одно число, а несколько через запятую. Пределы, если их нет в LIMITS, считаются сами
 const LISTS := ["balance.SIEGES_FOR_LEVEL", "balance.DIFFICULTY.enemies", "balance.DIFFICULTY.skeleton_damage",
 	"balance.DIFFICULTY.king_damage", "balance.DIFFICULTY.boss", "balance.DIFFICULTY.mushroom_growth",
 	"balance.DIFFICULTY.wave", "balance.DIFFICULTY.price"]
-const PERCENT := ["fx.brightness", "hero.lightning_damage", "mushroom.touch_damage", "bomb.bomb_damage", "hero.slide_power", "up.reach.step", "up.slide.step", "up.lightning.step",
+const PERCENT := ["balance.HATLESS_DAMAGE", "balance.MUSHROOM_STICK", "balance.MUSHROOM_HEALTH", "balance.MUSHROOM_LIGHTNING", "balance.MUSHROOM_PACE", "balance.MUSHROOM_WAVE",
+	"fx.brightness", "hero.lightning_damage", "mushroom.touch_damage", "bomb.bomb_damage", "hero.slide_power", "up.reach.step", "up.slide.step", "up.lightning.step",
 	"skeleton.heart_chance", "skeleton.magnet_chance", "mushroom.heart_chance", "mushroom.magnet_chance",
 	"balance.DIFFICULTY.enemies", "balance.DIFFICULTY.skeleton_damage", "balance.DIFFICULTY.king_damage",
 	"balance.DIFFICULTY.boss", "balance.DIFFICULTY.wave", "balance.DIFFICULTY.price"]
@@ -221,6 +253,34 @@ const PAGES := {
 		["Король: алмазов", "king.diamond_reward"],
 		["Осада: красных алмазов", "balance.SIEGE_RED"],
 	]],
+	"Болото": ["Второй уровень. Меняется у тех, кто появится позже. Проценты: 100 % — как обычно", [
+		["Хромой Король: здоровье", "lame.king_health"],
+		["Хромой Король: скорость", "lame.walk_speed"],
+		["Хромой Король: урон бадиком", "lame.damage"],
+		["Баба-яга: здоровье", "yaga.full_health"],
+		["Баба-яга: урон помелом", "yaga.broom_hit"],
+		["Баба-яга: ожог от склянки", "yaga.burn"],
+		["Свист Яги обрывает урон в", "yaga.whistle_breath"],
+		["Избушка лечит Ягу на", "yaga.soup"],
+		["Кикимора: урон когтей", "kikimora.claws"],
+		["Кикимора: щиплет за ноги", "kikimora.pinch"],
+		["Кикимора: крадёт из кармана, монет", "kikimora.pocket"],
+		["Ворона: клюёт, если шляпы нет", "crow.peck"],
+		["Без шляпы удары больнее", "balance.HATLESS_DAMAGE"],
+		["Красный гриб: удар палкой", "balance.MUSHROOM_STICK"],
+		["Красный гриб: здоровье", "balance.MUSHROOM_HEALTH"],
+		["Синий гриб: отдых между молниями", "balance.MUSHROOM_LIGHTNING"],
+		["Синий гриб: скорость", "balance.MUSHROOM_PACE"],
+		["Золотой гриб: монет больше в, раз", "balance.MUSHROOM_GOLD"],
+		["Золотой гриб: скелетов ночью", "balance.MUSHROOM_WAVE"],
+		["Сытая избушка: урон пинка", "balance.HUT_KICK"],
+		["Скелет: монет сверх обычного", "balance.SWAMP_SKELETON_GOLD"],
+		["Скелет: костей сверх обычного", "balance.SWAMP_SKELETON_BONES"],
+		["Гриб: монет сверх обычного", "balance.SWAMP_MUSHROOM_GOLD"],
+		["Гриб: алмазов сверх обычного", "balance.SWAMP_MUSHROOM_DIAMONDS"],
+		["Кикимора: своих монет за удар", "balance.SWAMP_KIKIMORA_GOLD"],
+		["Ворона: монет", "balance.CROW_GOLD"],
+	]],
 }
 const NOTES := {
 	"sound.Палка_взмах_1": "Первый удар серии",
@@ -241,6 +301,13 @@ const NOTES := {
 	"sound.Муха": "Заставка «Изба»",
 	"sound.Шмыг_носом": "Заставка «Изба»",
 	"sound.Рукав": "Заставка «Изба»",
+	"sound.Герой_ого": "Лавка встала на курьи ножки. Четыре попытки автора",
+	"sound.Ворона_1": "Второй уровень: каркает перед броском за шляпой",
+	"sound.Ворона_2": "Второй уровень: каркает перед броском за шляпой",
+	"sound.Ворона_ранена": "Второй уровень: стукнули по вороне или её коряге",
+	"sound.Кикимора_плеск": "Второй уровень: выныривает и ныряет",
+	"sound.Кукушка": "Заставка «Изба»: кукует столько раз, какой уровень",
+	"sound.Часы_тик": "Заставка «Изба»",
 	"sound.Шаги_изба": "Заставка «Изба»",
 	"sound.Собака": "Заставка «Изба»",
 	"sound.Дверь_открылась": "Заставка «Изба»",
@@ -335,7 +402,7 @@ static func _write_balance() -> void:
 			continue
 		var value = now(id)
 		if id in PERCENT:
-			value = value.map(func(n): return n / 100.0)
+			value = value.map(func(n): return n / 100.0) if value is Array else value / 100.0
 		var path: PackedStringArray = id.split(".")
 		if path.size() == 3:
 			(Balance as Script).get(path[1])[path[2]] = value
@@ -528,7 +595,7 @@ static func refresh(tree: SceneTree, before: Dictionary) -> void:
 	if game == null or not game.has_method("retune"):
 		return
 	var alive := {"game": [game], "hero": [Signals.player], "mushroom": tree.get_nodes_in_group("mushrooms"),
-		"king": tree.get_nodes_in_group("bosses"), "house": tree.get_nodes_in_group("monster_houses")}
+		"king": tree.get_nodes_in_group("bosses").filter(func(boss): return boss is SkeletonKing), "house": tree.get_nodes_in_group("monster_houses")}
 	for id in LIVE:
 		var was = before.get(id, code(id))
 		if was == now(id):

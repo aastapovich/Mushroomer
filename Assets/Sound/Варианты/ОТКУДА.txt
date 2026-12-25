@@ -145,3 +145,6 @@ zarokima — opengameart.org/content/sneeze
   Музыка_Король_вар2         nene            opengameart.org/content/boss-battle-2-symphonic-metal
   Ночной_лес_вар1            Wolfgang_       opengameart.org/content/crickets-ambient-noise-loopable
   Ночной_лес_вар3            Luke.RUSTLTD    opengameart.org/content/wind1
+  Музыка_болото_вар1         ShggothSlave    opengameart.org/content/witch-kesiah
+  Музыка_болото_вар2         beardalaxy      opengameart.org/content/swamp-theme-loop
+  Музыка_болото_осада_вар1   RandomMind      opengameart.org/content/medieval-battle

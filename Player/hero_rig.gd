@@ -5,6 +5,8 @@ extends Node2D
 ## Висит под AnimatedSprite2D (тот прозрачен) и наследует его размер и окраску.
 
 const ART := "res://Assets/Player/Peasant/%s.png"
+const HEAD := preload("res://Assets/Player/Peasant/head.png")
+const HEAD_BARE := preload("res://Assets/Player/Peasant/head_bare.png")
 const PX := 0.125            # размер пикселя картинок: 8 px = 1 единица
 const GROUND := 26.0         # земля
 const HIP_Y := 11.2
@@ -54,7 +56,10 @@ const TRAIL_WINDOWS := {"Atack": [0.28, 0.46], "Atack1": [0.08, 0.25], "Atack2":
 
 var phase: float = 0.0       # фаза шага
 var throwing: bool = true    # «Atack3» — бросок шара из корзины, а не лазер (сообщает player.gd)
+var stroll: float = -1.0     # сценка без физики: идёт с такой скоростью. -1 — скорость берётся у тела
 var squash := Vector2.ONE    # сплющивание от удара (Juice.squash)
+var whistle_left: float = 0.0  # свистит в костяной свисток
+var _whistle := Sprite2D.new()
 var _time: float = 0.0
 var _parts := {}
 var _anim: String = ""
@@ -85,15 +90,36 @@ func _ready() -> void:
 		add_child(part)
 		_parts[names[0]] = part
 	add_child(_trail)
+	_whistle.texture = BoneWhistle.ART
+	_whistle.centered = false
+	_whistle.offset = Vector2(-27, -74)   # тем концом, в который дуют
+	_whistle.scale = Vector2.ONE * 0.042
+	_whistle.visible = false
+	add_child(_whistle)
+	move_child(_whistle, _parts["near_forearm"].get_index())
+
+## Ворона унесла шляпу — под ней растрёпанные волосы
+func set_hat(on: bool) -> void:
+	_parts["head"].texture = HEAD if on else HEAD_BARE
+
+## Где сидит шляпа
+func hat_at() -> Vector2:
+	var head: Sprite2D = _parts["head"]
+	return to_global(head.position + Vector2(0, -9).rotated(head.rotation))
+
+## Поднести свисток ко рту
+func blow(time: float = 1.0) -> void:
+	whistle_left = time
 
 func _process(delta: float) -> void:
 	_time += delta
+	whistle_left = maxf(whistle_left - delta, 0.0)
 	_since += delta
 	var body := owner as CharacterBody2D
-	var speed := absf(body.velocity.x) / absf(sprite.global_scale.x) if body else 0.0
+	var speed := (absf(body.velocity.x) if stroll < 0.0 else stroll) / absf(sprite.global_scale.x) if body else 0.0
 	phase += speed * delta / (_stride() * 4.0) * TAU
 	var lift := clampf(speed * 0.008, 0.0, 0.7)
-	if body and not body.is_on_floor() and _anim != "Idle":
+	if body and stroll < 0.0 and not body.is_on_floor() and _anim != "Idle":
 		lift = 1.1
 	_lift = lerpf(_lift, lift, minf(delta * 8.0, 1.0))
 	scale = Vector2(-1.0 if sprite.flip_h else 1.0, 1.0) * squash
@@ -223,6 +249,11 @@ func pose() -> void:
 			basket = basket.lerp(Vector2(13, GROUND - 6.0), fall)
 			shut = fall > 0.5
 
+	var blowing := smoothstep(0.0, 0.15, whistle_left) if anim in ["Idle", "Walk", "Run"] else 0.0
+	hand = hand.lerp(Vector2(8.5, 3.0), blowing)
+	stick = lerpf(stick, -58.0, blowing)
+	nod -= 0.12 * blowing
+
 	var k := smoothstep(0.0, 0.08, _since)
 	hand = _hands_from[0].lerp(hand, k)
 	stick = lerpf(_hands_from[1], stick, k)
@@ -236,7 +267,10 @@ func pose() -> void:
 	_bone("belt", hip + Vector2(2.6, -0.3).rotated(lean), _lift * 0.9 + sin(_time * 3.2) * (0.05 + _lift * 0.15) - fall * 1.3)
 	_bone("head", head, lean * 0.4 + nod - fall * 0.5)
 	_bone("lids", head, _parts["head"].rotation)
-	_parts["lids"].visible = shut
+	_parts["lids"].visible = shut or blowing > 0.5
+	_whistle.visible = blowing > 0.5
+	_whistle.position = head + Vector2(4.8, 1.5)
+	_whistle.rotation = -0.12 + sin(_time * 30.0) * 0.02
 	_limb("far_thigh", "far_shin", hip + Vector2(-1.2, 0), far_foot - Vector2(0, SOLE), LEG, -1.0)
 	_limb("near_thigh", "near_shin", hip + Vector2(1.2, 0), near_foot - Vector2(0, SOLE), LEG, -1.0)
 	_sole("far", loose)

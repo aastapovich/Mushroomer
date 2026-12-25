@@ -9,7 +9,6 @@ const GREEN := Color(0.4, 1.0, 0.5)
 const AGONY := 1.5             # сколько его трясёт
 const BLASTS := 7              # взрывов за это время
 const LAST_BOMBS := 6          # хлопушек из трубы: красивые, но уже не ранят
-const PIECE := 46.0            # размер куска на экране
 const BOMB_SCENE := preload("res://Building/monstr_bullet.tscn")
 
 var house: Node2D              # сам дом
@@ -17,6 +16,7 @@ var body: Node2D               # его картинка
 var tree: Sprite2D             # дерево с сердцем
 var heart: Vector2             # где было сердце
 var chimney: Vector2
+var piece: float = 46.0        # размер куска на экране
 
 var _shake: float = 0.0
 var _body_x: float
@@ -91,18 +91,18 @@ func _break(picture: Node2D, texture: Texture2D, center: Vector2) -> void:
 		sheet = texture.atlas
 		area = texture.region
 	var scale_now := picture.global_scale.abs()
-	var columns := maxi(roundi(area.size.x * scale_now.x / PIECE), 2)
-	var rows := maxi(roundi(area.size.y * scale_now.y / PIECE), 2)
+	var columns := maxi(roundi(area.size.x * scale_now.x / piece), 2)
+	var rows := maxi(roundi(area.size.y * scale_now.y / piece), 2)
 	var step := area.size / Vector2(columns, rows)
 	for row in rows:
 		for column in columns:
-			var piece := Sprite2D.new()
-			piece.texture = sheet
-			piece.region_enabled = true
-			piece.region_rect = Rect2(area.position + step * Vector2(column, row), step)
-			piece.position = step * (Vector2(column, row) + Vector2(0.5, 0.5)) - area.size / 2.0
-			picture.add_child(piece)
-			var away := piece.global_position - center
-			Gib.throw(house.get_parent(), piece, Vector2(away.x * randf_range(1.5, 4.0) + randf_range(-60.0, 60.0),
+			var chip := Sprite2D.new()
+			chip.texture = sheet
+			chip.region_enabled = true
+			chip.region_rect = Rect2(area.position + step * Vector2(column, row), step)
+			chip.position = step * (Vector2(column, row) + Vector2(0.5, 0.5)) - area.size / 2.0
+			picture.add_child(chip)
+			var away := chip.global_position - center
+			Gib.throw(house.get_parent(), chip, Vector2(away.x * randf_range(1.5, 4.0) + randf_range(-60.0, 60.0),
 				randf_range(-720.0, -220.0)), Color.WHITE)
-			piece.queue_free()
+			chip.queue_free()

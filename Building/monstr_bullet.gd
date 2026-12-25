@@ -23,6 +23,7 @@ const MAX_SPIDERS := 12
 const GREEN := Color(0.35, 1.0, 0.45)
 
 var spiders: int = 0        # сколько паучков разбежится после взрыва (бомбы из логова Короля)
+var spider_fury: int = 1    # во сколько раз больнее они кусают
 var harmless: bool = false  # хлопушка гибнущего дома: взрывается, но не ранит
 
 func _init() -> void:
@@ -88,6 +89,7 @@ func _release_spiders() -> void:
 		if get_tree().get_nodes_in_group("spiders").size() >= MAX_SPIDERS:
 			return
 		var spider := Spider.new()
+		spider.damage *= spider_fury
 		spider.position = position + Vector2(randf_range(-20.0, 20.0), -10.0)
 		spider.velocity = Vector2(randf_range(-160.0, 160.0), randf_range(-220.0, -110.0))
 		get_parent().add_child(spider)
@@ -104,4 +106,4 @@ func _blast() -> void:
 			var away := clampf(absf(target.global_position.x - global_position.x) / blast_radius, 0.0, 1.0)
 			var force := lerpf(1.0, 0.4, away)
 			target.take_damage(roundi(target.max_health * bomb_damage * lerpf(1.0, edge_damage, away)), global_position.x,
-				blast_knock * force, blast_hop * force)
+				blast_knock * force, blast_hop * force, true)

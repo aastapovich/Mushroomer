@@ -1,20 +1,33 @@
 class_name Izba
 extends Node2D
-## Первая часть заставки: утро, Лукьян дома за столом. Думает облачком, шмыгает носом, вытирает его рукавом
+## Первая часть заставки: утро, Лукьян дома за столом. Думает облачком, воюет с мухой, вытирает нос рукавом
 ## и решается идти по грибы. Запускает её intro_scene.gd, тексты — Story.IZBA_SCENE.
-## Картинки рисует tools/story/izba_generator.py. Координаты — точки кадра 1280×720.
+## Комнату рисует tools/story/izba_generator.py, самого Лукьяна — izba_alive.py. Лицо — izba_face.gd, муха — izba_fly.gd.
+## Координаты — точки кадра 1280×720.
 
 const ART := "res://Assets/Story/Izba/"
 # Левый верхний угол каждой части в кадре: печатает генератор
 const SPOTS := {
 	"flame_0": Vector2(165, 325), "flame_1": Vector2(173, 356), "flame_2": Vector2(182, 390), "body": Vector2(456, 376),
-	"head": Vector2(534, 149), "whites": Vector2(583, 271), "rims": Vector2(580, 262), "blink": Vector2(580, 265),
-	"smile": Vector2(599, 338), "grin": Vector2(595, 334), "moustache": Vector2(570, 317), "nose": Vector2(606, 262),
-	"pupil_0": Vector2(597, 269), "brow_0": Vector2(572, 240), "pupil_1": Vector2(668, 269), "brow_1": Vector2(650, 239),
-	"table": Vector2(186, 396), "mug": Vector2(624, 469), "arm_rest": Vector2(426, 408), "arm_mug": Vector2(678, 408),
-	"wipe_upper": Vector2(-36, -36), "wipe_elbow": Vector2(-31, -31), "wipe_joint": Vector2(-36, -36), "wipe_fore": Vector2(-33, -42), "wipe_hand": Vector2(-16, -27),
+	"table": Vector2(186, 396), "mug": Vector2(624, 469), "arm_rest": Vector2(426, 408), "arm_mug": Vector2(714, 408),
+	"hand_back": Vector2(538, 493), "hand_top": Vector2(542, 512), "hand_grip": Vector2(658, 480),
+	"finger_0": Vector2(577, 501), "finger_1": Vector2(579, 513), "finger_2": Vector2(580, 525), "finger_3": Vector2(576, 536),
+	"wipe_upper": Vector2(-36, -36), "wipe_elbow": Vector2(-31, -31), "wipe_joint": Vector2(-36, -36), "wipe_fore": Vector2(-33, -35), "wipe_hand": Vector2(-19, -36),
+	"pendulum": Vector2(448, 293), "doors_open": Vector2(433, 141), "doors_shut": Vector2(446, 133), "cuckoo": Vector2(436, 137),
+	"hand_minute": Vector2(463, 204), "hand_hour": Vector2(457, 206),
 	"cloud": Vector2(703, 93), "bubble": Vector2(382, 284),
 }
+# Второй дом: своя комната. Обновки — после второго уровня (dressed): красная рубашка и вышитая скатерть (izba_alive.py и izba2_dress.py).
+# Лежат в папке 2, остальные части общие
+const NEW_SPOTS := {"body": Vector2(456, 376), "arm_rest": Vector2(426, 408), "arm_mug": Vector2(714, 408), "table": Vector2(186, 353), "wipe_upper": Vector2(-36, -36), "wipe_elbow": Vector2(-31, -31), "wipe_fore": Vector2(-33, -35)}
+const PANE := Vector2(940, 200)      # стёкла окна без рам и занавесок: сквозь них видно, что на дворе
+const PANE_FROM := 866.0             # лавка идёт мимо окна: откуда, где середина окна, как быстро
+const PANE_MIDDLE := 1062.0
+const PANE_PACE := 46.0
+const PANE_GROUND := 424.0
+const FAR := 0.36                    # она на дворе: во сколько раз мельче
+const MUG_TOP := Vector2(684, 480)
+const SPOUT := Vector2(322, 362)     # чайник на самоваре: над ним пар
 const ROOM := Vector2(-660, -60)     # комната нарисована шире и выше кадра: для экранов от 4:3 до 32:9
 const ROOM_ZOOM := 1.5               # и крупнее в полтора раза, остальное — вдвое
 
@@ -27,6 +40,9 @@ const FORE := 170.0
 const ARM_TINT := Color(0.951, 0.948, 0.946)  # эта рука рисована без света комнаты
 # Куда ставит локоть и запястье: на столе, рукав у носа и край, до которого ведёт
 const ARM := ["joint", "upper", "hand", "fore", "elbow"]  # снизу вверх
+const KNUCKLES := [Vector2(587.3, 516.9), Vector2(590.3, 526.7), Vector2(590.3, 536.9), Vector2(586.1, 546.2)]  # вокруг них пальцы и стучат
+const DRUM := 2.3                    # перестуков в секунду
+const REST_HAND := ["arm_rest", "hand_back", "hand_top", "finger_0", "finger_1", "finger_2", "finger_3"]
 const ON_TABLE := [HERO + Vector2(-172, 226), HERO + Vector2(-88, 240)]
 const AT_NOSE := [HERO + Vector2(-164, 88), HERO + Vector2(34, 44)]
 const ACROSS := [HERO + Vector2(-140, 68), HERO + Vector2(80, 32)]
@@ -34,22 +50,36 @@ const ACROSS := [HERO + Vector2(-140, 68), HERO + Vector2(80, 32)]
 const TONGUES := [[-34.0, 0.66, 0.85], [0.0, 1.0, 1.0], [36.0, 0.82, 0.96], [62.0, 0.5, 0.7]]  # сдвиг, высота, ширина языков огня
 const FIRE := Vector2(196, 440)
 const MOTES := 42
-const JUG := Vector2(884, 392)       # горлышко: здесь вьётся муха
-const RIM := Vector2(907, 399)       # а сюда садится
-const FLY_SITS := [[11.25, 14.29], [17.15, 18.54], [25.15, 26.3]]  # секунды звука, где её не слышно: печатает tools/sound/izba_sounds.py
-const TO_CLOUD := Vector2(1.5, -1.5) # куда глядят глаза: на облачко и на палку в углу
-const TO_STICK := Vector2(4.5, 2.0)
+const DIAL := Vector2(466, 230)      # середина часов с кукушкой
+const HATCH := Vector2(466, 162)     # окошко кукушки
+const SWING := 0.6                   # маятник: секунд от тика до тика
+const CALL := 1.05                   # одно «ку-ку»
+const ON_NOSE := Vector2(15, 3)      # сюда муха садится на лице: от переносицы
+const GLANCE := 1.8                  # сколько смотрит в сторону, прежде чем снова глядеть прямо
+const AHEAD := Vector2.ZERO          # куда глядят глаза: прямо на нас, на облачко, на часы, на палку в углу, в окно
+const TO_CLOUD := Vector2(6.1, -2.5)
+const TO_CLOCK := Vector2(-7.0, -2.0)
+const TO_STICK := Vector2(8.0, 1.0)
+const TO_WINDOW := Vector2(8.0, -0.5)
 const INK := Color(0.055, 0.043, 0.039)
 
+var house: int = 0                   # какой у него дом: от этого зависит обстановка (home.gd)
+var dressed: bool = false            # красная рубашка, вышитая скатерть и самовар
+var hour: int = 1                    # который час на ходиках: номер уровня
+
 var _time: float = 0.0
-var _look := Vector2.ZERO            # куда глядит сейчас и куда хочет
-var _gaze := Vector2.ZERO
-var _brows: float = 0.0              # 1 — подняты
+var _face: IzbaFace
+var _gaze := AHEAD                   # куда хочет глядеть
+var _watching: bool = false          # следит за мухой, каждым глазом сам
 var _sniff: float = 0.0              # 1 — нос сморщен, усы ходят ходуном
 var _nod: float = 0.0                # наклон головы
+var _turn: float = 0.0               # голова тянется за мухой
 var _push: float = 0.0               # рукав сдвигает нос
 var _shut: bool = false              # глаза зажмурены
 var _blink_in: float = 1.2
+var _drumming: bool = false          # барабанит пальцами по столу
+var _beat: float = 0.0
+var _puff: float = 1.0               # струя воздуха: 0 — только дунул, 1 — растаяла
 var _elbow: Vector2 = ON_TABLE[0]
 var _wrist: Vector2 = ON_TABLE[1]
 
@@ -60,53 +90,62 @@ var _bubbles: Array[Node2D] = []
 var _cloud: Node2D
 var _words: Label
 var _glow: Sprite2D
-var _air := Node2D.new()             # пылинки и муха
+var _air := Node2D.new()             # пылинки, капли, пар
 var _fire_sound: AudioStreamPlayer
 var _fly_sound: AudioStreamPlayer
-var _landed: float = 0.0             # 1 — муха сидит
+var _fly: IzbaFly
+var _fly_loud: float = 0.0           # громкость звука, когда муха в воздухе
+var _buzz: float = 1.0               # 0 — сидит и молчит
+var _hush: float = 1.0
+var _hut: Node2D                     # лавка за окном
+var _hut_legs: ChickenLegs
+var _hut_at: float = 0.0
+var _jolt: float = 0.0               # 1 — от её шага всё подпрыгнуло
+var _drops: Array = []               # капли из кружки: [место, скорость]
 var _act: Tween
 var _thought: Tween
+var _eyes: Tween
 
 func _ready() -> void:
 	var room := Sprite2D.new()
-	room.texture = load(ART + "room.png")
+	room.texture = load(ART + ("2/" if house > 0 else "") + "room.png")
 	room.centered = false
 	room.position = ROOM
 	room.scale = Vector2.ONE / ROOM_ZOOM
 	add_child(room)
+	if house > 0:
+		_build_pane()
 	_build_fire()
+	_part("pendulum", self, DIAL + Vector2(0, 40))
+	_part("doors_shut", self, HATCH)
+	_part("doors_open", self, HATCH).hide()
+	_part("cuckoo", self, HATCH).hide()
+	_part("hand_minute", self, DIAL)
+	_part("hand_hour", self, DIAL).rotation = TAU * hour / 12.0
 	_part("body", self, SEAT)
-	var head := _part("head", self, NECK)
-	var eyes := _part("whites", head, HERO)
-	var white: Sprite2D = eyes.get_child(0)
-	white.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW  # зрачок не выходит за глаз
-	for i in 2:
-		var pupil := _picture("pupil_%d" % i)
-		pupil.position = (SPOTS["pupil_%d" % i] - SPOTS["whites"]) * 2.0
-		pupil.scale = Vector2.ONE
-		white.add_child(pupil)
-		_parts["pupil_%d" % i] = pupil
-		pupil.set_meta("home", pupil.position)
-	_part("rims", head, HERO)
-	_part("blink", head, HERO).hide()
-	_part("brow_0", head, HERO + Vector2(-34, -38))
-	_part("brow_1", head, HERO + Vector2(42, -40))
-	_part("smile", head, HERO + Vector2(9, 60))
-	_part("grin", head, HERO + Vector2(9, 60)).hide()
-	_part("moustache", head, HERO + Vector2(8, 42))
-	_part("nose", head, HERO + Vector2(8, 0))
+	_face = IzbaFace.new()
+	_face.position = NECK
+	add_child(_face)
 	_part("table", self, Vector2.ZERO)
 	_part("mug", self, Vector2.ZERO)
+	_part("hand_grip", self, SEAT)
 	_part("arm_mug", self, SEAT)
-	_part("arm_rest", self, SEAT)
+	_part("hand_back", self, SEAT)
+	for i in 4:
+		_part("finger_%d" % i, self, KNUCKLES[i])
+	_part("hand_top", self, SEAT)
+	_part("arm_rest", self, SEAT)    # манжета лежит поверх кисти
 	for link in ARM:
 		var part := _part("wipe_" + link, self, Vector2.ZERO)
 		part.modulate = ARM_TINT
 		part.hide()
 	_build_air()
+	_fly = IzbaFly.new()
+	add_child(_fly)
 	_build_cloud()
 	_fire_sound = Sounds.loop("Печь_треск", self)
 	_fly_sound = Sounds.loop("Муха", self)
+	_fly_loud = _fly_sound.volume_db
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	_process(0.0)
@@ -115,24 +154,23 @@ func _ready() -> void:
 func play(scene: Cutscene) -> void:
 	var closer := create_tween()     # медленный наезд, лицо остаётся на месте
 	closer.tween_method(func(zoom: float): scale = Vector2.ONE * zoom; _fit(), 1.0, 1.05, 20.0)
-	# 1. Сидит, улыбается своим мыслям
-	if not await scene.hold(1.6):
+	# 1. Кукушка отсчитала часы. Замечтался, постукивает пальцами
+	_ring()
+	if not await scene.hold(1.3 + hour * CALL):
 		return
+	_face.take("dreamy", 0.5)
+	_drumming = true
 	_think(Story.IZBA_SCENE[0], TO_CLOUD)
 	if not await scene.hold(4.6):
 		return
-	# 2. Пауза. Шмыгнул, вытер нос рукавом
+	# 2. Муха. Пробел пропускает её всю
 	_forget()
-	if not await scene.hold(1.5):
-		return
-	_do_sniff()
-	if not await scene.hold(1.5):
-		return
-	_do_wipe()
-	if not await scene.hold(2.9):
-		return
+	await _pester(scene)
+	_fly.release()
+	_watching = false
 	_calm()
-	if not await scene.hold(1.0):
+	_face.take("calm", 0.3)
+	if not await scene.hold(0.8):
 		return
 	# 3. Решился
 	_decide()
@@ -140,14 +178,107 @@ func play(scene: Cutscene) -> void:
 		return
 	# 4. Косится на палку в углу
 	_forget()
-	_gaze = TO_STICK
+	_glance(TO_STICK, 1.1)
 	_nod_to(0.045, 0.35)
 	await scene.hold(1.7)
 
+# Муха садится на нос. Гонял усами, надулся, сдул — а она вернулась. Шмыгнул и вытер нос рукавом
+func _pester(scene: Cutscene) -> void:
+	_drumming = false
+	_watching = true
+	_face.take("curious", 0.4)
+	_fly.go(_face, IzbaFace.spot(ON_NOSE), 1.9, [Vector2(770, 380), Vector2(800, 200), Vector2(660, 118), Vector2(500, 190), Vector2(560, 330)])
+	if not await _wait(scene, 1.95):
+		return
+	_face.take("amazed", 0.14)       # глаза сошлись на носу
+	if not await _wait(scene, 0.85):
+		return
+	_face.take("angry", 0.25)
+	_act = create_tween()
+	_act.tween_method(func(k: float): _face.whisk = Vector2(sin(k * 20.0), -sin(k * 20.0)) * 3.6 * sin(k * PI), 0.0, 1.0, 0.8)
+	if not await _wait(scene, 0.85):
+		return
+	_face.take("puffed", 0.4)
+	if not await _wait(scene, 0.65):
+		return
+	_face.take("blowing", 0.1)
+	Sounds.ui("Дунул")
+	create_tween().tween_property(self, "_puff", 1.0, 0.34).from(0.0)
+	_fly.go(null, Vector2(1010, 190), 0.8, [Vector2(690, 230), Vector2(800, 120)])
+	if not await _wait(scene, 0.45):
+		return
+	_watching = false
+	_face.take("smug", 0.35)         # доволен: сдул
+	_act = create_tween()
+	_act.tween_interval(0.4)
+	_act.tween_method(func(k: float): _face.lift = 3.0 * sin(k * TAU * 2.0), 0.0, 1.0, 0.6)
+	if not await _wait(scene, 0.75):
+		return
+	_fly.go(_face, IzbaFace.spot(ON_NOSE), 0.85, [Vector2(960, 300), Vector2(780, 230)])
+	if not await _wait(scene, 0.85):
+		return
+	_watching = true
+	_face.take("oops", 0.15)
+	if not await _wait(scene, 0.65):
+		return
+	_watching = false
+	_face.take("tired", 0.4)         # смирился
+	if not await _wait(scene, 0.8):
+		return
+	_do_sniff()
+	if not await _wait(scene, 1.4):
+		return
+	_fly.release()
+	_do_wipe()
+	await _wait(scene, 2.9)
+
+# false — нажали пробел или Esc
+func _wait(scene: Cutscene, time: float) -> bool:
+	return await scene.hold(time) and not scene._next
+
+## Вернулся домой: сидит, слушает часы, думает о своём. Облачко остаётся, пока игрок выбирает (home_scene.gd)
+func rest(scene: Cutscene, thought: String) -> void:
+	_ring()
+	if not await scene.hold(1.3 + hour * CALL):
+		_gaze = AHEAD
+		return
+	_face.take("dreamy", 0.5)
+	_drumming = true
+	_think(thought, TO_CLOUD)
+	await scene.hold(1.6)
+
+## Отдых кончился: на дворе тяжёлые шаги, кружка подпрыгивает, мимо окна на курьих ножках идёт лавка
+func startle(scene: Cutscene) -> void:
+	if not await scene.hold(1.6):
+		return
+	_hut.show()
+	_hut_legs.plant()
+	_hut_legs.walking = true
+	if not await scene.hold(1.0):    # первые шаги: ещё не понял
+		return
+	_forget()
+	_drumming = false
+	_face.take("oops", 0.2)
+	if not await scene.hold(1.3):
+		return
+	_glance(TO_WINDOW, 60.0)
+	_face.take("wary", 0.35)
+	_nod_to(0.045, 0.3)
+	if not await scene.hold(1.9):
+		return
+	_face.take("amazed", 0.15)
+	_nod_to(-0.03, 0.15)
+	scene.say(Story.WOW)
+	Sounds.ui("Герой_ого")
+	if not await scene.hold(0.9):
+		return
+	_face.take("happy", 0.3)
+	await scene.hold(1.0)
+
 ## Печь и муха стихают
 func hush(time: float) -> void:
-	for sound in [_fire_sound, _fly_sound]:
-		create_tween().tween_property(sound, "volume_db", -50.0, time)
+	create_tween().tween_property(_fire_sound, "volume_db", -50.0, time)
+	create_tween().tween_property(self, "_hush", 0.0, time)
 
 # ─── Что делает Лукьян ───────────────────────────────────────────────────────
 
@@ -187,13 +318,11 @@ func _move_arm(to: Array, time: float) -> void:
 
 func _decide() -> void:
 	_calm()
-	_parts["smile"].hide()
-	_parts["grin"].show()
-	_act = create_tween().set_parallel(true)
-	_act.tween_property(self, "_brows", 1.0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_face.take("happy", 0.25)
+	_act = create_tween()
 	_act.tween_property(self, "_nod", -0.03, 0.25)
-	_act.chain().tween_property(self, "_nod", 0.03, 0.2)  # кивнул сам себе
-	_act.chain().tween_property(self, "_nod", 0.0, 0.3)
+	_act.tween_property(self, "_nod", 0.03, 0.2)  # кивнул сам себе
+	_act.tween_property(self, "_nod", 0.0, 0.3)
 	_think(Story.IZBA_SCENE[1], TO_CLOUD)
 
 # Бросает всё, что делал: нажали пробел посреди движения
@@ -201,6 +330,9 @@ func _calm() -> void:
 	if _act:
 		_act.kill()
 	_shut = false
+	_drumming = false
+	_face.whisk = Vector2.ZERO
+	_face.lift = 0.0
 	_sniff = 0.0
 	_push = 0.0
 	_nod = 0.0
@@ -214,14 +346,24 @@ func _nod_to(angle: float, time: float) -> void:
 
 # На столе лежит одна картинка руки, в движении — другая, из звеньев
 func _show_arm(moving: bool) -> void:
-	_parts["arm_rest"].visible = not moving
+	for name in REST_HAND:
+		_parts[name].visible = not moving
 	for link in ARM:
 		_parts["wipe_" + link].visible = moving
 
 # ─── Мысли ───────────────────────────────────────────────────────────────────
 
+# Отвёл глаза — и через столько секунд снова смотрит прямо
+func _glance(where: Vector2, time: float = GLANCE) -> void:
+	if _eyes:
+		_eyes.kill()
+	_gaze = where
+	_eyes = create_tween()
+	_eyes.tween_interval(time)
+	_eyes.tween_callback(func(): _gaze = AHEAD; _blink_in = 0.0)  # моргнул и вернулся
+
 func _think(text: String, look: Vector2) -> void:
-	_gaze = look
+	_glance(look)
 	_words.text = text
 	_words.add_theme_font_size_override("font_size", 22 if Lang.t(text).count("\n") > 1 else 27)
 	_new_thought()
@@ -231,7 +373,7 @@ func _think(text: String, look: Vector2) -> void:
 	_thought.parallel().tween_property(_cloud, "modulate:a", 1.0, 0.15)
 
 func _forget() -> void:
-	_gaze = Vector2.ZERO
+	_gaze = AHEAD
 	_new_thought()
 	_thought.set_parallel(true)
 	_thought.tween_property(_cloud, "modulate:a", 0.0, 0.45)
@@ -270,6 +412,75 @@ func _build_cloud() -> void:
 	_words.position = Vector2(-150, -60)
 	_cloud.add_child(_words)
 
+# Кукушка выскакивает и кукует столько раз, который час
+func _ring() -> void:
+	var bird: Node2D = _parts["cuckoo"]
+	bird.scale = Vector2.ONE * 0.5
+	_glance(TO_CLOCK, 0.6 + hour * CALL)
+	var tween := create_tween()
+	tween.tween_interval(0.5)
+	tween.tween_callback(_open_hatch.bind(true))
+	for i in hour:
+		tween.tween_callback(Sounds.ui.bind("Кукушка"))
+		tween.tween_property(bird, "scale", Vector2.ONE * 1.12, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		for bow in [-0.16, 0.0, -0.16, 0.0]:  # кланяется на каждый слог
+			tween.tween_property(bird, "rotation", bow, 0.17).set_trans(Tween.TRANS_SINE)
+		tween.tween_property(bird, "scale", Vector2.ONE * 0.5, 0.15)
+		tween.tween_interval(CALL - 0.95)
+	tween.tween_callback(_open_hatch.bind(false))
+
+func _open_hatch(open: bool) -> void:
+	_parts["doors_shut"].visible = not open
+	_parts["doors_open"].visible = open
+	_parts["cuckoo"].visible = open
+
+# ─── За окном ────────────────────────────────────────────────────────────────
+
+# Лавка та же, что на болоте, только маленькая. Видно её лишь там, где стекло
+func _build_pane() -> void:
+	var glass := Sprite2D.new()
+	glass.texture = load(ART + "2/pane.png")
+	glass.centered = false
+	glass.position = PANE
+	glass.scale = Vector2(0.5, 0.5)
+	glass.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	add_child(glass)
+	_hut = Node2D.new()
+	_hut.scale = Vector2(2.0, 2.0)   # внутри стекла точки кадра вдвое мельче
+	_hut.hide()
+	glass.add_child(_hut)
+	_hut_at = PANE_FROM
+	var look := Node2D.new()
+	look.scale = Vector2.ONE * FAR
+	look.modulate = Color(1.0, 0.94, 0.84)   # утренний воздух
+	_hut.add_child(look)
+	_hut_legs = ChickenLegs.new()
+	look.add_child(_hut_legs)
+	for layer in ["back", "inside", "front", "light"]:
+		var part := Sprite2D.new()
+		var path := "res://Assets/World/Shop/shop1_%s.png" % layer
+		var translated := path.replace(".png", "_%s.png" % Lang.now)   # вывеска на другом языке
+		part.texture = load(translated if ResourceLoader.exists(translated) else path)
+		part.centered = false
+		part.scale = Vector2(0.5, 0.5)
+		part.offset = -Vector2(300, 530) * 2.0   # shop_visual.gd, ORIGIN
+		part.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		look.add_child(part)
+	_hut_legs.stomped.connect(func(_at): _on_stomp())
+
+func _walk_hut(delta: float) -> void:
+	_hut_at += PANE_PACE * delta
+	_hut.position = (Vector2(_hut_at, PANE_GROUND) - PANE) * 2.0
+	_hut_legs.lift = ChickenLegs.STAND + sin(_time * TAU / (ChickenLegs.STEP_TIME * 2.0)) * 10.0
+	var close := 1.0 - clampf(absf(_hut_at - PANE_MIDDLE) / 150.0, 0.0, 1.0)
+	modulate = Color.WHITE.lerp(Color(0.8, 0.79, 0.84), close)   # заслонила свет
+
+func _on_stomp() -> void:
+	Sounds.ui("Лавка_шаг")
+	_jolt = clampf(1.15 - absf(_hut_at - PANE_MIDDLE) / 260.0, 0.3, 1.0)
+	for i in int(4.0 * _jolt):
+		_drops.append([MUG_TOP + Vector2(randf_range(-22, 22), 0), Vector2(randf_range(-60, 60), randf_range(-230, -120) * _jolt)])
+
 # ─── Комната ─────────────────────────────────────────────────────────────────
 
 func _build_fire() -> void:
@@ -300,27 +511,42 @@ func _build_air() -> void:
 	_air.draw.connect(_draw_air)
 	add_child(_air)
 
-# Пылинки плывут в луче от окна к столу, муха вьётся над квасом
+# Пылинки плывут в луче от окна к столу
 func _draw_air() -> void:
 	for mote in _dust:
 		var along: float = fposmod(mote[0] + _time * mote[4], 1.0)
 		var at := Vector2(1050.0 - along * 420.0 + mote[1] * 90.0 * (1.0 + along * 0.6), 280.0 + along * 270.0 + sin(_time * 0.6 + mote[3]) * 14.0)
 		var shine := sin(along * PI) * (0.45 + 0.3 * sin(_time * 1.7 + mote[3]))
 		_air.draw_circle(at, mote[2], Color(1.0, 0.93, 0.74, shine))
-	var t := _time * 1.5
-	var fly := JUG + Vector2(sin(t * 1.3) * 46.0 + sin(t * 3.7) * 12.0, -22.0 + sin(t * 2.1) * 15.0 + cos(t * 4.9) * 6.0)
-	fly = fly.lerp(RIM, smoothstep(0.0, 1.0, _landed))
-	var flap := absf(sin(_time * 60.0)) if _landed < 0.95 else 0.0
-	for side in [-1.0, 1.0]:
-		_air.draw_line(fly, fly + Vector2(side * 4.5, -2.0 - 3.0 * flap), Color(0.9, 0.93, 1.0, 0.55), 2.4, true)
-	_air.draw_circle(fly, 2.7, INK)
+	for drop in _drops:
+		_air.draw_circle(drop[0], 3.6, INK)
+		_air.draw_circle(drop[0], 2.4, Color(1.0, 0.97, 0.9))
+	if dressed:   # пар над самоваром
+		for i in 9:
+			var rise := fposmod(_time * 0.22 + i / 9.0, 1.0)
+			_air.draw_circle(SPOUT + Vector2(sin(_time * 1.1 + rise * 6.0) * 9.0 * rise, -78.0 * rise), 4.0 + 13.0 * rise, Color(1.0, 0.96, 0.9, 0.11 * (1.0 - rise)))
+	if _puff < 1.0:   # дунул вверх, на нос
+		for side in [-1.6, -0.5, 0.6, 1.7]:
+			_air.draw_polyline(IzbaFace.curve([HERO + Vector2(12 + side * 6, 68 - _puff * 30), HERO + Vector2(16 + side * (16 + _puff * 26), 38 - _puff * 60), HERO + Vector2(18 + side * (22 + _puff * 40), 4 - _puff * 84)], false), Color(1, 1, 1, 0.78 * (1.0 - _puff)), 3.0, true)
 
 # На широком экране кадр посередине, а по сторонам видно больше избы
 func _fit() -> void:
-	position = Global.extra_view() / 2.0 + HERO * (1.0 - scale.x)
+	position = Global.extra_view() / 2.0 + HERO * (1.0 - scale.x) + Vector2(0, 3.0 * _jolt * sin(_time * 55.0))
 
 func _process(delta: float) -> void:
 	_time += delta
+	# шаги лавки: всё вздрагивает, кружка с рукой подскакивает
+	if _hut and _hut.visible:
+		_walk_hut(delta)
+		_jolt = move_toward(_jolt, 0.0, delta * 3.6)
+		var hop := Vector2(0, -13.0 * sin(_jolt * PI) * _jolt)
+		for name in ["mug", "hand_grip", "arm_mug"]:
+			_parts[name].position = _parts[name].get_meta("home") + hop
+		for drop in _drops:
+			drop[1].y += 900.0 * delta
+			drop[0] += drop[1] * delta
+		_drops = _drops.filter(func(drop): return drop[0].y < 545.0)
+		_fit()
 	# огонь: каждый язык дышит по-своему
 	for i in _flames.size():
 		var tongue: Array = TONGUES[i % TONGUES.size()]
@@ -330,38 +556,60 @@ func _process(delta: float) -> void:
 	var flicker := 0.5 + 0.22 * sin(_time * 6.1) + 0.16 * sin(_time * 10.7 + 1.0) + 0.12 * sin(_time * 17.3)
 	_glow.modulate.a = 0.16 + 0.16 * flicker
 	_glow.scale = Vector2(2.7, 2.2) * (1.0 + 0.05 * flicker)
+	# маятник
+	_parts["pendulum"].rotation = sin(_time * PI / SWING) * 0.2
+	if floorf(_time / SWING) != floorf((_time - delta) / SWING):
+		Sounds.ui("Часы_тик")
 	# дыхание
 	var breath := 0.5 + 0.5 * sin(_time * 1.9)
 	for name in ["body", "arm_mug", "arm_rest"]:
 		_parts[name].scale.y = 1.0 + (0.014 if name == "body" else 0.006) * breath
-	var head: Node2D = _parts["head"]
-	head.position = NECK + Vector2(0, -2.4 * breath - _brows * 2.0)
-	head.rotation = _nod + 0.012 * sin(_time * 0.8)
-	# нос, усы, брови
-	var twitch := sin(_time * 42.0) * _sniff
-	_shift("nose", Vector2(_push, -4.0 * _sniff), 0.0)
-	_parts["nose"].scale = Vector2(1.0 + 0.05 * _sniff, 1.0 - 0.07 * _sniff)
-	_shift("moustache", Vector2(_push * 0.6 + twitch * 1.6, -4.0 * _sniff), twitch * 0.05)
-	_shift("brow_0", Vector2(0, -7.0 * _brows + 3.0 * _sniff), -0.08 * _brows)
-	_shift("brow_1", Vector2(0, -7.0 * _brows + 3.0 * _sniff), 0.08 * _brows)
-	# глаза
-	_look = _look.lerp(_gaze, 1.0 - exp(-delta * 12.0))
-	for i in 2:
-		var pupil: Node2D = _parts["pupil_%d" % i]
-		pupil.position = pupil.get_meta("home") + _look * 2.0
+	_follow(delta)
+	_face.position = NECK + Vector2(0, _face.now.dy - 2.4 * breath)
+	_face.rotation = _nod + _turn + deg_to_rad(_face.now.tilt) + 0.012 * sin(_time * 0.8)
+	_face.sniff = _sniff
+	_face.push = _push
 	_blink_in -= delta
 	if _blink_in < -0.13:
 		_blink_in = randf_range(1.8, 4.2)
-	_parts["blink"].visible = _shut or _sniff > 0.6 or _blink_in < 0.0
-	# муха молчит — значит, села
-	var heard := _fly_sound.get_playback_position()
-	var sits: bool = FLY_SITS.any(func(rest): return heard > rest[0] and heard < rest[1])
-	_landed = move_toward(_landed, 1.0 if sits else 0.0, delta * 5.0)
+	_face.blink = move_toward(_face.blink, 1.0 if _shut or _sniff > 0.6 or _blink_in < 0.0 else 0.0, delta * 14.0)
+	_drum(delta)
+	# муха села — замолчала
+	var buzz := _buzz
+	_buzz = move_toward(_buzz, 0.0 if _fly.sits else 1.0, delta * 8.0)
+	if buzz == 0.0 and _buzz > 0.0:
+		_fly_sound.seek(randf_range(0.0, 7.0))   # дальше в записи есть тишина
+	_fly_sound.volume_db = _fly_loud + linear_to_db(maxf(_buzz * _hush, 0.001))
 	# облачко покачивается
 	_cloud.position = Vector2(890, 172 + 2.5 * sin(_time * 1.6))
 	if _parts["wipe_fore"].visible:
 		_pose_arm()
 	_air.queue_redraw()
+
+# Глаза: вслед за мухой, каждый сам — на носу они сойдутся. Или оба туда, куда задумал
+func _follow(delta: float) -> void:
+	var soft := 1.0 - exp(-delta * 12.0)
+	var fly := _face.to_local(_fly.global_position) + IzbaFace.NECK
+	for i in 2:
+		var to := _gaze
+		if _watching:
+			var away: Vector2 = fly - Vector2(IzbaFace.EYES[i][0], -10)
+			to = away.normalized() * Vector2(8.4, 4.6) * minf(1.0, away.length() / 26.0)
+		_face.look[i] = _face.look[i].lerp(to, soft)
+	var turn := clampf(fly.x / 260.0, -1.0, 1.0) * 0.06 if _watching and not _fly.sits else 0.0
+	_turn = lerpf(_turn, turn, soft * 0.5)
+
+# Пальцы стучат по столу один за другим, от мизинца к указательному
+func _drum(delta: float) -> void:
+	var before := _beat
+	_beat += delta * DRUM
+	for i in 4:
+		var late := (3 - i) * 0.13
+		var up := maxf(0.0, sin((_beat - late) * TAU)) if _drumming else 0.0
+		var finger: Node2D = _parts["finger_%d" % i]
+		finger.rotation = lerpf(finger.rotation, -0.2 * up, 1.0 - exp(-delta * 40.0))
+		if _drumming and floorf(_beat - late - 0.5) != floorf(before - late - 0.5):
+			Sounds.ui("Палец_стук")
 
 # Плечо и предплечье тянутся между суставами: рука то ложится к зрителю, то вытягивается поперёк лица
 func _pose_arm() -> void:
@@ -379,16 +627,14 @@ func _link(name: String, from: Vector2, span: Vector2, length: float) -> void:
 	part.rotation = span.angle()
 	part.scale.x = span.length() / length
 
-func _shift(name: String, by: Vector2, turn: float) -> void:
-	var part: Node2D = _parts[name]
-	part.position = part.get_meta("home") + by
-	part.rotation = turn
-
 # ─── Сборка ──────────────────────────────────────────────────────────────────
+
+func _is_new(name: String) -> bool:
+	return dressed and NEW_SPOTS.has(name)
 
 func _picture(name: String) -> Sprite2D:
 	var sprite := Sprite2D.new()
-	sprite.texture = load(ART + name + ".png")
+	sprite.texture = load(ART + ("2/" if _is_new(name) else "") + name + ".png")
 	sprite.centered = false
 	sprite.scale = Vector2(0.5, 0.5)
 	return sprite
@@ -397,7 +643,7 @@ func _picture(name: String) -> Sprite2D:
 func _part(name: String, parent: Node2D, pivot: Vector2) -> Node2D:
 	var node := Node2D.new()
 	var picture := _picture(name)
-	picture.position = SPOTS[name] - pivot
+	picture.position = (NEW_SPOTS if _is_new(name) else SPOTS)[name] - pivot
 	node.position = pivot - parent.get_meta("pivot", Vector2.ZERO)
 	node.set_meta("pivot", pivot)
 	node.set_meta("home", node.position)

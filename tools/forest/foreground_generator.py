@@ -64,6 +64,15 @@ def bush(w, h):
 			c.drawLine(x, y, x + math.cos(a) * l, y + math.sin(a) * l, P((52, 42, 34), 255, 1.1))
 	return draw
 
+# Трава перед камнем и пнём: прячет место, где они уходят в землю. Трава растёт гуще и выше к середине
+GRASS = ((14, 28, 20), (38, 62, 38), (84, 98, 56))
+def grass(c, r, w):
+	blades = sorted((r.uniform(1, SINK), r.uniform(-w / 2, w / 2)) for i in range(int(w * 2.6)))
+	for y, x in blades:  # ближние стебли поверх дальних
+		high = r.uniform(6, 15) * (1 - .45 * (2 * x / w) ** 2)
+		k = r.random() ** 1.5 * 2; col = mix(GRASS[int(k)], GRASS[min(2, int(k) + 1)], k % 1)
+		c.drawLine(x, y, x + r.uniform(-4, 4), y - high, P(col, 255, r.uniform(1.1, 1.8)))
+
 STONE = ((48, 54, 62), (84, 92, 102), (128, 136, 144))
 MOSS = ((34, 70, 42), (66, 112, 64))
 def stone(w, h):
@@ -72,7 +81,7 @@ def stone(w, h):
 		for i in range(9):
 			a = math.pi + math.pi * i / 8
 			pts.append((math.cos(a) * w / 2 * r.uniform(.9, 1.05), math.sin(a) * h * r.uniform(.85, 1.05) + SINK * .6))
-		pts += [(w * .45, SINK), (-w * .45, SINK)]
+		pts += [(w * .4, SINK * .7), (-w * .4, SINK * .7)]
 		path = blob(pts); c.save(); c.clipPath(path, doAntiAlias=True)
 		c.drawPath(path, P(STONE[1]))
 		c.drawPath(minus(path, moved(path, -w * .22, -h * .28)), P(STONE[0]))  # тень справа снизу
@@ -82,7 +91,7 @@ def stone(w, h):
 			c.drawOval(skia.Rect.MakeLTRB(x - 4, y - 2.5, x + 4, y + 2.5), P(MOSS[r.random() < .4]))
 		for i in range(2):  # трещины
 			x = r.uniform(-w * .25, w * .2); c.drawLine(x, -h * .5, x + r.uniform(-8, 8), -h * .1, P(STONE[0], 255, 1.2))
-		c.restore()
+		c.restore(); grass(c, r, w * 1.1)
 	return draw
 
 BARK = ((24, 19, 16), (40, 31, 26), (74, 66, 58)); WOOD = ((44, 34, 27), (66, 52, 40))
@@ -125,6 +134,7 @@ def stump(w, h, broken):
 				x = r.uniform(-w * .45, w * .45); c.drawCircle(x, ry * r.choice((1, -1)) * .9, r.uniform(1.5, 3), P(BARK[0]))
 			c.restore()
 			c.drawOval(rect, P(BARK[0], 255, 1.5)); c.restore()
+		grass(c, r, w * 2.1)
 	return draw
 
 os.makedirs(OUT, exist_ok=True)

@@ -5,18 +5,19 @@ extends Node2D
 ## Чем ближе дом к гибели, тем сильнее дерево качает и тем гуще сыплется листва.
 
 const GREEN := Color(0.4, 1.0, 0.5)
-const ROOTS := 143.0           # от середины картинки до земли: корни стоят, гнётся всё, что выше
 const STIFF := 95.0            # упругость ствола: больше — быстрее качается
 const DAMPING := 2.6           # как скоро успокаивается
-const PUSH := 0.95             # толчок от одного удара
-const MAX_LEAN := 0.13         # сильнее не наклонится (радианы)
-const CROWN := Rect2(-150.0, -145.0, 290.0, 130.0)  # где листва, от середины картинки
+const PUSH := 0.42             # толчок от одного удара
+const MAX_LEAN := 0.06         # сильнее не наклонится (радианы)
+const USUAL := 143.0           # высота дерева первого уровня: кто выше, клонится меньше, иначе макушку мотает
 const COLORS := [Color(0.5, 0.55, 0.16), Color(0.38, 0.45, 0.13), Color(0.62, 0.5, 0.15), Color(0.28, 0.6, 0.24)]
 const MAX_LEAVES := 90
 const LIE_TIME := 2.5          # сколько лист лежит на земле, прежде чем растаять
 const SIGHT := 1300.0          # дальше от героя не трудимся: за экраном
 
 var tree: Sprite2D
+var roots: float = 143.0       # от середины картинки до земли: корни стоят, гнётся всё, что выше
+var crown := Rect2(-150.0, -145.0, 290.0, 130.0)  # где листва, от середины картинки
 var heart: Vector2             # где сердце (на карте)
 
 var _home: Vector2
@@ -51,7 +52,7 @@ func die() -> void:
 
 func shed(count: int) -> void:
 	for i in mini(count, MAX_LEAVES - _leaves.size()):
-		var at := CROWN.position + CROWN.size * Vector2(randf(), randf())
+		var at := crown.position + crown.size * Vector2(randf(), randf())
 		_leaves.append([at, randf_range(45.0, 95.0), randf_range(4.0, 7.5), randf() * TAU, COLORS.pick_random(), 0.0])
 
 ## Каждый кадр от дома. alive — сердце найдено и ещё бьётся
@@ -77,20 +78,20 @@ func _sway(delta: float, weak: float) -> void:
 	delta = minf(delta, 0.05)
 	_speed += (-STIFF * _lean - DAMPING * _speed) * delta
 	_lean = clampf(_lean + _speed * delta, -MAX_LEAN, MAX_LEAN)
-	var lean := _lean + weak * (0.006 * sin(_time * 2.1) + 0.003 * sin(_time * 9.0))
+	var lean := _lean * minf(1.0, USUAL / roots) + weak * (0.006 * sin(_time * 2.1) + 0.003 * sin(_time * 9.0))
 	tree.skew = lean
-	tree.position = _home + ROOTS * Vector2(sin(lean), 1.0 - cos(lean))
+	tree.position = _home + roots * Vector2(sin(lean), 1.0 - cos(lean))
 
 func _fall(delta: float) -> void:
 	if _leaves.is_empty():
 		return
 	for leaf in _leaves:
-		if leaf[0].y >= ROOTS:
+		if leaf[0].y >= roots:
 			leaf[5] += delta
 			continue
 		leaf[3] += delta * 2.6
 		leaf[0] += Vector2(cos(leaf[3]) * 42.0 + _lean * 500.0, leaf[1] * (0.65 + 0.5 * absf(sin(leaf[3])))) * delta
-		leaf[0].y = minf(leaf[0].y, ROOTS)
+		leaf[0].y = minf(leaf[0].y, roots)
 	_leaves = _leaves.filter(func(leaf): return leaf[5] < LIE_TIME)
 	queue_redraw()
 

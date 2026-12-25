@@ -20,6 +20,7 @@ func _go() -> void:
 	await _secret()
 	await _live()
 	await _tests()
+	await _swamp_test()
 	await _back_to_normal()
 	print("DONE %s bad=%d" % [opt.name, bad])
 	tree.quit()
@@ -143,11 +144,11 @@ func _secret() -> void:
 	await _type("LUKLUKYAN")
 	_is("открылась", _panel() != null, true)
 	await _shot("menu_fighters")
-	for i in range(2, 7):
+	for i in range(2, 8):
 		_panel()._tabs.current_tab = i
 		await _wait(0.2)
 		await _shot("menu_page%d" % i)
-	_panel()._tabs.current_tab = 7
+	_panel()._tabs.current_tab = 8
 	await _wait(0.2)
 	await _shot("menu_tests")
 	await _esc()
@@ -250,7 +251,7 @@ func _live() -> void:
 	_is("гриб как был", [mob.speed, mob.touch_damage, mob.damage], [80.0, 0.5, 25])
 	_is("обычная игра сохраняется", g.get_node("Manager")._save_game("user://trial.cfg"), true)
 	# «Проверка» в идущей игре
-	p._tabs.current_tab = 7
+	p._tabs.current_tab = 8
 	await _wait(0.1)
 	var press := func(text: String): p.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with(text))[0].pressed.emit()
 	press.call("+500 золота")
@@ -279,7 +280,7 @@ func _variants(p: AdminScreen, now_music: String) -> void:
 	_is("у мухи нет", p._picks.has("pick.Муха"), false)
 	var was := Tuning.edits.duplicate()
 	var old := Tuning.read(Tuning.OLD)
-	p._tabs.current_tab = 6
+	p._tabs.current_tab = 7
 	p._picks["pick.Монета"].pressed.emit()
 	_is("звучит первый вариант", [p._picks["pick.Монета"].text, file.call(s._sample.stream), s._sample.playing, s._sample.volume_db], ["вар 1", "Монета_вар1.wav", true, -12.5])
 	_is("в игре ещё прежний", file.call(s._streams["Монета"]), "Монета.wav")
@@ -295,8 +296,8 @@ func _variants(p: AdminScreen, now_music: String) -> void:
 	_is("проба другого леса", [s._music.stream_paused, s._ambient.stream_paused, file.call(s._sample.stream)], [false, s._ambient_name == "Ночной_лес", "Ночной_лес_вар1.mp3"])
 	await _wait(0.2)
 	_is("вкладка не шире экрана", p._tabs.size.x <= AdminScreen.WIDTH, true)
-	var page: ScrollContainer = p._tabs.get_child(6)
-	_is("звуки без прокрутки", [page.get_v_scroll_bar().visible, page.get_child(0).size.y <= page.size.y], [false, true])
+	var page: ScrollContainer = p._tabs.get_child(7)
+	_is("звуки не шире страницы, вниз можно прокрутить", [page.get_h_scroll_bar().visible, page.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED], [false, true])
 	print("звуки: высота %d из %d" % [page.get_child(0).get_combined_minimum_size().y, page.size.y])
 	await _shot("game_sounds")
 	p._approve()
@@ -320,7 +321,7 @@ func _tests() -> void:
 	await _wait(0.2)
 	var p := _panel()
 	Tuning.immortal = true
-	p._tabs.current_tab = 7
+	p._tabs.current_tab = 8
 	p.find_children("*", "Button", true, false).filter(func(b): return b.text == "Начать")[0].pressed.emit()
 	g = await _open("", 1.5)
 	for screen in g.get_children().filter(func(c): return c is StoryScreen): screen.close()
@@ -347,10 +348,24 @@ func _tests() -> void:
 	await _shot("king_night")
 	_is("логово пало", g.get_node_or_null("House/MonsterHouse2") == null or g.get_node("House/MonsterHouse2").is_destroyed, true)
 
+# ── проба на болоте и его числа ──
+func _swamp_test() -> void:
+	Tuning.approve({"lame.king_health": 700, "yaga.broom_hit": 10, "crow.peck": 5, "balance.HATLESS_DAMAGE": 150})
+	Places.now = 1
+	Tuning.from_day = 6
+	var g = await _open(Places.LIST[1]["scene"], 1.5)
+	_is("шестой день на болоте", [g.current_day, Tuning.testing, g.yaga_now], [6, true, false])
+	var crow := Crow.new()
+	var witch := Yaga.new()
+	var lame = load("res://Mobs/limping_king.gd").new()
+	_is("числа болота", [lame.king_health, witch.broom_hit, crow.peck, Balance.HATLESS_DAMAGE], [700, 10, 5, 1.5])
+	for node in [crow, witch, lame]: node.free()
+	Tuning.approve({})
+
 # ── обычная игра после проверочной ──
 func _back_to_normal() -> void:
-	var menu := await _open("res://UI/MainMenu/main.tscn")
-	menu._start()
+	await _open("res://UI/MainMenu/main.tscn")
+	Places.start(get_tree(), 0)
 	Global.intro_seen = true
 	var g = await _open("")
 	_is("снова первый день", [g.current_day, Tuning.testing, Tuning.immortal], [1, false, false])

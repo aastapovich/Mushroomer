@@ -47,6 +47,7 @@ func _play() -> void:
 # Изба закрывает собой лес, но лежит под чёрными полосами
 func _at_home() -> void:
 	var izba := Izba.new()
+	izba.hour = game.level_number
 	add_child(izba)
 	move_child(izba, 0)
 	await fade(0.0, 1.2)

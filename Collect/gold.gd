@@ -4,6 +4,7 @@ extends CharacterBody2D
 @onready var timer_set = $LifeTimer
 @export var lifetime: float = 8.0  # секунд до исчезновения
 @export var value: int = 1          # сколько единиц даёт при подборе
+static var plenty: int = 1          # золотой гриб: столько монет вместо одной сыплется с побитых (morning_treat.gd)
 var add_time: int
 var _gone: bool = false  # подобрана или исчезает: магнит больше не тянет, в сохранение не идёт
 

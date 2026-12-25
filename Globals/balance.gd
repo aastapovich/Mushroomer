@@ -70,6 +70,23 @@ static var HOUSE_GOLD := 30           ## За Дом монстров и за л
 static var HOUSE_DIAMONDS := 5
 static var HOUSE_RED := 3
 static var LAIR_RED := 5              ## Красных алмазов за логово Короля
+# Второй уровень: сколько враги дают сверх обычного, чтобы успеть прокачаться до терема (swamp.gd)
+static var SWAMP_SKELETON_GOLD := 1
+static var SWAMP_SKELETON_BONES := 2
+static var SWAMP_MUSHROOM_GOLD := 4
+static var SWAMP_MUSHROOM_DIAMONDS := 1
+static var SWAMP_KIKIMORA_GOLD := 2   ## Своих монет у кикиморы за удар (на первые три удара)
+static var CROW_GOLD := 4             ## Монет сыплется из сбитой вороны
+static var HATLESS_DAMAGE := 1.2      ## Без шляпы удары больнее во столько раз
+# Утренние грибы (Building/morning_treat.gd): во сколько раз что меняется до следующего утра
+static var MUSHROOM_STICK := 1.33     ## Красный: удар палкой
+static var MUSHROOM_HEALTH := 0.8     ## и здоровье
+static var MUSHROOM_LIGHTNING := 0.5  ## Синий: отдых между молниями
+static var MUSHROOM_PACE := 0.9       ## и скорость
+static var MUSHROOM_GOLD := 2         ## Золотой: монет с врагов
+static var MUSHROOM_WAVE := 1.33      ## и скелетов ночью
+static var HUT_KICK := 15             ## Сытая избушка: урон от пинка
+static var HUT_KICK_REST := 3.6       ## и секунд между пинками
 
 
 const MAX_LEVEL := 5

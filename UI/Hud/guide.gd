@@ -12,7 +12,6 @@ const PIXELS_IN_METER := 50.0
 const ALARM_TIME := 2.0        # сколько секунд мигает стрелка после удара по лавке
 const HURRY_TIME := 30.0       # за сколько секунд до ночи звать к лавке
 const NEAR_HOUSE := 900.0      # отсюда напоминаем, что бить
-const TREE := -399.0           # где дерево с сердцем относительно дома
 const ARROW_Y := 400.0
 const ARROW_STEP := 42.0
 
@@ -71,6 +70,9 @@ func _process(delta: float) -> void:
 # ─── Цель ────────────────────────────────────────────────────────────────────
 
 func _find_goal(houses: Array) -> String:
+	var own: String = game.own_goal()
+	if own != "":
+		return own
 	if game.boss_state == game.Boss.ALIVE:
 		return "Победи Короля скелетов!"
 	if game.boss_state == game.Boss.LAST_STAND:
@@ -81,7 +83,7 @@ func _find_goal(houses: Array) -> String:
 		return "Защити лавку от скелетов"
 	if not houses.is_empty():
 		var house: Node2D = houses[0]
-		var away: float = house.global_position.x + TREE - game.player.global_position.x
+		var away: float = house.global_position.x + house.heart_at.x - game.player.global_position.x
 		if not house.heart_found:
 			return "Дом палкой не возьмёшь. Осмотри всё вокруг" if _edge_side(house) == 0 else "Обследуй лес: монстры откуда-то приходят"
 		if absf(away) < NEAR_HOUSE:
@@ -105,6 +107,9 @@ func _show_goal(text: String) -> void:
 	_tween.tween_property(_goal, "modulate", Color.WHITE, 1.2)
 
 func _update_time() -> void:
+	if game.chasing:
+		_time.text = ""  # сутки стоят
+		return
 	var left: float = game.timer.time_left
 	if game.is_night():
 		_time.text = Lang.t("До рассвета %s") % _clock_text(left)
@@ -129,11 +134,16 @@ func _edge_side(target: Node2D) -> int:
 
 func _update_arrows(houses: Array) -> void:
 	_arrows.clear()
+	if game.chasing:
+		queue_redraw()
+		return
 	_add_arrow(Signals.shop, "Лавка", ALARM if _alarm > 0.0 else GOLD)
 	for house in houses.filter(func(h): return h.heart_found):
 		_add_arrow(house, "Логово" if house.royal else "Дом монстров", PALE)
 	if is_instance_valid(game.king) and game.king.alive:
 		_add_arrow(game.king, "Король", ALARM)
+	for mark in game.landmarks():
+		_add_arrow(mark[0], mark[1], ALARM if mark[0] is Yaga else PALE)
 	queue_redraw()
 
 func _add_arrow(target: Node2D, title: String, color: Color) -> void:

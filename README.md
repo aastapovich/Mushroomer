@@ -60,7 +60,7 @@
 
 Файлы лежат в `Assets/Sound` и названы по-русски: чтобы заменить звук, положи свой файл с тем же именем (подробно — в `КАК ЗАМЕНИТЬ ЗВУК.txt`). Громкость каждого звука — в `Globals/sounds.gd`, общая — в «Настройки → Звук» (в главном меню и на паузе).
 
-Звуки и музыка — с OpenGameArt.org и Freesound.org, лицензия CC0. Авторы: artisticdude, rubberduck, Colodical, AntumDeluge, syncopika, cynicmusic, Emma_MA, Juhani Junkala (SubspaceAudio), Kenney, qubodup, Independent.nu, Darsycho, NenadSimic, Bobjt, Spring Spring, MouseBYTE, congusbongus, TAD, PagDev, TinyWorlds, Kinoton. Кто что записал — в том же файле. Вздохи героя записал автор игры.
+Звуки и музыка — с OpenGameArt.org и Freesound.org, лицензия CC0. Авторы: artisticdude, rubberduck, Colodical, AntumDeluge, syncopika, cynicmusic, Emma_MA, Juhani Junkala (SubspaceAudio), Kenney, qubodup, Independent.nu, Darsycho, NenadSimic, Bobjt, Spring Spring, MouseBYTE, congusbongus, TAD, PagDev, TinyWorlds, Kinoton, CleytonKauffman, gtjuks, sound368, Vrymaa, BMacZero, TRP, evsecrets, CapsLok. Кто что записал — в том же файле. Вздохи героя записал автор игры.
 
 Шрифты — Ruslan Display и Kurale, лицензия OFL.
 

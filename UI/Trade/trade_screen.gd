@@ -203,7 +203,7 @@ func _sieges_left(id: String) -> int:
 
 # Есть ли что покупать (деньги не учитываются)
 func _is_available(id: String) -> bool:
-	if id == "lightning" and not game.player.laser_unlocked:
+	if id == "lightning" and not game.player.has_lightning():
 		return false  # молния — дар Лунного Шара: пока спит, качать нечего
 	if game.upgrades.has(id):
 		return game.upgrades[id] < Balance.MAX_LEVEL and _sieges_left(id) == 0
@@ -230,7 +230,7 @@ func _unavailable_text(id: String) -> String:
 		return Lang.t("ещё %d осада" if sieges == 1 else ("ещё %d осады" if sieges < 5 else "ещё %d осад")) % sieges
 	if id == "repair":
 		return "лавка цела"
-	if id in ["charge", "lightning"] and not game.player.laser_unlocked:
+	if (id == "charge" and not game.player.laser_unlocked) or (id == "lightning" and not game.player.has_lightning()):
 		return "дар ещё спит"
 	return "максимум"
 

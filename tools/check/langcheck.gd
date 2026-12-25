@@ -101,7 +101,7 @@ func _wait(s: float) -> void:
 
 # Ищет видимую кириллицу и сохраняет экран
 func _shot(what: String) -> void:
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw()  # окно могут закрыть другие окна: сам кадр тогда не рисуется
 	for node in get_tree().root.find_children("*", "Control", true, false):
 		if not node.is_visible_in_tree() or not ("text" in node): continue
 		var words: String = node.atr(node.text)
@@ -131,7 +131,7 @@ func _menu() -> void:
 	var s = m.get_children().filter(func(c): return c is SettingsScreen)[0]
 	for tab in ["sound", "combat", "lang"]:
 		await _wait(0.3)
-		await RenderingServer.frame_post_draw
+		RenderingServer.force_draw()  # окно могут закрыть другие окна: сам кадр тогда не рисуется
 		get_tree().root.get_texture().get_image().save_png("%s/menu_%s_ru.png" % [out, tab])
 		if tab != "lang": s._tabs.current_tab += 1
 	s.find_children("*", "Button", true, false).filter(func(b): return b.text == "English")[0].pressed.emit()
@@ -226,7 +226,7 @@ func _story() -> void:
 	Lang._apply("ru")
 	var ru = g._show_story(Story.INTRO)
 	await _wait(1.0)
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw()  # окно могут закрыть другие окна: сам кадр тогда не рисуется
 	get_tree().root.get_texture().get_image().save_png(out + "/story_ru_intro.png")
 	print("GOAL button ru: ", ru._button.get_global_rect())
 	ru.close()

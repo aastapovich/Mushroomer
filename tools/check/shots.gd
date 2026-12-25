@@ -50,7 +50,7 @@ func _wait(s: float) -> void:
 	await get_tree().create_timer(s, true).timeout
 
 func _shot(what: String) -> void:
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw()  # окно могут закрыть другие окна: сам кадр тогда не рисуется
 	var root := get_tree().root
 	print("%s %s window=%s mode=%s scale_size=%s visible=%s tex=%s" % [tag, what, root.size, root.mode,
 		root.content_scale_size, root.get_visible_rect().size, root.get_texture().get_size()])

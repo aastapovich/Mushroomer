@@ -19,6 +19,7 @@ var _black := ColorRect.new()
 var _caption: Label
 var _hint: Label
 var _type: Tween
+var _stop_at: float = 1.0      # докуда печатать титр: весь или до строки, что выйдет позже
 
 func _ready() -> void:
 	layer = 20
@@ -65,8 +66,27 @@ func say(text: String) -> void:
 		_type.kill()
 	_caption.text = text
 	_caption.visible_ratio = 0.0
+	_caption.visible_characters_behavior = TextServer.VC_CHARS_BEFORE_SHAPING
+	_stop_at = 1.0
 	_type = create_tween()
 	_type.tween_property(_caption, "visible_ratio", 1.0, text.length() * LETTER)
+
+## Печатает титр только до этого знака, остальное место уже занято. Дальше — say_rest()
+func say_until(text: String, stop: String) -> void:
+	say(text)
+	_caption.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING   # первая строка не прыгнет, когда выйдет вторая
+	_type.kill()
+	var shown := atr(text)   # на другом языке строка другой длины
+	_stop_at = float(maxi(shown.find(stop), 0)) / shown.length()
+	_type = create_tween()
+	_type.tween_property(_caption, "visible_ratio", _stop_at, shown.length() * _stop_at * LETTER)
+
+func say_rest() -> void:
+	_type.kill()
+	_caption.visible_ratio = maxf(_caption.visible_ratio, _stop_at)
+	_stop_at = 1.0
+	_type = create_tween()
+	_type.tween_property(_caption, "visible_ratio", 1.0, atr(_caption.text).length() * (1.0 - _caption.visible_ratio) * LETTER)
 
 ## Ждёт столько секунд или нажатия. false — сценку пропустили
 func hold(seconds: float) -> bool:
@@ -75,10 +95,10 @@ func hold(seconds: float) -> bool:
 	while left > 0.0 and not _next and not skipped and is_inside_tree():
 		await get_tree().process_frame
 		left -= get_process_delta_time()
-		if _next and _caption.visible_ratio < 1.0:  # первое нажатие только допечатывает
+		if _next and _caption.visible_ratio < _stop_at - 0.001:  # первое нажатие только допечатывает
 			_next = false
 			_type.kill()
-			_caption.visible_ratio = 1.0
+			_caption.visible_ratio = _stop_at
 	return not skipped
 
 ## Затемнение: 1.0 — чёрный экран
@@ -94,6 +114,22 @@ func clear_caption() -> void:
 	if _type:
 		_type.kill()
 	_caption.text = ""
+
+## Золотая надпись на чёрном: следующего уровня ещё нет
+func to_be_continued() -> void:
+	skipped = false  # надпись показываем и после Esc
+	clear_caption()
+	_hint.hide()
+	var title := Wood.text(_black, Story.TO_BE_CONTINUED, 64, Wood.GOLD)
+	title.add_theme_font_override("font", Wood.TITLE_FONT)
+	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.modulate.a = 0.0
+	var tween := create_tween()
+	tween.tween_property(title, "modulate:a", 1.0, 1.0)
+	tween.tween_interval(2.5)
+	await tween.finished
 
 ## Полосы уезжают, сценка закончилась
 func close() -> void:

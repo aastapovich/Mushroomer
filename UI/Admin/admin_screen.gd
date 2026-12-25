@@ -163,7 +163,7 @@ func _build_upgrades(column: Node) -> void:
 func _build_sounds(column: Node) -> void:
 	_add_label(column, "Децибелы: на 6 меньше — вдвое тише. «>» или Enter — послушать. Крайняя кнопка — другой звук, правый щелчок — назад", PALE, 16)
 	var row := _add_row(column)
-	row.theme = _plain_theme(14, 2.0)  # мелко, зато все звуки видны без прокрутки
+	row.theme = _plain_theme(14, 0.0)  # мелко, зато все звуки видны без прокрутки
 	row.add_theme_constant_override("separation", 40)
 	var sounds := Sounds.VOLUME.keys()
 	var tall := ceili(sounds.size() / 3.0)
@@ -229,7 +229,14 @@ func _build_tests(column: Node) -> void:
 		hard[0] = (hard[0] + 1) % Levels.LIST.size()
 		show_hardness.call())
 	show_hardness.call()
-	_add_button(start, "Начать", func(): _start_test(day, level, hard[0]))
+	var place := [1 if _game() and _game().scene_file_path == Places.LIST[1]["scene"] else 0]
+	var where := _add_button(start, "", func(): pass)
+	var show_where := func(): where.text = "Место: %s" % Places.LIST[place[0]]["name"].to_lower()
+	where.pressed.connect(func():
+		place[0] = (place[0] + 1) % Places.LIST.size()
+		show_where.call())
+	show_where.call()
+	_add_button(start, "Начать", func(): _start_test(day, level, hard[0], place[0]))
 
 	var game := _game()
 	_add_label(column, "В той игре, что сейчас на паузе. Нажмёшь что-нибудь отсюда — и она тоже перестанет сохраняться" if game
@@ -264,7 +271,7 @@ func _game() -> Node:
 	var scene := get_tree().current_scene
 	return scene if scene and scene.has_method("retune") else null
 
-func _start_test(day: LineEdit, level: LineEdit, hard: int) -> void:
+func _start_test(day: LineEdit, level: LineEdit, hard: int, place: int = 0) -> void:
 	for ask in [[day, 1, 30, "День"], [level, 0, Balance.MAX_LEVEL, "Уровень улучшений"]]:
 		var text: String = ask[0].text.strip_edges()
 		if not text.is_valid_int() or text.to_int() < ask[1] or text.to_int() > ask[2]:
@@ -277,7 +284,8 @@ func _start_test(day: LineEdit, level: LineEdit, hard: int) -> void:
 	Global.intro_seen = true
 	Global.load_on_start = false
 	get_tree().paused = false
-	get_tree().change_scene_to_file("res://game.tscn")
+	Places.now = place
+	get_tree().change_scene_to_file(Places.LIST[place]["scene"])
 
 func _give(money: String, count: int) -> void:
 	var hud: GameHUD = _game().get_node("UI/HUD")

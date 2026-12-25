@@ -400,6 +400,10 @@ func take_damage(amount: int) -> void:
 	sprite.self_modulate = Color(3, 3, 3)
 	create_tween().tween_property(sprite, "self_modulate", COLOR_RAGE if raging else COLOR_NORMAL, 0.15)
 
+## Лазер и молния: хромой Король от них не закрывается (limping_king.gd)
+func take_magic(amount: int) -> void:
+	take_damage(amount)
+
 func _check_rage() -> void:
 	if not raging and health <= king_health / 2.0:
 		raging = true
