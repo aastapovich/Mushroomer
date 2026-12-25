@@ -49,6 +49,8 @@ func _on_picup_area_body_entered(_body: Node2D) -> void:
 	if _gone:
 		return
 	(Signals.red_changed if red else Signals.diamond_changed).emit(value)
+	if _body == Signals.player:
+		_body.rig.face.cheer()
 	if Sounds.has("Алмаз"):
 		Sounds.play("Алмаз", global_position, 0.04)
 	else:

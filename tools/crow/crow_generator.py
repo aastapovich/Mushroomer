@@ -4,7 +4,7 @@
 import skia, math, os, random, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..', '..')
 INK = (13, 13, 18); LINE = 6
-F, F_D, F_L = (62, 68, 98), (38, 41, 62), (112, 124, 166)      # перо
+F, F_D, F_L, F_FAR = (41, 41, 49), (25, 25, 31), (108, 114, 138), (18, 18, 23)      # чёрное перо, тень, отблеск, дальнее перо
 BEAK, BEAK_D, BEAK_L = (196, 150, 74), (138, 94, 42), (238, 204, 132)
 LEG, LEG_D = (176, 128, 66), (112, 76, 38)
 RED, RED_D = (184, 40, 40), (120, 24, 32)
@@ -73,8 +73,10 @@ def scarf_band(tails=True):   # платок в цветочек, как у хо
 		c.drawPath(smooth([(-138, -222), (-86, -203), (-30, -214), (22, -240)], False), P((226, 84, 70), 255, 3))
 	shape(bib, RED, deco)
 	if tails: shape(smooth([(14, -252), (30, -258), (40, -244), (30, -230), (14, -234)]), RED)
+SLIM = .84   # стройнее, чем нарисована: тело сжато, голова и лапы прежние
 def perched(with_head=True):   # смотрит влево, лапы на ветке в точке 0,0
-	for x, y, a, L, w in ((84, -104, 24, 150, 34), (80, -92, 34, 158, 36), (70, -80, 45, 146, 36)): feather(x, y, a, L, w, F_D, (26, 28, 44))
+	c.save(); c.translate(-26, 0); c.scale(SLIM, 1); c.translate(26, 0)
+	for x, y, a, L, w in ((84, -104, 24, 150, 34), (80, -92, 34, 158, 36), (70, -80, 45, 146, 36)): feather(x, y, a, L, w, F_D, F_FAR)
 	leg(-6, -56, 2, -4); leg(-52, -58, -46, -4)
 	body = smooth([(-92, -240), (-136, -170), (-122, -96), (-72, -50), (-6, -40), (62, -62), (100, -108), (92, -178), (48, -232), (-20, -262)])
 	def deco():
@@ -82,10 +84,13 @@ def perched(with_head=True):   # смотрит влево, лапы на вет
 	shape(body, F, deco)
 	for x, d in ((-52, 1), (-6, 1)): shape(curve((x - 26, -74), (x - 30, -34, x + 2, -26), (x + 28, -36, x + 24, -76)), F, lambda: c.drawRect(skia.Rect.MakeLTRB(x + 4, -80, x + 40, -20), P(F_D)), 5)
 	c.drawPath(smooth([(-84, -88), (-76, -66), (-52, -72), (-29, -84), (-6, -72), (18, -66), (26, -88), (-28, -112)]), P(F))
+	c.restore()
 	for x in (-46, 2): claws(x, 2)
+	c.save(); c.translate(-26, 0); c.scale(SLIM, 1); c.translate(26, 0)
 	for i, (a, L, w) in enumerate(((52, 172, 40), (45, 184, 42), (38, 178, 42), (30, 160, 42))): feather(-14 + i * 14, -196 - i * 6, a, L, w)   # сложенное крыло
 	shoulder = smooth([(-44, -190), (-30, -232), (14, -246), (62, -222), (88, -176), (76, -150), (52, -158), (36, -136), (14, -148), (-6, -132), (-22, -152), (-40, -158)])
 	shape(shoulder, F, lambda: (c.drawPath(smooth([(-36, -212), (10, -234), (56, -210)], False), P(F_L, 255, 6)), scales([(x, y, 15) for x, y in ((-14, -190), (16, -198), (46, -190), (2, -166), (32, -168), (60, -166))])))
+	c.restore()
 	if with_head: head(True)
 def head(open_, lid=-20):
 	tuft(-16, -300, ((-6, 58, 24), (14, 62, 26), (32, 54, 26))); scarf_band()
@@ -105,22 +110,42 @@ def flying(hat):   # летит влево, шляпа в лапах
 	w = 206; h = w * hat.height() / hat.width(); c.save(); c.translate(32, -62); c.rotate(-9); c.drawImageRect(hat, skia.Rect.MakeXYWH(-w / 2, -10, w, h), SM); c.restore()
 	for x in (14, 48): claws(x, -52)
 def flying_body():
-	for a in (16, 4, -8): feather(120, -150, a, 160, 38, F_D, (26, 28, 44))
+	c.save(); c.translate(0, -180); c.scale(1, SLIM); c.translate(0, 180); flying_shape(); c.restore()
+def flying_shape():
+	for a in (16, 4, -8): feather(120, -150, a, 160, 38, F_D, F_FAR)
 	for x in (18, 52): leg(x, -110, x - 4, -58)
 	body = smooth([(-92, -236), (-104, -170), (-52, -118), (30, -100), (104, -118), (156, -152), (120, -186), (40, -222), (-20, -254)])
 	shape(body, F, lambda: (c.drawPath(smooth([(-100, -130), (0, -134), (170, -160), (150, -80), (-60, -80)]), P(F_D)), scales([(x, y, 14) for x, y in ((-62, -158), (-30, -140), (4, -134), (40, -130))])))
-def snag():   # коряга; сук, на котором сидит ворона, — в точке 0,0
-	trunk = curve((60, 330), (92, 200, 74, 90), (66, 40, 96, -34), (104, -60, 100, -96), (118, -84, 124, -70), (134, -92, 148, -104), (150, -40, 142, 10), (134, 120, 168, 220), (176, 280, 196, 330))
-	branch = curve((96, 60), (20, 44, -70, 38), (-150, 34, -206, 4), (-214, -14, -238, -26), (-206, -26, -188, -14), (-196, -40, -190, -58), (-172, -30, -150, -10), (-90, 10, 0, 6), (60, 4, 104, 2))
-	twig = curve((128, 96), (190, 70, 226, 20), (232, 4, 258, -8), (246, 14, 250, 22), (266, 18, 284, 22), (250, 40, 236, 60), (200, 110, 134, 140))
-	for p in (twig, branch, trunk):
-		def deco():
-			r = random.Random(5); b = p.getBounds()
-			c.drawRect(skia.Rect.MakeLTRB(120, -120, 300, 340), P(WOOD_D, 150))
-			for _ in range(26): x, y = r.uniform(b.left(), b.right()), r.uniform(b.top(), b.bottom()); up = p is trunk; c.drawPath(smooth([(x, y), (x + (4 if up else 24), y + (30 if up else 3)), (x + (0 if up else 52), y + (64 if up else 8))], False), P(r.choice((WOOD_D, WOOD_D, WOOD_L)), 200, 3))
-			for _ in range(40): x, y = r.uniform(b.left(), b.right()), b.top() + r.random() ** 2 * b.height() * .8; oval(x, y, r.uniform(5, 11), r.uniform(3, 6), P((78, 112, 52) if r.random() < .6 else (112, 146, 70), 210 if r.random() < .5 else 0))
-		shape(p, WOOD, deco)
-	oval(112, 120, 15, 24, P(INK)); oval(114, 122, 9, 17, P((32, 22, 18)))
+def limb(pts):   # ветка по точкам x, y, толщина: плавно сужается
+	left, right = [], []
+	for i, (x, y, w) in enumerate(pts):
+		a, b = pts[max(0, i - 1)], pts[min(len(pts) - 1, i + 1)]; d = math.hypot(b[0] - a[0], b[1] - a[1]); nx, ny = (a[1] - b[1]) / d * w / 2, (b[0] - a[0]) / d * w / 2
+		left.append((x + nx, y + ny)); right.append((x - nx, y - ny))
+	return smooth(left + right[::-1])
+def snag():   # коряга: сухая тонкая ольха; сук, на котором сидит ворона, — в точке 0,0
+	trunk = [(122, 330, 58), (116, 260, 42), (108, 180, 35), (113, 100, 32), (120, 30, 27), (114, -30, 19), (122, -74, 12), (118, -108, 3)]
+	branch = [(116, 62, 25), (78, 34, 20), (30, 15, 17), (-30, 11, 15), (-90, 14, 12), (-144, 4, 9), (-188, -16, 6), (-226, -22, 2)]
+	thin = [[(-118, 11, 8), (-142, 30, 6), (-172, 36, 4), (-190, 50, 1.5)], [(-152, 2, 7), (-168, -26, 5), (-166, -48, 3), (-176, -66, 1.5)], [(62, 28, 9), (44, 52, 6), (40, 74, 3), (28, 90, 1.5)],
+		[(114, 96, 18), (152, 74, 12), (190, 60, 9), (222, 28, 6), (252, 14, 2)], [(196, 56, 7), (224, 60, 5), (250, 50, 3), (270, 54, 1.5)], [(168, 68, 7), (178, 40, 5), (172, 18, 3), (180, 0, 1.5)],
+		[(117, -14, 11), (140, -40, 7), (146, -66, 4), (160, -84, 1.5)], [(110, 158, 11), (84, 140, 6), (74, 120, 2)]]
+	wood = [limb(q) for q in thin + [branch, trunk]]
+	for q in wood: c.drawPath(q, P(INK, w=LINE * 1.7))   # сначала вся обводка: в развилках не остаётся швов
+	for q in wood: c.drawPath(q, P(WOOD))
+	r = random.Random(5)
+	for pts, q in zip(thin + [branch, trunk], wood):
+		up = pts is trunk; c.save(); c.clipPath(q, True)
+		side = [(x + (w * .3 if up else 0), y + (0 if up else w * .34)) for x, y, w in pts]; c.drawPath(smooth(side, False), P(WOOD_D, 200, max(w for _, _, w in pts) * .42))   # тень с одной стороны
+		c.drawPath(smooth([(x - (w * .3 if up else 0), y - (0 if up else w * .28)) for x, y, w in pts], False), P(WOOD_L, 170, 3))
+		if pts is trunk or pts is branch:
+			for _ in range(16 if up else 9):   # трещины вдоль коры
+				k = r.uniform(0, len(pts) - 1.6); i = int(k); f = k - i; a, b = pts[i], pts[i + 1]; o = r.uniform(-.25, .3)
+				x, y = a[0] + (b[0] - a[0]) * f + (a[2] * o if up else 0), a[1] + (b[1] - a[1]) * f + (0 if up else a[2] * o); d = math.hypot(b[0] - a[0], b[1] - a[1]); L = r.uniform(12, 30)
+				c.drawLine(x, y, x + (b[0] - a[0]) / d * L, y + (b[1] - a[1]) / d * L, P(INK, 120, 2.2))
+		c.restore()
+	oval(110, 128, 7, 13, P(INK)); oval(111, 129, 3.6, 8.5, P((32, 22, 18)))   # дупло от сучка
+	for x, y, rx, ry in ((92, 40, 17, 5), (72, 26, 12, 4), (-84, 9, 13, 3.4), (-106, 9, 8, 3), (166, 66, 12, 3.6), (102, 230, 9, 15), (98, 262, 11, 18), (106, 200, 5, 10)):   # мох
+		oval(x, y, rx, ry, P((62, 90, 44))); oval(x - rx * .15, y - ry * .25, rx * .7, ry * .55, P((112, 146, 70), 200))
+	for x, y, L in ((-96, 14, 26), (-86, 14, 15), (84, 40, 24), (172, 70, 20)): c.drawPath(smooth([(x, y), (x + 2, y + L * .5), (x - 1, y + L)], False), P((84, 116, 58), 220, 2.6))   # свисает лишайник
 
 def parts(where):   # те же мазки, что в tools/hero/peasant_generator.py, но шляпа отдельно, а под ней — волосы
 	src = open(os.path.join(ROOT, 'tools', 'hero', 'peasant_generator.py'), encoding='utf-8').read().split('# закрытые глаза')[0]
@@ -163,7 +188,7 @@ def shadow():   # одно пятно: размывает и качает его
 	c.saveLayer(None, skia.Paint(ColorFilter=skia.ColorFilters.Blend(skia.ColorBLACK, skia.BlendMode.kSrcIn)))
 	c.save(); c.translate(34, -196); near_wing(); c.restore(); flying_body(); head(False); c.restore()
 def near_wing(): wing(7, 280, 46, -86, -14, F, F_D); shape(smooth([(-34, 6), (-28, -34), (4, -50), (36, -28), (40, 6), (4, 24)]), F, lambda: c.drawPath(smooth([(-20, -22), (4, -38), (26, -20)], False), P(F_L, 255, 6)))
-def far_wing(): c.save(); c.rotate(-34); wing(6, 250, 42, -92, -40, F_D, (26, 28, 44)); c.restore()
+def far_wing(): c.save(); c.rotate(-34); wing(6, 250, 42, -92, -40, F_D, F_FAR); c.restore()
 
 if __name__ == '__main__':
 	OUT = os.path.join(ROOT, 'Assets', 'Enemy', 'Crow'); os.makedirs(OUT, exist_ok=True)

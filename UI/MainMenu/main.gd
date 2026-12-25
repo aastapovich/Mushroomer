@@ -31,6 +31,7 @@ func _dress_up() -> void:
 	scene.add_child(figures)
 	_add_figure(figures, preload("res://Player/player.tscn"), -HEROES, 1.0)
 	_add_figure(figures, preload("res://Mobs/mushroom.tscn"), HEROES, -1.0)
+	_figures[0].get_node("AnimatedSprite2D/Rig").face.in_menu = true   # поглядывает на нас и на гриб
 	$CanvasLayer.visibility_changed.connect(func():
 		if $CanvasLayer.visible:
 			_spread(HEROES))  # вернулись в меню

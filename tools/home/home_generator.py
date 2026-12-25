@@ -28,8 +28,20 @@ layer('cloud',-140,-50,280,110,1.5,lambda a: puffs(a,0,((0,0,1.),)))
 # пригорки: чем дальше, тем меньше нужно ширины
 for i,(x0,w,k) in enumerate(((-900,2880,1.2),(-1140,3110,1.2),(-1500,3470,1.15))): layer('hill_%d'%i,x0,320,w,(230,270,310)[i],k,lambda a: (HILLS[i](a,0),mist(a,*MISTS[i],x0,x0+w)),False)
 # поляна с тропинкой — два куска
-for i in (0,1): layer('meadow_%d'%i,LEFT+i*2350,535,2350,275,1.5,lambda a: (meadow(a,0,LEFT,RIGHT),path(a),[a.shroom(x,WAY-24,s,c,True) for x,s,c in ((-2260,15,0xb8322a),(-1840,13,0xa5662e),(-1200,14,0xb8322a),(-860,17,0xa5662e),(-640,12,0xb8322a),(-330,18,0xb8322a),(-90,14,0xa5662e))]),False)
-for i in range(3): layer('tuft_%d'%i,-40,-30,80,50,1.5,lambda a: [a.line(a.r.choice((0x56783a,0x40602f,0x6d8a44)),2,g,6,g+a.R(-4,4),-a.R(4,15),t=0) for g in [a.R(-24,24) for _ in range(18)]],seed=i+1)
+for i in (0,1): layer('meadow_%d'%i,LEFT+i*2350,535,2350,275,1.5,lambda a: (meadow(a,0,LEFT,RIGHT),path(a)),False)
+# трава у комля сосны: шире ствола и ниже его среза, чтобы дерево не стояло как спиленное. Срез — на высоте 0
+def tuft(a):
+    a.c.drawOval(skia.Rect.MakeLTRB(-66,-9,66,9),skia.Paint(AntiAlias=True,Color=C(0x2f4a28,235),MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,3.5)))
+    for g,y in sorted(((a.R(-78,78),a.R(-5,10)) for _ in range(210)),key=lambda v: v[1]):
+        far=abs(g)/78; y=y*(1-far*.75)+far*2; h=a.R(11,27)*(1-far*.45)*(1 if y<4 else .7); lean=a.R(-7,7)+g*.05; w=a.R(1.5,2.7)
+        q=skia.Path(); q.moveTo(g-w,y); q.quadTo(g-w*.4+lean*.2,y-h*.6,g+lean,y-h); q.quadTo(g+w*.9+lean*.3,y-h*.5,g+w,y); q.close()
+        a.c.drawPath(q,skia.Paint(AntiAlias=True,Color=C(a.r.choice((0x40602f,0x3a5a2b,0x56783a,0x56783a,0x6d8a44,0x7d9a4c)))))
+for i in range(3): layer('tuft_%d'%i,-100,-50,200,80,1.5,tuft,seed=i+1)
+# грибы отдельно: они стоят перед травой у сосен, только ножка чуть утонула
+def mushroom(a,color):
+    a.shroom(0,0,17,color,True)
+    for g in (-12,-9,-6.5,-3.5,-1,2,4.5,7,10,13): a.line(a.r.choice((0x40602f,0x56783a,0x6d8a44)),1.7,g,4+a.R(-1,2),g+a.R(-3,3),-a.R(2,8),t=0)
+for i,color in enumerate((0xb8322a,0xa5662e)): layer('shroom_%d'%i,-40,-50,80,70,3,lambda a: mushroom(a,color),seed=i+4)
 # стволы у самой камеры размыты: им хватит малого размера
 for i in range(4): layer('near_%d'%i,-260,-1060,520,1100,.5,lambda a: pine(a,i,0,0,1020,215,2.2))
 # двор

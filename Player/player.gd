@@ -220,6 +220,7 @@ func needs_life() -> bool:
 func add_life() -> void:
 	if not alive:
 		return
+	rig.face.cheer()
 	if lives < max_lives:
 		lives += 1
 		Signals.player_died.emit(lives)  # обновляет счётчик жизней в HUD

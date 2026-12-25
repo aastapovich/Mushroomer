@@ -5,8 +5,6 @@ extends Node2D
 ## Висит под AnimatedSprite2D (тот прозрачен) и наследует его размер и окраску.
 
 const ART := "res://Assets/Player/Peasant/%s.png"
-const HEAD := preload("res://Assets/Player/Peasant/head.png")
-const HEAD_BARE := preload("res://Assets/Player/Peasant/head_bare.png")
 const PX := 0.125            # размер пикселя картинок: 8 px = 1 единица
 const GROUND := 26.0         # земля
 const HIP_Y := 11.2
@@ -19,13 +17,13 @@ const BASKET := 0.72         # корзина в руке меньше нари�
 
 # Точки крепления внутри картинок (те же числа, что в tools/hero/peasant_generator.py)
 const PIVOTS := {
-	"head": Vector2(12, 17), "lids": Vector2(12, 17), "torso": Vector2(10, 14), "belt": Vector2(5, 2),
+	"torso": Vector2(10, 14), "belt": Vector2(5, 2),
 	"arm": Vector2(6, 4), "forearm": Vector2(6, 3), "thigh": Vector2(6, 3), "shin": Vector2(6, 3), "foot": Vector2(4, 3),
 	"stick": Vector2(7, 7), "glow": Vector2(7, 7), "basket": Vector2(12, 3), "ball": Vector2(6, 6),
 }
 # Порядок рисования: от дальних частей к ближним
 const ORDER := ["far_thigh:thigh", "far_shin:shin", "far_foot:foot", "far_arm:arm", "near_thigh:thigh", "near_shin:shin", "near_foot:foot",
-	"torso", "belt", "basket", "ball", "far_forearm:forearm", "head", "lids", "stick", "glow", "near_arm:arm", "near_forearm:forearm"]
+	"torso", "belt", "basket", "ball", "far_forearm:forearm", "head", "stick", "glow", "near_arm:arm", "near_forearm:forearm"]
 
 const REST_HAND := Vector2(5.5, 11.5)
 const REST_STICK := -50.0
@@ -54,6 +52,7 @@ const TRAIL_WINDOWS := {"Atack": [0.28, 0.46], "Atack1": [0.08, 0.25], "Atack2":
 @export var sprite: AnimatedSprite2D
 @export var player: AnimationPlayer
 
+var face := HeroFace.new()   # голова из кусочков: взгляд, брови, рот
 var phase: float = 0.0       # фаза шага
 var throwing: bool = true    # «Atack3» — бросок шара из корзины, а не лазер (сообщает player.gd)
 var stroll: float = -1.0     # сценка без физики: идёт с такой скоростью. -1 — скорость берётся у тела
@@ -69,13 +68,18 @@ var _hands := [REST_HAND, REST_STICK, Vector2(7.5, 10)]  # кисть, угол 
 var _hands_from := _hands
 var _trail := Polygon2D.new()  # след палки
 var _lift: float = 0.0       # насколько ветер относит пояс и корзину
+var _closed: bool = false     # глаза закрыты
 var _turn: float = 0.0       # поворот корзины: 0 — висит, -PI/2 — дном к врагу
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var glow := CanvasItemMaterial.new()
 	glow.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_parts["head"] = face
 	for entry in ORDER:
+		if entry == "head":
+			add_child(face)
+			continue
 		var names: PackedStringArray = entry.split(":")
 		var art: String = names[-1]
 		var part := Sprite2D.new()
@@ -100,12 +104,11 @@ func _ready() -> void:
 
 ## Ворона унесла шляпу — под ней растрёпанные волосы
 func set_hat(on: bool) -> void:
-	_parts["head"].texture = HEAD if on else HEAD_BARE
+	face.hat_on = on
 
 ## Где сидит шляпа
 func hat_at() -> Vector2:
-	var head: Sprite2D = _parts["head"]
-	return to_global(head.position + Vector2(0, -9).rotated(head.rotation))
+	return to_global(face.position + Vector2(0, -9).rotated(face.rotation))
 
 ## Поднести свисток ко рту
 func blow(time: float = 1.0) -> void:
@@ -125,6 +128,7 @@ func _process(delta: float) -> void:
 	scale = Vector2(-1.0 if sprite.flip_h else 1.0, 1.0) * squash
 	position.y = GROUND * (1.0 - squash.y)  # ноги остаются на земле
 	_turn = lerpf(_turn, -PI / 2.0 if _anim == "Block" else 0.0, minf(delta * 22.0, 1.0))
+	face.feel(delta, body, _anim, _closed)
 	pose()
 
 # Половина шага
@@ -155,15 +159,40 @@ func pose() -> void:
 	var heave := 0.0          # 1.0 — корзиной размахнулись: рука держит её под дно, а не за дужку
 	var pail := Vector2.ZERO  # где при этом дужка
 	var size := BASKET
-	var shut := fmod(_time, 3.7) < 0.12  # моргает
+	var shut := false         # глаза закрыты самой анимацией, моргает лицо само
 
 	match anim:
+		"Idle":
+			nod += face.nod
+			# изготовился: палка отведена, ноги шире
+			var ready := face.stance
+			lean += 0.13 * ready
+			hip += Vector2(1.2, 0.9) * ready
+			hand = hand.lerp(Vector2(1.5, 8.5), ready)
+			stick = lerpf(stick, -112.0, ready)
+			near_foot.x += 2.0 * ready
+			far_foot.x -= 2.5 * ready
+			# мало здоровья: согнулся, опёрся на палку и тяжело дышит
+			var weary := face.weary * (1.0 - ready)
+			lean += (0.24 + 0.05 * face.breath) * weary
+			nod += (-0.06 + 0.05 * face.breath) * weary
+			hip += Vector2(-1.0, 1.5 - 0.7 * face.breath) * weary
+			hand = hand.lerp(Vector2(10.0, 11.5 - 0.3 * face.breath), weary)
+			stick = lerpf(stick, 52.0, weary)
+			basket.y += 3.0 * weary
+			# победа: подпрыгивает с поднятой палкой
+			hip.y -= 3.4 * face.hop
+			near_foot += Vector2(1.5, -4.2) * face.hop
+			far_foot += Vector2(-1.5, -4.2) * face.hop
+			hand = hand.lerp(Vector2(-10.5, -3.5), face.raised)
+			stick = lerpf(stick, -112.0 + sin(_time * 12.0) * 8.0, face.raised)
+			basket += Vector2(0.5, -3.0) * face.peek
 		"Walk", "Run":
 			var running := anim == "Run"
 			near_foot = _step(phase, running)
 			far_foot = _step(phase + PI, running)
 			hip.y += -absf(sin(phase)) * 1.1 + (1.2 if running else 0.6)
-			lean = 0.3 if running else 0.1
+			lean = 0.3 if running else 0.1 + 0.12 * face.weary   # еле идёт
 			nod = -lean * 0.5
 			var swing := sin(phase) * (4.0 if running else 2.5)
 			hand += Vector2(-swing, 0)
@@ -232,9 +261,8 @@ func pose() -> void:
 			lean = -0.4 * hit
 			nod = -0.3 * hit
 			hip.x -= 2.0 * hit
-			hand += Vector2(-5, -7) * hit
-			shut = shut or hit > 0.3
-			stick -= 50.0 * hit
+			hand = hand.lerp(Vector2(-9, 5), hit)   # палку отбросило назад: лицо видно
+			stick = lerpf(stick, -168.0, hit)
 			basket += Vector2(1, -5) * hit
 		"Death":
 			fall = smoothstep(0.1, 0.8, t)
@@ -266,8 +294,7 @@ func pose() -> void:
 	_bone("torso", hip, lean)
 	_bone("belt", hip + Vector2(2.6, -0.3).rotated(lean), _lift * 0.9 + sin(_time * 3.2) * (0.05 + _lift * 0.15) - fall * 1.3)
 	_bone("head", head, lean * 0.4 + nod - fall * 0.5)
-	_bone("lids", head, _parts["head"].rotation)
-	_parts["lids"].visible = shut or blowing > 0.5
+	_closed = shut or blowing > 0.5
 	_whistle.visible = blowing > 0.5
 	_whistle.position = head + Vector2(4.8, 1.5)
 	_whistle.rotation = -0.12 + sin(_time * 30.0) * 0.02

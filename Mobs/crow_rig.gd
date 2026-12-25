@@ -5,7 +5,7 @@ extends Node2D
 
 const ART := "res://Assets/Enemy/Crow/%s.png"
 const HAT := preload("res://Assets/Player/Peasant/hat.png")
-const SIZE := 0.24             # во сколько раз рисунок крупнее игры
+const SIZE := 0.205            # во сколько раз рисунок крупнее игры
 const DENSITY := 0.7           # точек картинки на единицу рисунка
 # Левый верхний угол каждой части: печатает генератор
 const SPOTS := {"head_shut": Vector2(-250, -430), "head_open": Vector2(-250, -430), "pupil": Vector2(-20, -20), "sit": Vector2(-160, -280), "fly": Vector2(-130, -280),
@@ -15,7 +15,7 @@ const JOINTS := {"wing_far": Vector2(6, -206), "sit": Vector2.ZERO, "fly": Vecto
 	"pupil": Vector2(-90, -295), "wing_near": Vector2(34, -196), "hat": Vector2(32, -62), "claws": Vector2.ZERO}
 const OWN_ZERO := ["wing_far", "wing_near", "pupil"]   # нарисованы от своего сустава, а не от лап
 const MIDDLE := Vector2(20, -180)
-const HAT_WIDE := 206.0
+const HAT_WIDE := 232.0        # шляпа — как на герое
 const CROWN := Vector2(-66, -318)  # докуда шляпа надета на голову
 
 var facing: float = -1.0       # куда смотрит: -1 влево, 1 вправо

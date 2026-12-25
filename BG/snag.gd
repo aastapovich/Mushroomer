@@ -3,8 +3,8 @@ extends Node2D
 ## Коряга в воде: на ней сидит ворона. Удар по коряге достаётся ей. Ноль — где ствол уходит в воду. Рисунок — tools/crow/crow_generator.py
 
 const ART := preload("res://Assets/Enemy/Crow/snag.png")
-const SIZE := 0.28
-const WATER := 603.0
+const SIZE := 0.31
+const WATER := 634.0           # у самых брёвен
 const BANK := 648.0            # отсюда уже тропа
 const CORNER := Vector2(-250, -120)   # левый верхний угол рисунка; ветка, где сидят, — в нуле
 const DEEP := 271.0            # на столько ветка выше воды
@@ -59,7 +59,7 @@ func _build_hurt_box() -> void:
 	_hurt_shape.shape = CapsuleShape2D.new()
 	_hurt_shape.shape.radius = 30.0
 	_hurt_shape.shape.height = 110.0
-	_hurt_shape.position = Vector2(0, -10)
+	_hurt_shape.position = Vector2(0, -40)
 	_hurt_shape.disabled = true
 	hurt.add_child(_hurt_shape)
 	damage_box.add_child(hurt)

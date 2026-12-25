@@ -651,6 +651,7 @@ func _on_siege_skeleton_died() -> void:
 		Signals.red_changed.emit(Balance.SIEGE_RED)
 		shop_bonus += Balance.SHOP_PER_SIEGE
 		sieges_won += 1
+		player.rig.face.triumph()
 		set_upgrades({})
 		Signals.shop.repair(Balance.SHOP_PER_SIEGE)
 		_show_siege_text(Lang.t("Осада отбита!\n+%d 💰   +%d 💎   +%d ♦️   +%d 🏠") % [gold, Balance.SIEGE_DIAMONDS, Balance.SIEGE_RED, Balance.SHOP_PER_SIEGE]
@@ -799,6 +800,7 @@ func _grave_x(center: float, number: int) -> float:
 	return clampf(x, -world_edge_x + 100.0, world_edge_x - 100.0)
 
 func _on_king_died() -> void:
+	player.rig.face.triumph()
 	_show_siege_text("Король пал!\nНо его войско рвётся к лавке")
 	_release_horde(king.global_position.x)
 	$Manager.save_horde()
@@ -823,6 +825,7 @@ func _on_horde_finished() -> void:
 	boss_state = Boss.DEFEATED
 	Global.road_loot = {}
 	Saves.keep_start(level_number)   # пройден: дальше можно начать со следующего
+	player.rig.face.triumph()
 	_show_siege_text("Войско Короля разбито!\nЛавка выстояла")
 	await get_tree().create_timer(4.0, false).timeout
 	if show_story and player.alive:

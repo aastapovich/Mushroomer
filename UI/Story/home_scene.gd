@@ -11,6 +11,7 @@ const MENU := "res://UI/MainMenu/main.tscn"
 const PLAYER := preload("res://Player/player.tscn")
 const COIN := preload("res://Assets/World/CollectNew/coin.png")
 const PINE := "res://Assets/World/Props/Чаща/сосна_%d.png"
+const FOOT := [139.0, 167.0, 119.0, 125.0]   # ширина комля на картинке каждой сосны: трава должна закрыть его весь
 
 const LIFT := 74.0               # кадр поднят: снизу чёрная полоса
 const GROUND := 600.0            # земля под домом
@@ -54,9 +55,11 @@ const SPOTS := {
 	"hill_2": [-1500, 320, 1.15],
 	"meadow_0": [-2600, 535, 1.5],
 	"meadow_1": [-250, 535, 1.5],
-	"tuft_0": [-26.7, -17.3, 1.5],
-	"tuft_1": [-24.7, -17.3, 1.5],
-	"tuft_2": [-26, -17.3, 1.5],
+	"tuft_0": [-82, -26.7, 1.5],
+	"tuft_1": [-84.7, -32, 1.5],
+	"tuft_2": [-84.7, -26, 1.5],
+	"shroom_0": [-13.7, -20.3, 3],
+	"shroom_1": [-14.7, -20.3, 3],
 	"near_0": [-88, -974, 0.5],
 	"near_1": [-126, -982, 0.5],
 	"near_2": [-120, -976, 0.5],
@@ -102,6 +105,16 @@ const SPOTS := {
 	"feather": [-8, -12, 3],
 }
 const TREES := [[-1801, 576, 1, 567], [-782, 576, 4, 430], [-1744, 577, 1, 564], [-1095, 577, 1, 525], [1817, 578, 4, 445], [1723, 578, 4, 491], [-1480, 579, 4, 563], [1594, 579, 2, 455], [-550, 579, 4, 508], [-1431, 580, 4, 599], [-1290, 581, 2, 575], [-1570, 582, 1, 510], [-242, 583, 4, 482], [-611, 583, 1, 465], [-2134, 584, 1, 481], [1978, 584, 1, 495], [-1207, 584, 4, 575], [-1045, 584, 4, 461], [-663, 585, 3, 502], [-383, 586, 2, 626], [-817, 586, 4, 511], [-2422, 587, 1, 566], [-1520, 587, 4, 494], [-2028, 588, 1, 513], [-991, 589, 2, 445], [1520, 589, 1, 445], [-41, 589, 3, 459], [-284, 589, 3, 440], [-2231, 589, 1, 544], [-1382, 590, 2, 595], [-864, 591, 3, 506], [-1839, 591, 3, 513], [-341, 591, 4, 599], [-2267, 593, 3, 633], [-746, 593, 2, 550], [-1900, 593, 2, 468], [-951, 595, 1, 455], [-495, 595, 2, 515], [-2538, 595, 4, 528], [-2310, 596, 2, 443], [-1945, 596, 1, 556], [-1607, 596, 3, 554], [-2173, 597, 3, 601], [-1994, 597, 1, 596], [-2475, 599, 4, 536], [-903, 600, 2, 501], [141, 600, 2, 615], [-1661, 601, 4, 484], [-2079, 601, 2, 483], [-154, 601, 2, 636], [64, 603, 4, 435], [-1347, 603, 4, 444], [-1154, 604, 1, 462], [-1707, 604, 2, 458], [-431, 604, 1, 615], [-2369, 605, 3, 443], [-702, 605, 1, 467], [-1242, 605, 4, 559]]
+
+# Кусты, валуны и пни — те же, что в лесу первого уровня: картинка, место, земля, размер
+const BRUSH := "res://Assets/World/Props/Передний_план/%s.png"
+const BRUSH_BACK := [["куст_3", -2400, 606, 0.6], ["валун_1", -2125, 610, 0.55], ["куст_2", -2035, 606, 0.65], ["валун_3", -1755, 609, 0.55], ["куст_1", -1640, 607, 0.6],
+	["пень_1", -1460, 610, 0.5], ["куст_4", -1385, 608, 0.7], ["куст_3", -1100, 607, 0.55], ["валун_2", -1015, 611, 0.65], ["куст_2", -785, 608, 0.65], ["валун_3", -565, 610, 0.5],
+	["куст_4", -500, 607, 0.65], ["куст_1", -225, 607, 0.6], ["валун_2", -165, 611, 0.55], ["пень_3", 5, 610, 0.45], ["куст_2", 105, 607, 0.55], ["куст_1", 325, 600, 0.6], ["куст_4", 1235, 612, 0.7], ["куст_3", 1560, 604, 0.6], ["валун_1", 1690, 606, 0.55], ["куст_1", 1870, 604, 0.6]]
+const BRUSH_FRONT := [["куст_1", -2330, 726, 0.75], ["валун_3", -2090, 722, 0.75], ["куст_3", -1790, 728, 0.7], ["валун_2", -1690, 720, 0.8], ["пень_2", -1490, 726, 0.6], ["куст_2", -1290, 726, 0.85],
+	["валун_1", -1060, 722, 0.85], ["куст_3", -790, 728, 0.7], ["валун_2", -690, 720, 0.8], ["куст_4", -480, 722, 0.9], ["валун_3", -290, 724, 0.7], ["куст_1", -90, 728, 0.7],
+	["куст_3", 205, 724, 0.6], ["валун_2", 292, 722, 0.55], ["куст_1", 1262, 726, 0.7]]   # эти — у забора
+const MUSHROOMS := [[-2260, 0, 0.9], [-2243, 0, 0.6], [-1840, 1, 0.8], [-1540, 0, 0.75], [-1200, 0, 0.85], [-1180, 0, 0.55], [-860, 1, 1.0], [-640, 0, 0.75], [-330, 0, 1.05], [-310, 0, 0.65], [-90, 1, 0.85]]
 
 @export_range(1, 2) var after_level: int = 1   ## Только для F6: после какого уровня он идёт домой
 
@@ -320,6 +333,7 @@ func _jump_back() -> void:
 		_body.position.y = -33.0 - 34.0 * sin(k * PI)
 		_body.rotation = -0.33 * sin(k * PI), 0.0, 1.0, 0.45)
 	hop.tween_callback(func():
+		_body.rotation = 0.0   # ровно ноль: синус оставляет крошку, и герой потом не шагал
 		_body.get_node("AnimationPlayer").play("Idle")
 		_front_dust.puff(Vector2(_hero.position.x + 20.0, WAY - 3.0), 11.0, 0.5)
 		_front_dust.puff(Vector2(_hero.position.x - 22.0, WAY - 3.0), 9.0, 0.45)
@@ -609,6 +623,14 @@ func _build() -> void:
 		_picture("meadow_%d" % i, _yard)
 	for tree in TREES:
 		_plant(tree)
+	for thing in BRUSH_BACK:
+		_scatter(thing, Color(1.42, 1.42, 1.05))
+	for spot in MUSHROOMS:
+		var mushroom := Node2D.new()
+		mushroom.position = Vector2(spot[0], 613)
+		mushroom.scale = Vector2.ONE * spot[2]
+		_yard.add_child(mushroom)
+		_picture("shroom_%d" % spot[1], mushroom)
 	var far := _group()
 	_picture("hay", _yard, Vector2(1052, 602))
 	_picture("sunflowers", _yard, Vector2(896, 606))
@@ -627,6 +649,8 @@ func _build() -> void:
 	_yard.add_child(_rooster)
 	_yard.add_child(_hens)
 	_yard.add_child(_front_dust)
+	for thing in BRUSH_FRONT:
+		_scatter(thing, Color(1.12, 1.15, 0.9))   # ближе к нам — темнее
 	for i in NEAR.size():
 		_picture("near_%d" % (i % 4), _trunks, Vector2(NEAR[i], 830.0))
 	_world.add_child(_trunks)
@@ -652,7 +676,7 @@ func _picture(name: String, parent: Node, at := Vector2.ZERO) -> Sprite2D:
 
 func _put_house(level: int) -> void:
 	_swap(_house, "house_%d" % level)
-	_smoke.position = SMOKE[level]
+	_smoke.emission_points = PackedVector2Array([SMOKE[level]])   # прежние клубы при этом не прыгают
 	_smoke.emitting = true
 
 func _put_well(level: int) -> void:
@@ -674,11 +698,32 @@ func _plant(tree: Array) -> void:
 	var light: float = 1.0 - (130.0 - (tree[1] - 574.0) * 2.0) / 255.0 * 0.86
 	pine.modulate = Color(light, light * 1.03, light * 1.02)
 	_yard.add_child(pine)
-	_picture("tuft_%d" % (absi(tree[0]) % 3), _yard, Vector2(tree[0], tree[1]))
+	_grass(Vector2(tree[0], tree[1]), FOOT[tree[2] - 1] * zoom / 106.0)
+
+# Трава закрывает ровный низ картинки. wide — во сколько раз шире нарисованной
+func _grass(at: Vector2, wide: float) -> Sprite2D:
+	var grass := Node2D.new()
+	grass.position = at
+	grass.scale = Vector2(wide, minf(wide, 0.9)) * Vector2(-1.0 if absi(int(at.x)) % 2 else 1.0, 1.0)
+	_yard.add_child(grass)
+	return _picture("tuft_%d" % (absi(int(at.x)) % 3), grass)
+
+# Куст, валун или пень
+func _scatter(thing: Array, light: Color) -> void:
+	var sprite := Sprite2D.new()
+	sprite.texture = load(BRUSH % thing[0])
+	sprite.scale = Vector2.ONE * thing[3]
+	sprite.position = Vector2(thing[1], thing[2])
+	sprite.offset.y = -sprite.texture.get_height() / 2.0
+	sprite.modulate = light
+	_yard.add_child(sprite)
+	_grass(sprite.position, sprite.texture.get_width() * thing[3] / 130.0).modulate = light.lerp(Color(1, 1, 1), 0.7).clamp(Color.BLACK, Color.WHITE)
 
 func _build_smoke() -> void:
 	_smoke = CPUParticles2D.new()
 	_smoke.texture = load(ART % "puff_soft")
+	_smoke.local_coords = true   # едет вместе с двором
+	_smoke.emission_shape = CPUParticles2D.EMISSION_SHAPE_POINTS
 	_smoke.amount = 26
 	_smoke.lifetime = 5.0
 	_smoke.preprocess = 5.0

@@ -17,8 +17,10 @@ extends "res://game.gd"
 const NEAR_SHOP := 900.0       # отсюда лавку уже видно: дальше цели обычные
 const KIKIMORA_EVERY := Vector2(9.0, 16.0)  # раз в сколько секунд выныривает кикимора, пока герой на болоте
 const SNAGS := [1300.0, 2150.0, 3050.0, 4000.0]  # коряги, на которых сидят вороны
-const CROW_DAYS := [2, 5, 8]   # с этих дней их одна, две и три
-const CROW_BACK := Vector2(40.0, 65.0)   # через сколько на место сбитой прилетает другая
+const CROW_DAYS := [2, 4, 6]   # с этих дней их одна, две и три
+const CROW_BACK := Vector2(15.0, 28.0)   # через сколько на место сбитой прилетает другая
+const SHOP_CROW_DAY := 2       # с этого дня ещё одна кружит у лавки
+const SHOP_CROW_BACK := Vector2(25.0, 45.0)
 
 const WISPS := 14              # болотных огоньков
 
@@ -50,6 +52,7 @@ var _ending: float = 14.0      # Яга удрала: столько на то, 
 var _home_day: int = 0         # остался: в этот день на рассвете идёт домой
 var _snags: Array[Snag] = []
 var _crow_left: float = 2.0    # столько до следующей вороны
+var _shop_crow_left: float = 6.0
 var _hat_day: int = 0          # в какой день унесли шляпу
 var _yaga_left: float = 12.0   # столько ждём после рассвета или заката
 
@@ -120,6 +123,7 @@ func _on_house_destroyed(house: Node2D) -> void:
 func _on_king_died() -> void:
 	boss_state = Boss.DEFEATED
 	_king_fell_day = current_day
+	player.rig.face.triumph()
 	_show_siege_text("Хромой Король пал!")
 	_drop_whistle(king.global_position)
 
@@ -193,8 +197,9 @@ func own_goal() -> String:
 		return "Одолей хромого Короля!"
 	if yaga_state == YagaState.HERE:
 		return "Прогони Бабу-ягу!"
-	if get_tree().get_nodes_in_group("crows").any(func(crow): return crow.has_hat):
-		return "Ворона сидит в твоей шляпе! Стукни по коряге"
+	for crow in get_tree().get_nodes_in_group("crows"):
+		if crow.has_hat:
+			return "Ворона кружит с твоей шляпой! Сбей её, когда подлетит" if crow is ShopCrow else "Ворона сидит в твоей шляпе! Стукни по коряге"
 	if new_hat_waits():
 		return "Лавочник припас новую шляпу"
 	if yaga_state == YagaState.BEATEN and not is_night() and _siege_remaining == 0 and not _siege_coming:
@@ -281,9 +286,14 @@ func _watch_crows(delta: float) -> void:
 		for crow in crows:
 			crow.leave()
 		_crow_left = 4.0
+		_shop_crow_left = 12.0
 		return
+	var above_shop := crows.filter(func(crow): return crow is ShopCrow)
+	_shop_crow_left -= delta
+	if above_shop.is_empty() and _shop_crow_left <= 0.0 and current_day >= SHOP_CROW_DAY and not hut.away():
+		send_shop_crow()
 	_crow_left -= delta
-	if _crow_left > 0.0 or crows.size() >= CROW_DAYS.filter(func(day): return current_day >= day).size():
+	if _crow_left > 0.0 or crows.size() - above_shop.size() >= CROW_DAYS.filter(func(day): return current_day >= day).size():
 		return
 	var free := _snags.filter(func(snag): return snag.bird == null and absf(snag.position.x - player.global_position.x) > 380.0)
 	if not free.is_empty():
@@ -292,13 +302,21 @@ func _watch_crows(delta: float) -> void:
 
 func send_crow(snag: Snag) -> Crow:
 	var crow := Crow.new()
-	crow.game = self
 	crow.snag = snag
 	snag.bird = crow
+	crow.beaten.connect(func(): _crow_left = randf_range(CROW_BACK.x, CROW_BACK.y))
+	return _let_out(crow)
+
+func send_shop_crow() -> Crow:
+	var crow := ShopCrow.new()
+	crow.beaten.connect(func(): _shop_crow_left = randf_range(SHOP_CROW_BACK.x, SHOP_CROW_BACK.y))
+	return _let_out(crow)
+
+func _let_out(crow: Crow) -> Crow:
+	crow.game = self
 	crow.stole.connect(func():
 		_hat_day = current_day
 		$UI/HUD.hint("Без шляпы удары больнее"))
-	crow.beaten.connect(func(): _crow_left = randf_range(CROW_BACK.x, CROW_BACK.y))
 	$Mobs.add_child(crow)
 	return crow
 
@@ -310,6 +328,8 @@ func new_hat_waits() -> bool:
 func give_hat() -> void:
 	LostHat.toss(self, Signals.shop.global_position + Vector2(0, -40))
 	$UI/HUD.hint("Лавочник дал новую шляпу")
+	for crow in get_tree().get_nodes_in_group("crows"):
+		crow.hold(12.0)   # дать хоть поносить
 
 # ─── Баба-яга ────────────────────────────────────────────────────────────────
 
@@ -386,6 +406,7 @@ func _on_yaga_called(from: Vector2) -> void:
 		_on_king_summon(2, from)
 
 func _on_yaga_beaten() -> void:
+	player.rig.face.triumph()
 	yaga_state = YagaState.BEATEN
 	hut.release()
 	_show_siege_text("Баба-яга удрала верхом на помеле!")

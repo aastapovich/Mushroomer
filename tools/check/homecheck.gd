@@ -2,10 +2,11 @@ extends Node
 # Возвращение домой. После первого уровня (first…): новый дом, стол, лавка за окном и сразу болото.
 # После второго (ru16x9, 4x3, esc): изба с крыльцом, куры, стол и кнопки. leave — уход с болота
 
-const MARKS := [2.4, 14.0, 15.6, 16.7, 17.8, 18.9, 20.3, 21.0, 21.6, 23.0, 26.2, 28.6]
+const MARKS := [2.4, 4.5, 6.5, 8.5, 14.0, 15.6, 16.7, 17.8, 18.9, 20.3, 21.0, 21.6, 23.0, 25.3, 26.2, 28.6]
 const TABLE_MARKS := [3.6, 6.0, 7.2, 8.4, 9.4, 10.4, 11.4]  # от начала сценки за столом
 var out := ""
 var tag := ""
+var slid := 0.0
 var bad := 0
 
 func _ready() -> void:
@@ -40,9 +41,11 @@ func _go() -> void:
 	while not scene._asking and time < 50.0:
 		await tree.process_frame
 		time += get_process_delta_time()
+		_watch_feet(scene)
 		if tag == "esc" and time > 17.0 and scene._world.visible: scene.skipped = true
 		if marks and time >= marks[0]:
 			await _shot("%04.1f" % marks.pop_front())
+	_expect(slid < 0.3, "у двери перебирает ногами, а не едет: %.1f с" % slid)
 	print("  до кнопок %.1f с, кадров в секунду %d" % [time, Engine.get_frames_per_second()])
 	_expect(scene._asking, "появились кнопки")
 	if tag != "esc":
@@ -73,6 +76,11 @@ func _go() -> void:
 	print("DONE %s bad=%d" % [tag, bad])
 	tree.quit()
 
+# Сколько секунд герой ехал, не шагая
+func _watch_feet(scene: HomeScene) -> void:
+	if scene._fright <= 0.0 and absf(scene._walk_to - scene._hero.position.x) > 1.0 and scene._body.get_node("AnimationPlayer").current_animation != "Walk":
+		slid += get_process_delta_time()
+
 # Первый раз: добыча с дороги при нём, рубаха прежняя, кнопок нет, дальше болото
 func _first() -> void:
 	var tree := get_tree()
@@ -92,6 +100,7 @@ func _first() -> void:
 		if not is_instance_valid(scene): break
 		time += get_process_delta_time()
 		asked = asked or scene._asking
+		_watch_feet(scene)
 		if tag == "first_esc" and time > 5.0: scene.skipped = true
 		if izba == null:
 			if marks and time >= marks[0]: await _shot("%04.1f" % marks.pop_front())
@@ -102,6 +111,7 @@ func _first() -> void:
 		elif is_instance_valid(izba):
 			shown += get_process_delta_time()
 			if table and shown >= table[0]: await _shot("table_%04.1f" % table.pop_front())
+	_expect(slid < 0.3, "у двери перебирает ногами, а не едет: %.1f с" % slid)
 	print("  до болота %.1f с, за столом %.1f" % [time, shown])
 	_expect(not asked, "кнопок нет")
 	_expect((shown > 0.0) != (tag == "first_esc"), "стол показали, а по Esc — нет")

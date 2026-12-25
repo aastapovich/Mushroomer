@@ -7,7 +7,7 @@ extends Node2D
 signal stole                   # шляпа в лапах
 signal beaten                  # сбили
 
-enum Step { COME, SIT, WARN, DIVE, BACK, TUMBLE, LEAVE }
+enum Step { COME, SIT, WARN, DIVE, BACK, TUMBLE, LEAVE, TAUNT }
 
 const SEES := 330.0            # ближе — каркает
 const WARN_TIME := 1.0
@@ -16,8 +16,8 @@ const SWAT := 95.0             # с такого расстояния её сб�
 const GRAB := 44.0             # промахнулась мимо головы дальше — летит ни с чем
 const HITS := 2                # столько ударов держится на ветке
 const TEASE := 4.5             # раз в столько каркает, сидя в шляпе
-const REST := Vector2(6.0, 10.0)   # отдых на коряге между нападениями
-const FEATHERS := {"shape": Spray.SHARD, "colors": [Color(0.24, 0.27, 0.38), Color(0.15, 0.16, 0.24), Color(0.44, 0.49, 0.65)],
+const REST := Vector2(4.0, 7.0)   # отдых на коряге между нападениями
+const FEATHERS := {"shape": Spray.SHARD, "colors": [Color(0.16, 0.16, 0.19), Color(0.1, 0.1, 0.12), Color(0.42, 0.45, 0.54)],
 	"speed": [40.0, 200.0], "spread": 1.4, "size": [2.5, 5.0], "life": [0.7, 1.5], "gravity": 130.0, "drag": 2.4, "glow": false}
 
 var peck: int = 9              ## Урон клюва, если шляпы уже нет
@@ -41,12 +41,20 @@ func _ready() -> void:
 	add_to_group("crows")
 	z_index = -1
 	add_child(rig)
-	position = snag.perch() + Vector2([-1.0, 1.0].pick_random() * 420.0, -560.0)
-	_fly_to(snag.perch(), Step.COME, 1.6)
+	position = nest() + Vector2([-1.0, 1.0].pick_random() * 420.0, -560.0)
+	_fly_to(nest(), Step.COME, 1.6)
 	WaterShade.under.call_deferred(self, preload("res://Assets/Enemy/Crow/shadow.png"), 105.0, game.border, func(): return rig.flying, func(): return rig.facing)
+
+# Куда возвращается
+func nest() -> Vector2:
+	return snag.perch()
 
 func middle() -> Vector2:
 	return global_position + CrowRig.MIDDLE * CrowRig.SIZE
+
+## Не нападать столько секунд
+func hold(seconds: float) -> void:
+	_rest = maxf(_rest, seconds)
 
 func busy() -> bool:
 	return has_hat or step in [Step.WARN, Step.DIVE]
@@ -70,6 +78,7 @@ func _physics_process(delta: float) -> void:
 		Step.SIT: _sit(hero, delta)
 		Step.WARN: _warn(hero)
 		Step.DIVE: _dive(hero)
+		Step.TAUNT: _swoop(hero)
 		Step.TUMBLE: _tumble(delta)
 		Step.LEAVE: _leave(delta)
 
@@ -77,7 +86,7 @@ func _physics_process(delta: float) -> void:
 
 func _sit(hero: Node2D, delta: float) -> void:
 	rig.facing = signf(hero.global_position.x - global_position.x)
-	global_position = snag.perch()   # коряга шатается — и она с ней
+	global_position = nest()   # коряга шатается — и она с ней
 	if has_hat:
 		var beat := fmod(_time, TEASE)
 		rig.cawing = beat > TEASE - 0.8
@@ -87,15 +96,22 @@ func _sit(hero: Node2D, delta: float) -> void:
 	_rest -= delta
 	if _rest > 0.0 or absf(hero.global_position.x - global_position.x) > SEES or not _dares(hero):
 		return
+	_caw()
+
+func _caw() -> void:
 	Sounds.play(["Ворона_1", "Ворона_2"].pick_random(), global_position, 0.04)
 	Juice.squash(rig, 0.0, 0.12)
 	_next(Step.WARN)
 
 # По одной за раз, и не когда герою и так не пошевелиться
 func _dares(hero: Node2D) -> bool:
-	if game.cutscene or not hero.alive or hero.held_left > 0.0 or hero.dazed_left > 0.0 or hero.global_position.x < game.border + 60.0:
+	if game.cutscene or not hero.alive or hero.held_left > 0.0 or hero.dazed_left > 0.0 or not _reaches(hero):
 		return false
 	return not get_tree().get_nodes_in_group("crows").any(func(crow): return crow != self and crow.busy())
+
+# В лес с болота не летает
+func _reaches(hero: Node2D) -> bool:
+	return hero.global_position.x >= game.border + 60.0
 
 func _warn(hero: Node2D) -> void:
 	rig.facing = signf(hero.global_position.x - global_position.x)
@@ -119,12 +135,7 @@ func _dive(hero: Node2D) -> void:
 		_to = hero.rig.hat_at()
 	rig.glide = smoothstep(0.1, 0.4, k)
 	_arc(k * k * (1.6 - 0.6 * k), 45.0)
-	var gap: float = global_position.x - hero.global_position.x
-	if not hero.disable_hit_box.disabled and global_position.distance_to(hero.rig.hat_at()) < SWAT and (gap < 12.0 if hero.anim.flip_h else gap > -12.0):
-		Juice.sword_hit(middle(), -rig.facing, 1)
-		take_damage(1)
-		return
-	if k < 1.0:
+	if _swatted(hero) or k < 1.0:
 		return
 	rig.glide = 0.0
 	if not hero.alive or global_position.distance_to(hero.rig.hat_at()) > GRAB or hero.state == hero.SLIDE:
@@ -147,8 +158,21 @@ func _dive(hero: Node2D) -> void:
 		hero.take_damage(roundi(peck * Global.difficulty), global_position.x)
 		_go_back()
 
+# Палка достала её на лету
+func _swatted(hero: Node2D) -> bool:
+	var gap: float = global_position.x - hero.global_position.x
+	if hero.disable_hit_box.disabled or global_position.distance_to(hero.rig.hat_at()) > SWAT or (gap > 12.0 if hero.anim.flip_h else gap < -12.0):
+		return false
+	Juice.sword_hit(middle(), -rig.facing, 1)
+	take_damage(1)
+	return true
+
+# Пролетает и дразнится только та, что у лавки
+func _swoop(_hero: Node2D) -> void:
+	pass
+
 func _go_back() -> void:
-	_fly_to(snag.perch(), Step.BACK, clampf(global_position.distance_to(snag.perch()) / 300.0, 0.7, 4.0))
+	_fly_to(nest(), Step.BACK, clampf(global_position.distance_to(nest()) / 300.0, 0.7, 4.0))
 
 func _fly_to(spot: Vector2, by: Step, time: float) -> void:
 	_from = global_position if is_inside_tree() else position
@@ -156,8 +180,9 @@ func _fly_to(spot: Vector2, by: Step, time: float) -> void:
 	_flight = time
 	_next(by)
 
-# Перелёт на свою ветку
+# Перелёт на своё место
 func _travel() -> void:
+	_to = nest()
 	var k := minf(_time / _flight, 1.0)
 	_arc(smoothstep(0.0, 1.0, k), 90.0 if step == Step.BACK else -40.0)
 	if k == 1.0:

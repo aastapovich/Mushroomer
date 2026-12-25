@@ -29,6 +29,7 @@ func _go() -> void:
 	hero = Signals.player
 	g._kikimora_left = 1000.0
 	g._crow_left = 1000.0       # выпускаем сами
+	g._shop_crow_left = 1000.0
 	g._yaga_left = 1000.0
 	g._wanderers.paused = true
 	for mob in tree.get_nodes_in_group("skeletons"): mob.queue_free()
@@ -41,6 +42,7 @@ func _go() -> void:
 		"steal", "look4x3", "look32x9": await _steal()
 		"guard": await _guard()
 		"days": await _days()
+		"shop", "shop4x3", "shop32x9": await _shop()
 	print("DONE %s bad=%d" % [tag, bad])
 	tree.quit()
 
@@ -134,9 +136,10 @@ func _days() -> void:
 	g.current_day = 2
 	await _wait(3.5)
 	_expect(_crows() == 1, "на второй — одна")
-	g.current_day = 5
+	g.current_day = 4
 	await _wait(3.5)
-	_expect(_crows() == 2, "на пятый — две")
+	_expect(_crows() == 2, "на четвёртый — две")
+	g.current_day = 5
 	hero.put_hat(false)
 	g._hat_day = 5
 	_expect(not g.new_hat_waits(), "в тот же день новой не дают")
@@ -161,6 +164,56 @@ func _days() -> void:
 	for i in 3:
 		await _wait(1.3)
 		await _shot("3_yaga_%d" % i)
+
+# Та, что кружит над лавкой
+func _shop() -> void:
+	var shop: float = Signals.shop.global_position.x
+	hero.position.x = shop + 700.0
+	hero.get_node("Camera2D").reset_smoothing()
+	g.current_day = 1
+	g._shop_crow_left = 0.0
+	await _wait(0.5)
+	_expect(_crows() == 0, "в первый день её нет")
+	g.current_day = 2
+	await _wait(0.3)
+	_expect(_crows() == 1, "на второй прилетает")
+	crow = get_tree().get_first_node_in_group("crows")
+	await _until(func(): return crow.step == Crow.Step.SIT, 3.0, "закружила")
+	await _wait(3.0)
+	_expect(crow.step == Crow.Step.SIT and hero.hat, "герой далеко — просто кружит")
+	hero.position.x = shop + 120.0
+	hero.velocity = Vector2.ZERO
+	hero.get_node("Camera2D").reset_smoothing()
+	crow._rest = 2.5
+	for i in 3:
+		await _wait(0.7)
+		await _shot("1_round_%d" % i)
+	await _until(func(): return crow.step == Crow.Step.WARN, 3.0, "каркнула")
+	await _wait(0.4)
+	await _shot("2_caws")
+	await _until(func(): return crow.has_hat, 3.0, "сорвала шляпу")
+	await _wait(0.4)
+	await _shot("3_steals")
+	_expect(not hero.hat and g.own_goal().begins_with("Ворона кружит"), "цель про шляпу")
+	await _until(func(): return crow.step == Crow.Step.SIT, 5.0, "вернулась на круг")
+	for turn in 2:
+		await _until(func(): return crow.step == Crow.Step.TAUNT, 9.0, "дразнится")
+		for i in 4:
+			await _wait(0.4)
+			await _shot("4_taunt_%d%d" % [turn, i])
+		await _until(func(): return crow.step == Crow.Step.SIT, 3.0, "снова наверх")
+		_expect(crow.has_hat, "без удара шляпу не отдаёт")
+	await _until(func(): return crow.step == Crow.Step.TAUNT, 9.0, "дразнится ещё")
+	await _until(func(): return crow.global_position.distance_to(hero.rig.hat_at()) < 130.0, 2.0, "подлетела близко")
+	await _strike(func(): return crow.step == Crow.Step.TUMBLE, "сбил палкой")
+	await _shot("5_falls")
+	await _until(func(): return hero.hat, 3.0, "шляпа вернулась")
+	await _until(func(): return not is_instance_valid(crow), 5.0, "улетела")
+	_expect(g._shop_crow_left > 15.0, "другая будет не сразу")
+	crow = g.send_shop_crow()
+	await _until(func(): return crow.step == Crow.Step.SIT, 3.0, "прилетела другая")
+	g.skip_to_night()
+	await _until(func(): return not is_instance_valid(crow), 90.0 if g._siege_coming else 8.0, "ночью улетает")
 
 func _crows() -> int:
 	return get_tree().get_nodes_in_group("crows").size()

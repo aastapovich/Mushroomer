@@ -36,7 +36,9 @@ YAGA = [('air', '1280x720'), ('ground', '1280x720'), ('days', '1280x720'), ('whi
 PLACES_SCREENS = [('flow', '1280x720')]
 SAVE = [('morning', '960x540'), ('king', '960x540'), ('whistle', '960x540'), ('yaga', '960x540'), ('screen', '1280x720')]
 MORNING = [('look16x9', '1280x720'), ('look4x3', '1024x768'), ('look32x9', '2560x720'), ('eat', '960x540'), ('kick', '1280x720'), ('keep', '960x540')]
-CROW = [('steal', '1280x720'), ('guard', '1280x720'), ('days', '1280x720'), ('look4x3', '1024x768'), ('look32x9', '2560x720')]
+MIMIC = [('foe', '1280x720'), ('hurt', '1280x720'), ('joy', '1280x720'), ('bored', '960x540'), ('menu', '1280x720')]
+CROW = [('steal', '1280x720'), ('guard', '1280x720'), ('days', '1280x720'), ('look4x3', '1024x768'), ('look32x9', '2560x720'),
+	('shop', '1280x720'), ('shop4x3', '1024x768'), ('shop32x9', '2560x720')]
 HOME = [('first', '1280x720'), ('first4x3', '1024x768'), ('first32x9', '2560x720'), ('first_esc', '960x540'), ('ru16x9', '1280x720'), ('4x3', '1024x768'), ('esc', '960x540'), ('leave', '960x540')]
 NOISE = re.compile(r'shader cache|resources still|ObjectDB instances')
 LIMIT = 90  # секунд на все окна
@@ -112,7 +114,7 @@ def main():
 	if hasattr(sys.stdout, 'reconfigure'):
 		sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 	args = argparse.ArgumentParser()
-	args.add_argument('what', choices=['lang', 'shots', 'izba', 'admin', 'swamp', 'finale', 'kikimora', 'king', 'yaga', 'home', 'places', 'save', 'morning', 'crow'])
+	args.add_argument('what', choices=['lang', 'shots', 'izba', 'admin', 'swamp', 'finale', 'kikimora', 'king', 'yaga', 'home', 'places', 'save', 'morning', 'crow', 'mimic'])
 	args.add_argument('--godot')
 	args.add_argument('--only', help='одно окно или несколько через запятую, например esc,ru16x9')
 	args = args.parse_args()
@@ -121,14 +123,14 @@ def main():
 	copy, out = os.path.join(base, 'project_' + args.what), os.path.join(base, args.what)  # копии разные: можно запускать обе сразу
 	shutil.rmtree(out, ignore_errors=True)
 	os.makedirs(out)
-	script = {'lang': 'langcheck', 'shots': 'shots', 'izba': 'izbacheck', 'admin': 'admincheck', 'swamp': 'swampcheck', 'finale': 'finalecheck', 'kikimora': 'kikimoracheck', 'king': 'kingcheck', 'yaga': 'yagacheck', 'home': 'homecheck', 'places': 'placescheck', 'save': 'savecheck', 'morning': 'morningcheck', 'crow': 'crowcheck'}[args.what]
+	script = {'lang': 'langcheck', 'shots': 'shots', 'izba': 'izbacheck', 'admin': 'admincheck', 'swamp': 'swampcheck', 'finale': 'finalecheck', 'kikimora': 'kikimoracheck', 'king': 'kingcheck', 'yaga': 'yagacheck', 'home': 'homecheck', 'places': 'placescheck', 'save': 'savecheck', 'morning': 'morningcheck', 'crow': 'crowcheck', 'mimic': 'mimiccheck'}[args.what]
 	copy_project(copy)
 	add_scene(copy, script)
 	if wait({'import': start([godot, '--headless', '--path', copy, '--import'], 'import', out)}, 240):
 		sys.exit('Импорт не закончился за 4 минуты: ' + os.path.join(out, 'import.err'))
 	common = [godot, '--audio-driver', 'Dummy', '--windowed', '--path', copy]
 	if args.only:
-		for windows in (SCREENS, IZBA, ADMIN, SWAMP, FINALE, KIKIMORA, KING, YAGA, HOME, PLACES_SCREENS, SAVE, MORNING, CROW):
+		for windows in (SCREENS, IZBA, ADMIN, SWAMP, FINALE, KIKIMORA, KING, YAGA, HOME, PLACES_SCREENS, SAVE, MORNING, CROW, MIMIC):
 			windows[:] = [w for w in windows if w[0] in args.only.split(',')]
 		LANG[:] = [w for w in LANG if w in args.only.split(',')]
 	folder, jobs = 'out=' + out.replace('\\', '/'), {}
@@ -141,8 +143,8 @@ def main():
 	elif args.what == 'admin':
 		for name, size in ADMIN:
 			jobs[name] = start(common + ['--resolution', size, 'res://admincheck.tscn', '--', folder, 'name=' + name], name, out)
-	elif args.what in ('swamp', 'finale', 'kikimora', 'king', 'yaga', 'home', 'places', 'save', 'morning', 'crow'):
-		for name, size in {'swamp': SWAMP, 'finale': FINALE, 'kikimora': KIKIMORA, 'king': KING, 'yaga': YAGA, 'home': HOME, 'places': PLACES_SCREENS, 'save': SAVE, 'morning': MORNING, 'crow': CROW}[args.what]:
+	elif args.what in ('swamp', 'finale', 'kikimora', 'king', 'yaga', 'home', 'places', 'save', 'morning', 'crow', 'mimic'):
+		for name, size in {'swamp': SWAMP, 'finale': FINALE, 'kikimora': KIKIMORA, 'king': KING, 'yaga': YAGA, 'home': HOME, 'places': PLACES_SCREENS, 'save': SAVE, 'morning': MORNING, 'crow': CROW, 'mimic': MIMIC}[args.what]:
 			jobs[name] = start(common + ['--resolution', size, 'res://%s.tscn' % script, '--', folder, 'name=' + name], name, out)
 	else:
 		for name, size, extra in SCREENS:
