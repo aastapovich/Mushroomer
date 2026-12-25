@@ -29,6 +29,11 @@ func _go() -> void:
 	if full:
 		tree.root.mode = Window.MODE_FULLSCREEN
 	Signals.player.position.x = 2600.0
+	# Полоски молнии и магнита вверху: молния заряжена наполовину
+	Signals.player.unlock_laser()
+	Signals.player.notify_laser()
+	Signals.player.lightning_left = Signals.player.lightning_cooldown * 0.5
+	Signals.player.magnet_left = Signals.player.magnet_time
 	await _wait(2.0)
 	await _shot("walk")
 	tree.current_scene.set_night(false, 0.1)

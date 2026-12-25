@@ -721,12 +721,10 @@ custom_minimum_size = Vector2(8, 0)
 layout_mode = 2
 
 [node name="Bones" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=111111010]
-modulate = Color(0.2, 0.7, 1, 1)
 layout_mode = 2
 text = "🦴"
 
 [node name="BonesBank" type="Label" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=111111011]
-modulate = Color(0.2, 0.8, 1, 1)
 layout_mode = 2
 text = "0"
 
@@ -769,7 +767,7 @@ layout_mode = 2
 text = "100"
 
 [node name="HealthBar" type="ProgressBar" parent="UI/HUD/MarginContainer/VBoxContainer/Row1" unique_id=2127817004]
-custom_minimum_size = Vector2(50, 24)
+custom_minimum_size = Vector2(140, 24)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4

@@ -31,6 +31,8 @@ const GOODS := [
 ]
 const ROW := Vector2(720, 56)
 const GAP := 9
+const HOLD_DELAY := 0.45  # сколько держать пробел, пока покупки не пойдут подряд
+const HOLD_STEP := 0.15   # промежуток между покупками подряд
 
 static var _last_tab: String = "hero"   # открывается там, где закрыли
 
@@ -42,6 +44,8 @@ var _about: Label     # что даст выбранный товар
 var _filler := Control.new()   # во вкладках разное число досок, а вывеска не должна прыгать
 var _buttons := {}    # id -> WoodButton
 var _tabs := {}       # вкладка -> WoodButton
+var _hold_id: Variant = null  # на каком товаре нажали пробел здесь, в лавке, и держат
+var _next_buy := 0.0  # через сколько секунд следующая покупка подряд
 
 func _ready() -> void:
 	layer = 9
@@ -58,6 +62,7 @@ func _ready() -> void:
 		var button := Wood.button(box, _title(item), 25, ROW)
 		button.carved = false
 		button.sway = false
+		button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS  # покупка при нажатии: отпускание не добавляет лишнюю
 		button.pressed.connect(buy.bind(item["id"]))
 		button.focus_entered.connect(_show_about.bind(item["id"]))
 		button.mouse_entered.connect(button.grab_focus)
@@ -111,6 +116,26 @@ func _input(event: InputEvent) -> void:
 		_turn_page(-1)
 	elif event.is_action_pressed("right") or event.is_action_pressed("ui_right"):
 		_turn_page(1)
+	elif event.is_action_pressed("ui_accept"):
+		_hold_id = _buttons.find_key(get_viewport().gui_get_focus_owner())  # саму покупку сделает кнопка
+		_next_buy = HOLD_DELAY
+
+# Держат пробел — покупаем снова и снова, пока по карману
+func _process(delta: float) -> void:
+	if _hold_id == null:
+		return
+	var id: String = _hold_id
+	if not Input.is_action_pressed("ui_accept") or get_viewport().gui_get_focus_owner() != _buttons[id]:
+		_hold_id = null
+		return
+	_next_buy -= delta
+	if _next_buy > 0.0:
+		return
+	_next_buy += HOLD_STEP
+	if _can_buy(id):
+		buy(id)
+	else:
+		_hold_id = null  # кончились деньги или уровни — молча стоп
 
 func _turn_page(step: int) -> void:
 	get_viewport().set_input_as_handled()

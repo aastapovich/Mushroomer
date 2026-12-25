@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Mushroomer"
-config/version="1.5.2"
+config/version="1.6.0"
 run/main_scene="uid://b1q6c3667rl1c"
 config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://icon.svg"

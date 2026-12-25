@@ -79,30 +79,32 @@ func _update_lightning() -> void:
 	_lightning_bar.value = charge
 	_lightning_row.modulate = Color.WHITE if charge >= 1.0 else Color(0.75, 0.75, 0.85, 0.75)
 
+# Молния — в первой строке, перед здоровьем: вторая строка слева занята целью
 func _build_lightning_row() -> void:
 	_lightning_row = HBoxContainer.new()
-	_lightning_row.alignment = BoxContainer.ALIGNMENT_END
 	_lightning_row.add_theme_constant_override("separation", 8)
-	var top: VBoxContainer = $MarginContainer/VBoxContainer
-	top.add_child(_lightning_row)
-	top.move_child(_lightning_row, 1)  # сразу под здоровьем, над магнитом
+	var row: HBoxContainer = $MarginContainer/VBoxContainer/Row1
+	row.add_child(_lightning_row)
+	# Порядок справа: молния, магнит, здоровье
+	row.move_child(_lightning_row, (_magnet_row if _magnet_row else health_text).get_index())
+	var label := Label.new()
+	label.text = "⚡ W"
+	label.modulate = Color(0.5, 0.95, 1.0)  # обводка — из темы MarginContainer
+	_lightning_row.add_child(label)
 	_lightning_bar = ProgressBar.new()
 	_lightning_bar.show_percentage = false
 	_lightning_bar.max_value = 1.0
 	_lightning_bar.step = 0.0
-	_lightning_bar.custom_minimum_size = Vector2(160, 14)
+	_lightning_bar.custom_minimum_size = Vector2(120, 14)
 	_lightning_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_lightning_bar.add_theme_stylebox_override("background", _boss_style(Color(0.02, 0.04, 0.08, 0.7)))
 	_lightning_bar.add_theme_stylebox_override("fill", _boss_style(Color(0.35, 0.85, 1.0)))
 	_lightning_row.add_child(_lightning_bar)
-	var label := Label.new()
-	label.text = "⚡ W"
-	label.modulate = Color(0.5, 0.95, 1.0)  # обводка — из темы MarginContainer
-	label.custom_minimum_size.x = 44.0  # шириной с сердечко: полоски молнии и магнита — одна под другой
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lightning_row.add_child(label)
+	var gap := Control.new()  # отступ до числа здоровья
+	gap.custom_minimum_size.x = 14.0
+	_lightning_row.add_child(gap)
 
-## Полоска магнита под сердечком: сколько ещё монетки летят сами. В конце мигает
+## Полоска магнита в первой строке: сколько ещё монетки летят сами. В конце мигает
 func _update_magnet() -> void:
 	var left: float = Signals.player.magnet_left
 	if not _magnet_row:
@@ -117,16 +119,17 @@ func _update_magnet() -> void:
 
 func _build_magnet_row() -> void:
 	_magnet_row = HBoxContainer.new()
-	_magnet_row.alignment = BoxContainer.ALIGNMENT_END
 	_magnet_row.add_theme_constant_override("separation", 8)
-	$MarginContainer/VBoxContainer.add_child(_magnet_row)
+	var row: HBoxContainer = $MarginContainer/VBoxContainer/Row1
+	row.add_child(_magnet_row)
+	row.move_child(_magnet_row, health_text.get_index())  # между молнией и здоровьем
 	_magnet_text = Label.new()
 	_magnet_text.modulate = Color(1.0, 0.7, 0.45)
 	_magnet_row.add_child(_magnet_text)
 	_magnet_bar = ProgressBar.new()
 	_magnet_bar.show_percentage = false
 	_magnet_bar.step = 0.0
-	_magnet_bar.custom_minimum_size = Vector2(160, 14)
+	_magnet_bar.custom_minimum_size = Vector2(120, 14)
 	_magnet_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_magnet_bar.add_theme_stylebox_override("background", _boss_style(Color(0.05, 0.02, 0.03, 0.7)))
 	_magnet_bar.add_theme_stylebox_override("fill", _boss_style(Color(0.95, 0.4, 0.25)))
@@ -135,11 +138,11 @@ func _build_magnet_row() -> void:
 	icon.texture = Heart.ART[Heart.Kind.MAGNET]
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.custom_minimum_size = Vector2(40, 34)
+	icon.custom_minimum_size = Vector2(34, 30)
 	_magnet_row.add_child(icon)
-	var edge := Control.new()  # ровно под сердечком
-	edge.custom_minimum_size.x = 4.0
-	_magnet_row.add_child(edge)
+	var gap := Control.new()  # отступ до числа здоровья
+	gap.custom_minimum_size.x = 14.0
+	_magnet_row.add_child(gap)
 
 func _on_diamond_changed(d_value: int) -> void:
 	diamond_count += d_value
