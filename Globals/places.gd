@@ -15,6 +15,5 @@ static func start(tree: SceneTree, place: int) -> void:
 	now = place
 	Global.load_on_start = false
 	Global.intro_seen = false
-	Global.learned.clear()
 	Tuning.from_day = 0
 	tree.change_scene_to_file(LIST[place]["scene"])

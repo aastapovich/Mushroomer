@@ -34,11 +34,15 @@ func _play() -> void:
 	_hero.anim.flip_h = false
 	_hero.get_node("Camera2D").reset_smoothing()
 	game.set_night(false, 5.0)
+	var voices := forest()
+	voices.next_in = 2.5
+	_feel("tired")
 	await fade(0.0, 1.2)
 	# 1. Рассвет, тишина
 	say(text[0])
 	if await hold(4.0):
 		# 2. «Ну вот и всё…» — лавка скрипит
+		_feel("wistful")
 		say(text[1])
 		Sounds.play("Лавка_скрип", _shop.global_position, 0.05)
 		if await hold(3.5):
@@ -48,19 +52,26 @@ func _play() -> void:
 				await _close_up()
 			# 4. И вот она вся. Долго не стоит (просил автор): шагает, пока строка ещё печатается
 			if not skipped:
+				_feel("awe")
 				say(text[2])
 				await hold(0.7)
 	if not skipped:
 		# 5. И уходит, роняя монеты. Герой ждёт, пока она не скроется
 		_go()
+		_feel("follow")
 		await hold(1.9)
 		if not skipped:
+			_feel("sad")
 			say(text[3])
 		while not _gone() and not skipped:
 			await get_tree().process_frame
 		await hold(0.6)
 	_walking = false
+	voices.hush(0.0, 0.5)
 	close()
+
+func _feel(mood: String) -> void:
+	_hero.rig.face.express(mood)
 
 # Крупный план закрывает собой лес, но лежит под чёрными полосами
 func _close_up() -> void:

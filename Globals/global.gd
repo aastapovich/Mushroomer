@@ -6,7 +6,6 @@ var intro_seen: bool = false     # предыстория уже показан�
 var level: int = Levels.MEDIUM   # выбранная сложность (levels.gd)
 var day: int = 1                 # какой сегодня день (считает game.gd)
 var road_loot := {}              # что Лукьян собрал, пока шёл за лавкой: с этим он приходит на второй уровень
-var learned := {}                # пройденные подсказки обучения (tutorial.gd)
 
 # Ночь (DirectionalLight2D) затемняет и надписи. Всем элементам интерфейса, даже
 # созданным на ходу, даём материал, на который освещение не действует
@@ -43,12 +42,16 @@ func extra_view() -> Vector2:
 func _enter_tree() -> void:
 	Lang.start()
 	Tuning.start()
+	Hand.start()
 	get_tree().root.size_changed.connect(_fit_screen)
 	_fit_screen()
 	_ui_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	get_tree().node_added.connect(_keep_ui_bright)
 	add_child(Sounds.new())
 	add_child(Juice.new())
+
+func _exit_tree() -> void:
+	Hand.save()
 
 func _keep_ui_bright(node: Node) -> void:
 	if node is Control and node.material == null:

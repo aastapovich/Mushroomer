@@ -90,6 +90,9 @@ const LIMITS := {
 	"game.skeleton_wave_max": [30, 100],
 	"game.wave_pause": [10, 40],
 	"balance.SLOW_AFTER_DAY": [3, 12],
+	"balance.COMBO_SPARE": [20, 200],
+	"balance.COMBO_WIDE": [40, 250],
+	"balance.COMBO_WINS": [1, 200],
 	"game.wanderer_interval": [10, 60],
 	"game.first_house_day": [2, 6],
 	"game.lair_day": [7, 14],
@@ -143,7 +146,7 @@ const LIMITS := {
 	"balance.CROW_GOLD": [0, 12],
 }
 # Здесь не одно число, а несколько через запятую. Пределы, если их нет в LIMITS, считаются сами
-const LISTS := ["balance.SIEGES_FOR_LEVEL", "balance.DIFFICULTY.enemies", "balance.DIFFICULTY.skeleton_damage",
+const LISTS := ["balance.SIEGES_FOR_LEVEL", "balance.COMBO_SPARE", "balance.DIFFICULTY.enemies", "balance.DIFFICULTY.skeleton_damage",
 	"balance.DIFFICULTY.king_damage", "balance.DIFFICULTY.boss", "balance.DIFFICULTY.mushroom_growth",
 	"balance.DIFFICULTY.wave", "balance.DIFFICULTY.price"]
 const PERCENT := ["balance.HATLESS_DAMAGE", "balance.MUSHROOM_STICK", "balance.MUSHROOM_HEALTH", "balance.MUSHROOM_LIGHTNING", "balance.MUSHROOM_PACE", "balance.MUSHROOM_WAVE",
@@ -224,6 +227,11 @@ const PAGES := {
 		["Логово через, дней после гибели дома", "game.lair_after_house"],
 		["Скелетов в войске Короля", "game.horde_skeletons"],
 		["Паучков в войске Короля", "game.horde_spiders"],
+	]],
+	"Удары": ["Вокруг привычной паузы игрока стоит ловушка: попал — удар серии вышел. Время — в тысячных секунды: 100 — это 0,1 с", [
+		["Промах в обе стороны: лёгкий, средний, сложный", "balance.COMBO_SPARE"],
+		["И сразу после урока", "balance.COMBO_WIDE"],
+		["Сужается за удачных серий", "balance.COMBO_WINS"],
 	]],
 	"Сложность": ["По три числа: лёгкий, средний, сложный. 100 % — столько, сколько написано на других вкладках", [
 		["Все враги сразу", "balance.DIFFICULTY.enemies"],
@@ -361,6 +369,7 @@ static var from_day := 0         # с какого дня её начать; 0 �
 static var from_upgrades := 0    # и сколько уровней улучшений уже куплено
 static var immortal := false     # Лукьян не теряет здоровья
 static var strong_shop := false  # лавка не рушится
+static var show_combo := false   # ловушки серии ударов видно прямо в игре
 
 static func start() -> void:
 	for id in ids():

@@ -1,7 +1,8 @@
 # Заставка «Изба» в новом доме (вторая ступень): своя комната, а Лукьян, часы, огонь и кружка общие (izba_generator.py).
 # Пишет room.png в Assets/Story/Izba/2 и целый кадр в izba2_design.png (там ещё прежние рубаха и скатерть).
 # Рубашка и скатерть — izba2_dress.py. Запуск:  python3 tools/story/izba2_generator.py
-# Только стёкла окна (pane.png, сквозь них видно лавку на дворе):  python3 tools/story/izba2_generator.py pane
+# Мелочи, что подпрыгивают от шагов лавки (loose: горшок, корзина, герань, баранки, лук, кувшин), в комнате не нарисованы: это отдельные части.
+# Их места печатаются в конце, они в izba.gd (LOOSE).
 import os,sys
 SRC=os.path.join(os.path.dirname(os.path.abspath(__file__)),'izba_generator.py'); __file__=SRC; code=open(SRC,encoding='utf-8').read().split("if __name__==")[0]
 for old,new in ((0x6b4226,0xa06c3e),(0x8f5d36,0xc99358),(0x3f2515,0x68421f),(0x4a2c1a,0x7a4e2c),(0x643f26,0x9a683c),(0x2b190f,0x4a2d18)): code=code.replace('0x%06x'%old,'0x%06x'%new)   # свежий сруб светлее
@@ -28,14 +29,20 @@ def bright_window(a):   # расписной наличник, красные з
     q=a.O(BLUE,914,170,914,150,960,142,1010,120,1050,104,1090,120,1140,142,1186,150,1186,170,ink=6); a.clip(q); a.L(C(0x5c98a4),5,920,154,1010,126,1050,111,1090,126,1180,154); a.end()
     a.G(GOLD,1050,118,1064,138,1050,158,1036,138); [(a.D(GOLD,1050+s*52,150,5.4,5.4),a.D(RED,1050+s*92,158,4.6,4.6)) for s in(-1,1)]
     a.L(INK,13,922,176,1178,176); a.L(GOLD,6,922,176,1178,176); [(a.D(INK,x,176,11,11),a.D(RED,x,176,7,7)) for x in(920,1180)]
-    x=1006   # герань на подоконнике
+    a.c.restore()
+    if not LOOSE: herb(a)
+def herb(a):   # герань на подоконнике
+    a.at(8,26); x=1006
     for dx,h in((-22,46),(-8,66),(8,58),(22,42)): a.L(C(0x4b6a2c),4,x,376,x+dx,376-h); [dot(a,C(0x6f8a3e),x+dx*.8+d,376-h*.55+abs(d)*.3,9,6.4,ink=3) for d in(-9,8)]
     for dx,h in((-22,48),(-7,70),(9,60),(23,44)): [dot(a,C(0xe0485a),x+dx+math.cos(t)*6,374-h+math.sin(t)*5,5,5,ink=2.4) for t in(j*math.tau/5 for j in range(5))]; [a.D(C(0xf0707e),x+dx+math.cos(t)*5,374-h+math.sin(t)*4,3.6,3.6) for t in(j*math.tau/5 for j in range(5))]
     q=a.O(C(0xb5613a),x-24,372,x+24,372,x+18,408,x-18,408,ink=6); a.clip(q); a.L(LINEN,3.4,x-26,384,x+26,384); a.L(C(0xe79a6c),4,x-16,376,x-12,404); a.end(); a.c.restore()
 def dried(a):   # связка лука и баранки под матицей
+    if not LOOSE: onion(a); bagels(a)
+def onion(a):
     a.L(C(0xc9b48a),4,1196,92,1196,250)
     for i in range(8): s=1 if i%2 else -1; y=126+i*17; q=a.O(C(0xc9762c),1196+s*4,y-13,1196+s*20,y-4,1196+s*20,y+9,1196+s*6,y+13,1196+s*-4,y+4,ink=5); a.clip(q); a.L(C(0xf0a850),3,1196+s*8,y-8,1196+s*14,y+7); a.end()
-    a.L(C(0xc9b48a),3,556,90,650,126,744,90)   # баранки к самовару
+def bagels(a):   # к самовару
+    a.L(C(0xc9b48a),3,556,90,650,126,744,90)
     for i in range(9): t=(i+.5)/9; x=556+188*t; y=96+math.sin(t*math.pi)*26; a.L(INK,15,*[c for k in range(13) for c in(x+math.cos(k*math.tau/12)*8,y+math.sin(k*math.tau/12)*9.5)]); a.L(C(0xd9a055),9,*[c for k in range(13) for c in(x+math.cos(k*math.tau/12)*8,y+math.sin(k*math.tau/12)*9.5)]); a.L(C(0xf3cf8c),2.6,x-8,y-4,x-3,y-9)
 def samovar(a,x,y):   # медный, на краю стола
     a.glow(0x000000,150,x,y+2,66,12,add=False)
@@ -71,5 +78,10 @@ def pane():   # что закрасилось и белым, и чёрным —
     al=(shots[1]-shots[0]).max(2).clip(0,255).astype('uint8'); out=np.full(al.shape+(4,),255,'uint8'); out[...,3]=al
     Image.fromarray(out).save(os.path.join(OUT,'pane.png'))
 def inspect_window(): i=code.index('def window(a):'); return code[i:code.index('\n\n',i)]
-if 'pane' in sys.argv: OUT=os.path.join(OUT,'2'); pane(); sys.exit()
-still2(); OUT=os.path.join(OUT,'2'); os.makedirs(OUT,exist_ok=True); room2()
+def loose():
+    SPOTS.clear()
+    for n,f in(('pot',pot),('herb',herb),('basket',basket),('bagels',bagels),('onion',onion)): part(n,f)
+    part('table_bare',lambda a: (table(a),a.glow(0x000000,110,634,540,230,20,add=False),a.glow(0x000000,150,888,548,62,13,add=False)))
+    part('jug',lambda a: (setattr(a,'glow',lambda *v,**k: None),jug(a,884,548)))
+    print('LOOSE',', '.join('"%s": Vector2(%d, %d)'%(n,*v) for n,v in SPOTS.items()))
+still2(); OUT=os.path.join(OUT,'2'); os.makedirs(OUT,exist_ok=True); LOOSE=True; room2(); pane(); loose()

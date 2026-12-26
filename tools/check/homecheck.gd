@@ -2,11 +2,14 @@ extends Node
 # Возвращение домой. После первого уровня (first…): новый дом, стол, лавка за окном и сразу болото.
 # После второго (ru16x9, 4x3, esc): изба с крыльцом, куры, стол и кнопки. leave — уход с болота
 
-const MARKS := [2.4, 4.5, 6.5, 8.5, 14.0, 15.6, 16.7, 17.8, 18.9, 20.3, 21.0, 21.6, 23.0, 25.3, 26.2, 28.6]
+const MARKS := [2.4, 4.5, 6.5, 8.5, 14.0, 15.15, 15.6, 16.7, 17.8, 18.9, 20.3, 21.0, 21.6, 23.0, 25.3, 26.2, 28.6, 29.6, 30.2, 31.6, 33.0]
 const TABLE_MARKS := [3.6, 6.0, 7.2, 8.4, 9.4, 10.4, 11.4]  # от начала сценки за столом
 var out := ""
 var tag := ""
 var slid := 0.0
+var moods := []       # что было на лице по порядку
+var closeup := 0.0    # сколько длился крупный план
+var trills := 0
 var bad := 0
 
 func _ready() -> void:
@@ -21,7 +24,7 @@ func _go() -> void:
 	get_parent().remove_child(self)
 	tree.root.add_child(self)
 	Lang._apply("ru")
-	if tag == "leave":
+	if tag.begins_with("leave"):
 		await _leave()
 		print("DONE %s bad=%d" % [tag, bad])
 		tree.quit()
@@ -46,6 +49,9 @@ func _go() -> void:
 		if marks and time >= marks[0]:
 			await _shot("%04.1f" % marks.pop_front())
 	_expect(slid < 0.3, "у двери перебирает ногами, а не едет: %.1f с" % slid)
+	print("  чувства: %s, трелей %d, крупно %.1f с" % [moods, trills, closeup])
+	if not tag.ends_with("esc"):
+		_expect(closeup > 3.5 and "scared" in moods and "joy" in moods and trills > 1, "испуг, крупный план, радость и птицы")
 	print("  до кнопок %.1f с, кадров в секунду %d" % [time, Engine.get_frames_per_second()])
 	_expect(scene._asking, "появились кнопки")
 	if tag != "esc":
@@ -78,6 +84,18 @@ func _go() -> void:
 
 # Сколько секунд герой ехал, не шагая
 func _watch_feet(scene: HomeScene) -> void:
+	if moods.is_empty() or moods[-1] != scene._face.mood:
+		moods.append(scene._face.mood)
+	trills = scene._forest.trills
+	if scene._world.visible and Sounds._self._music_name != "":
+		_expect(false, "во дворе играет музыка: " + Sounds._self._music_name)
+		Sounds._self._music_name = ""
+	if scene.get_child(2) is HomeShot:
+		var was := closeup
+		closeup += get_process_delta_time()
+		for at in [0.3, 1.2, 2.2, 3.9]:
+			if was < at and closeup >= at:
+				_shot("face_%.1f" % at)
 	if scene._fright <= 0.0 and absf(scene._walk_to - scene._hero.position.x) > 1.0 and scene._body.get_node("AnimationPlayer").current_animation != "Walk":
 		slid += get_process_delta_time()
 
@@ -95,6 +113,8 @@ func _first() -> void:
 	var shown := 0.0
 	var table := TABLE_MARKS.duplicate()
 	var asked := false
+	var hopped := {}   # что подпрыгнуло от шагов лавки
+	var steps := 0
 	while tree.current_scene == scene and time < 60.0:
 		await tree.process_frame
 		if not is_instance_valid(scene): break
@@ -110,10 +130,21 @@ func _first() -> void:
 				_expect(scene._home == 1 and not izba.dressed and izba.hour == 2, "новый дом, прежняя рубаха, два часа")
 		elif is_instance_valid(izba):
 			shown += get_process_delta_time()
+			if izba._hut.visible:
+				for name in izba.HOPS:
+					if izba._parts.has(name) and izba._parts[name].position.y < izba._parts[name].get_meta("home").y - 1.0: hopped[name] = true
+				if steps < 14 and izba._force > 0.9 and izba._since > 0.12 and izba._since < 0.16 or steps % 2 == 1 and izba._since > 0.3:
+					await _shot("step_%02d" % steps)
+					steps += 1
 			if table and shown >= table[0]: await _shot("table_%04.1f" % table.pop_front())
 	_expect(slid < 0.3, "у двери перебирает ногами, а не едет: %.1f с" % slid)
+	print("  чувства: %s, трелей %d, крупно %.1f с" % [moods, trills, closeup])
+	if not tag.ends_with("esc"):
+		_expect(closeup > 3.5 and "scared" in moods and "joy" in moods and trills > 1, "испуг, крупный план, радость и птицы")
 	print("  до болота %.1f с, за столом %.1f" % [time, shown])
 	_expect(not asked, "кнопок нет")
+	if tag != "first_esc":
+		_expect(hopped.size() == Izba.HOPS.size() - 1, "подпрыгнуло не всё: %s" % [hopped.keys()])   # стол один из двух
 	_expect((shown > 0.0) != (tag == "first_esc"), "стол показали, а по Esc — нет")
 	await get_tree().create_timer(2.5).timeout
 	_expect(tree.current_scene.scene_file_path == "res://swamp.tscn" and Places.now == 1, "дальше болото")
@@ -142,7 +173,19 @@ func _leave() -> void:
 	await tree.create_timer(1.0).timeout
 	_expect(swamp._home_day == 15 and swamp.cutscene == null, "остался до 15-го дня: %d" % swamp._home_day)
 	swamp._home_day = swamp.current_day
-	await tree.create_timer(2.6).timeout
+	await tree.create_timer(0.5).timeout
+	_expect(swamp.cutscene is SwampFarewell, "лавка прощается")
+	var time := 0.0
+	var shot := 0
+	while is_instance_valid(swamp) and tree.current_scene == swamp and time < 50.0:
+		await tree.process_frame
+		time += get_process_delta_time()
+		if tag == "leave_esc" and time > 6.0 and is_instance_valid(swamp) and is_instance_valid(swamp.cutscene): swamp.cutscene.skipped = true
+		if time > shot * 1.5 + 2.5:
+			_shot("%02d" % shot)
+			shot += 1
+	print("  прощание %.1f с" % time)
+	await tree.process_frame
 	_expect(tree.current_scene is HomeScene, "дома")
 
 func _expect(ok: bool, what: String) -> void:

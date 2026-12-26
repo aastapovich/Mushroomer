@@ -1,7 +1,7 @@
 class_name HeroFace
 extends Node2D
 ## Лицо Лукьяна в игре. Само замечает врага, удар, усталость, находку и победу; hero_rig.gd берёт отсюда ещё и позу.
-## Только внешний вид: ни скорость, ни урон от лица не зависят. В сценках (puppet, двор дома) лицо спокойное.
+## Только внешний вид: ни скорость, ни урон от лица не зависят. В сценках (puppet, двор дома) чувство называет сама сценка: express().
 ## Куски рисует tools/hero/face_generator.py, проба с крупным лицом — tools/hero/mimic_design.py. Ноль — середина лица, смотрит вправо.
 
 const ART := "res://Assets/Player/Peasant/Face/%s.png"
@@ -28,6 +28,22 @@ const MENU_TRICKS := ["glance", "glance", "squint", "around", "basket", "glance"
 const MENU_REST := Vector2(1.8, 4.0)
 const TRICKS := {"yawn": 5.0, "basket": 3.6, "around": 3.4, "glance": 3.2, "squint": 3.0}   # чем занимается от скуки и сколько это длится
 
+# Чувства для сценок. Числа — как в _choose(): лицо, веки (lids), закрытые глаза (shut), поза (nod, hop, raised, weary)
+const MOODS := {
+	"tired": {"look": Vector2(0.35, 0.5), "angry": -0.8, "lift": 0.25, "smile": -0.4, "lids": "lids_tired", "weary": 0.35},
+	"listen": {"look": Vector2(0.35, -0.95), "turn": 0.3, "lift": 0.6, "smile": 0.6, "nod": -0.14},   # птица поёт
+	"wistful": {"look": Vector2(0.9, -0.2), "turn": 0.35, "angry": -0.75, "lift": 0.45, "smile": 0.4},
+	"sad": {"look": Vector2(0.7, 0.3), "turn": 0.3, "angry": -1.0, "lift": 0.35, "smile": -0.6, "nod": 0.08},
+	"follow": {"look": Vector2(0.9, -0.3), "turn": 0.4, "wide": 0.5, "lift": 0.6, "open": 0.22},      # следит глазами
+	"scared": {"look": Vector2(0.95, 0.0), "turn": 0.3, "wide": 1.0, "angry": -0.8, "lift": 1.0, "open": 0.75},
+	"awe": {"look": Vector2(0.9, -0.5), "turn": 0.4, "wide": 0.95, "lift": 1.0, "open": 0.6},
+	"joy": {"smile": 1.0, "open": 0.95, "lift": 0.7, "blush": 0.8, "shut": "happy", "raised": 1.0},
+	"glad": {"look": Vector2(0.8, -0.1), "turn": 0.35, "lift": 0.6, "smile": 0.9, "blush": 0.5},
+	"wary": {"look": Vector2(0.95, 0.0), "turn": 0.5, "wide": 0.35, "angry": -0.45, "lift": 0.4, "smile": -0.5},
+	"call": {"look": Vector2(0.95, -0.1), "turn": 0.5, "wide": 0.4, "lift": 0.7, "open": 0.9},        # кричит вслед
+	"cross": {"look": Vector2(0.95, 0.1), "turn": 0.5, "angry": 1.0, "smile": -0.9, "teeth": 0.8, "lids": "lids_angry"},
+}
+
 # Поза: насколько каждое чувство видно в теле, 0..1. Берёт hero_rig.gd, когда герой стоит
 var stance: float = 0.0        # изготовился к бою
 var weary: float = 0.0         # опирается на палку
@@ -37,6 +53,8 @@ var hop: float = 0.0           # подпрыгивает от радости
 var raised: float = 0.0        # палка поднята
 var peek: float = 0.0          # подтянул корзину и заглядывает
 var hat_on: bool = true
+var mood: String = ""          # что велела чувствовать сценка (MOODS)
+var stare := Vector2.INF       # и куда при этом глядеть; INF — как в MOODS
 var in_menu: bool = false      # стоит в меню: поглядывает на нас и на гриб почти без отдыха
 
 # Лицо: что сейчас и к чему идёт
@@ -53,6 +71,7 @@ var _ouch: float = 100.0       # сколько прошло после удар
 var _joy: float = 100.0
 var _win: float = 100.0
 var _prize: Node2D = null
+var _mood_time: float = 0.0
 var _idle: float = 0.0
 var _bored_at: float = BORED_FIRST
 var _trick: String = ""
@@ -114,6 +133,13 @@ func cheer() -> void:
 func triumph() -> void:
 	_win = 0.0
 
+## Чувство для сценки. "" — спокоен. Когда игрок снова управляет героем, пропадает само
+func express(what: String, look: Vector2 = Vector2.INF) -> void:
+	if mood != what:
+		_mood_time = 0.0
+	mood = what
+	stare = look
+
 # ─── Что чувствует ───────────────────────────────────────────────────────────
 
 ## Раз в кадр. closed — глаза закрыты самой анимацией: гибель, свисток
@@ -127,6 +153,9 @@ func feel(delta: float, body: Node2D, anim: String, closed: bool) -> void:
 	_ouch += delta
 	_joy += delta
 	_win += delta
+	_mood_time += delta
+	if free:
+		mood = ""
 	_scan -= delta
 	if _scan <= 0.0:
 		_scan = LOOK_EVERY
@@ -209,6 +238,9 @@ func _choose(delta: float, body: Node2D, free: bool, weak: bool, closed: bool) -
 	elif _ouch < 0.75:       # приоткрыл один глаз
 		want.merge({"angry": -0.6, "teeth": 0.8, "smile": -0.5, "look": Vector2(0.8, 0.1)}, true)
 		_shut = "wink"
+	elif mood != "":
+		lids = _act_mood(want, pose)
+		quick = 26.0 if mood == "scared" else 9.0
 	elif _foe:
 		var way := _towards(_foe)
 		var ahead := way.x > 0.0
@@ -256,6 +288,26 @@ func _choose(delta: float, body: Node2D, free: bool, weak: bool, closed: bool) -
 		_parts["lids"].texture = _art[lids]
 	_parts["lids"].visible = lids != "" and _shut in ["", "wink"] and _now.wide < 0.3
 	_apply(false)
+
+# Чувство из сценки. Возвращает веки
+func _act_mood(want: Dictionary, pose: Dictionary) -> String:
+	var feeling: Dictionary = MOODS[mood]
+	for key in feeling:
+		if want.has(key):
+			want[key] = feeling[key]
+		elif pose.has(key):
+			pose[key] = feeling[key]
+	if stare != Vector2.INF:
+		want.look = stare
+		want.turn = 0.45 if stare.x > 0.0 else -0.7
+	if feeling.has("shut"):
+		_shut = feeling.shut
+	if mood == "joy":              # трижды подпрыгнул, шапка следом
+		pose.hop = absf(sin(_mood_time * 6.2)) if _mood_time < 1.52 else 0.0
+		_hat = Vector2(2.4, -7.0) * pose.hop * _still
+	elif mood == "scared":         # шапка подскочила
+		_hat = Vector2(3.0, -9.0) * sin(clampf(_mood_time / 0.36, 0.0, 1.0) * PI)
+	return feeling.get("lids", "")
 
 # От скуки. Возвращает веки
 func _do_trick(want: Dictionary, pose: Dictionary) -> String:

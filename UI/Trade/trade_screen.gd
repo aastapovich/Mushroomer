@@ -26,6 +26,7 @@ const GOODS := [
 	{"id": "charge",   "tab": "weapon", "text": "⚡ Запасной заряд лазера"},
 	{"id": "walls",    "tab": "shop",   "text": "🏠 Перестроить лавку: +%d"},
 	{"id": "repair",   "tab": "shop",   "text": "🔨 Ремонт лавки: +%d"},
+	{"id": "mushrooms", "tab": "shop",  "text": "🍄 Гриб на сегодня"},
 	{"id": "bones_gold", "tab": "shop", "text": "💰 Обмен костей на золото: +%d"},
 	{"id": "bones_red",  "tab": "shop", "text": "♦️ Обмен костей на красный алмаз: +%d"},
 ]
@@ -37,6 +38,7 @@ const HOLD_STEP := 0.15   # промежуток между покупками �
 static var _last_tab: String = "hero"   # открывается там, где закрыли
 
 var game: Node
+var treat: MorningTreat   # утренние грибы: есть только на болоте
 var hud: GameHUD
 var tab: String
 var _money_label: WoodLabel
@@ -49,6 +51,7 @@ var _next_buy := 0.0  # через сколько секунд следующа�
 
 func _ready() -> void:
 	layer = 9
+	treat = game.get("treat")
 	process_mode = Node.PROCESS_MODE_ALWAYS  # работает на паузе
 	var box := Wood.screen(self, "У лавочника", GAP)
 	_money_label = WoodLabel.new()
@@ -72,7 +75,10 @@ func _ready() -> void:
 	_about = Wood.text(box, " ", 23)
 	Wood.button(box, "Закрыть  [F]", 26, Vector2(230, 46)).pressed.connect(close)
 	_refresh()
-	show_tab(_last_tab)
+	if treat and treat.tray_out() and not treat.tasted:
+		show_tab("shop", "mushrooms")   # грибы ещё не пробовал: пусть увидит
+	else:
+		show_tab(_last_tab)
 
 func _add_tabs(box: Node) -> void:
 	var row := HBoxContainer.new()
@@ -88,7 +94,7 @@ func _add_tabs(box: Node) -> void:
 		_tabs[pair[0]] = button
 	Wood.text(row, "D →", 22, Color(Wood.CREAM, 0.7))
 
-func show_tab(id: String) -> void:
+func show_tab(id: String, good := "") -> void:
 	tab = id
 	_last_tab = id
 	for key in _tabs:
@@ -96,7 +102,7 @@ func show_tab(id: String) -> void:
 	var first := ""
 	var rows := {}
 	for item in GOODS:
-		if item["id"] in EXCHANGE and not _exchange_open():
+		if (item["id"] in EXCHANGE and not _exchange_open()) or (item["id"] == "mushrooms" and not treat):
 			_buttons[item["id"]].visible = false
 			continue
 		rows[item["tab"]] = rows.get(item["tab"], 0) + 1
@@ -106,7 +112,7 @@ func show_tab(id: String) -> void:
 	var missing: int = rows.values().max() - rows[id]
 	_filler.visible = missing > 0
 	_filler.custom_minimum_size.y = missing * (ROW.y + GAP) - GAP
-	_buttons[first].grab_focus()
+	_buttons[good if good else first].grab_focus()
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("trade") or event.is_action_pressed("ui_cancel"):
@@ -147,6 +153,10 @@ func close() -> void:
 	queue_free()
 
 func buy(id: String) -> void:
+	if id == "mushrooms" and _is_available(id):
+		close()
+		treat.open()   # выбирают на своём экране, у подноса
+		return
 	if not _is_available(id) or not hud.pay(_cost(id)):
 		Sounds.ui("Отказ")
 		return
@@ -180,6 +190,8 @@ func buy(id: String) -> void:
 	_refresh()
 
 func _cost(id: String) -> Dictionary:
+	if id == "mushrooms":
+		return {}   # угощение
 	return Balance.cost(id, game.upgrades.get(id, 0))
 
 func _title(item: Dictionary) -> String:
@@ -216,6 +228,8 @@ func _is_available(id: String) -> bool:
 			return game.player.lives < game.player.max_lives
 		"bones_gold", "bones_red":
 			return _exchange_open()
+		"mushrooms":
+			return treat != null and treat.tray_out()
 	return true
 
 func _exchange_open() -> bool:
@@ -230,6 +244,8 @@ func _unavailable_text(id: String) -> String:
 		return Lang.t("ещё %d осада" if sieges == 1 else ("ещё %d осады" if sieges < 5 else "ещё %d осад")) % sieges
 	if id == "repair":
 		return "лавка цела"
+	if id == "mushrooms":
+		return "сегодня уже выбран" if treat and treat.chosen_today() else "будут утром"
 	if (id == "charge" and not game.player.laser_unlocked) or (id == "lightning" and not game.player.has_lightning()):
 		return "дар ещё спит"
 	return "максимум"
@@ -276,6 +292,8 @@ func _show_about(id: String) -> void:
 			now = Lang.t("Запасных зарядов: %d из %d") % [hero.laser_spare, Balance.MAX_SPARE_CHARGES]
 		"life":
 			now = Lang.t("Жизней: %d из %d") % [hero.lives, hero.max_lives]
+		"mushrooms":
+			now = "Съешь сам или угости избушку: хватит до следующего утра"
 		"bones_gold":
 			now = "Курс невыгодный: обмен — для тех, у кого всё уже куплено"
 		"bones_red":
@@ -291,6 +309,8 @@ func _throw_text(level: int) -> String:
 
 func _price_text(id: String) -> String:
 	var cost := _cost(id)
+	if cost.is_empty():
+		return "выбрать"
 	return "    ".join(cost.keys().map(func(money): return "%d %s" % [cost[money], ICONS[money]]))
 
 func _refresh() -> void:

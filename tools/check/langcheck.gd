@@ -181,9 +181,6 @@ func _play() -> void:
 	var g = await _game()
 	await _wait(1.0)
 	await _shot("day")
-	for step in Tutorial.STEPS:
-		g._tutorial._label.text = Tutorial.STEPS[step]
-		g._tutorial.modulate.a = 1.0
 	g.get_node("UI/HUD")._on_boss_health_changed(500, 700)
 	g._show_siege_text(Lang.t("Осада отбита!\n+%d 💰   +%d 💎   +%d ♦️   +%d 🏠") % [120, 2, 1, 50] + Lang.t("\nВ лавке открыт %d-й уровень улучшений") % 2)
 	g.get_node("UI/HUD").hint("Дар Лунного Шара ещё спит... Разрушь дом монстров")

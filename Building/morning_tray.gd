@@ -16,6 +16,8 @@ const AT := Vector2(0, -50)
 const SIZE := 0.8
 const STEP := 68.0             # между грибами
 const FOOT := -9.0             # ножки грибов на доске
+const KEY_AT := Vector2(0, 40)  # клавиша — на стенке под подносом
+const KEY_SIZE := Vector2(46, 48)
 const DIM := Color(0.85, 0.85, 0.85)
 
 var out: bool = false:         ## вынесли
@@ -30,6 +32,8 @@ var out: bool = false:         ## вынесли
 		_tween = create_tween().set_parallel(true)
 		_tween.tween_property(self, "_up", 1.0 if out else 0.0, 0.5).set_trans(Tween.TRANS_BACK if out else Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 var chosen: int = -1           ## на каком остановились; -1 — ни на каком
+var calls: bool = false        ## герой рядом: показать клавишу
+var _key: float = 0.0
 var _lift: Array[float] = [0.0, 0.0, 0.0]
 var _up: float = 0.0
 var _time: float = 0.0
@@ -51,6 +55,7 @@ func _process(delta: float) -> void:
 	position = AT + Vector2(0.0, (_up - 1.0) * 14.0)
 	self_modulate.a = clampf(_up * 1.5, 0.0, 1.0)
 	get_parent().leaning = clampf(_up, 0.0, 1.0)
+	_key = move_toward(_key, 1.0 if calls and chosen < 0 else 0.0, delta * 5.0)
 	for i in 3:
 		_lift[i] = move_toward(_lift[i], 1.0 if i == chosen else 0.0, delta * 7.0)
 	if visible:
@@ -66,9 +71,22 @@ func _draw() -> void:
 		var light := _lift[i] if chosen >= 0 else 0.4 + 0.2 * sin(_time * 2.0 + i * 2.1)
 		Wood.glow(self, at - Vector2(0, 24), Vector2(150, 130), Color(GLOW[kind], 0.4 * light))
 		_put(kind, at - Vector2(0, 7.0 * _lift[i]), 0.7 + 0.1 * _lift[i], DIM.lerp(Color.WHITE, _lift[i]) if chosen >= 0 else Color.WHITE)
+	if _key > 0.0:
+		_draw_key(KEY_AT + Vector2(0.0, 3.0 * sin(_time * 4.0)))
 	if _flying >= 0:
 		Wood.glow(self, _fly_at - Vector2(0, 24), Vector2(150, 130), Color(GLOW[ORDER[_flying]], 0.4))
 		_put(ORDER[_flying], _fly_at, 0.8 * _fly_size)
+
+# Клавиша G: светлая кнопка с тёмным нижним краем
+func _draw_key(at: Vector2) -> void:
+	var cap := StyleBoxFlat.new()
+	cap.bg_color = Color(Wood.CREAM, _key)
+	cap.border_color = Color(Wood.DARK, _key)
+	cap.set_border_width_all(3)
+	cap.border_width_bottom = 8
+	cap.set_corner_radius_all(9)
+	cap.draw(get_canvas_item(), Rect2(at - KEY_SIZE / 2.0, KEY_SIZE))
+	draw_string(Wood.TITLE_FONT, at + Vector2(-KEY_SIZE.x / 2.0, 9.0), "G", HORIZONTAL_ALIGNMENT_CENTER, KEY_SIZE.x, 32, Color(Wood.DARK, _key))
 
 func _put(kind: String, at: Vector2, k: float, tint := Color.WHITE) -> void:
 	var box: Vector2 = ART[kind].get_size() / PX * k

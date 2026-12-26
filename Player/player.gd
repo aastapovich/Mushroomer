@@ -1,5 +1,10 @@
 extends CharacterBody2D
 
+signal pressed                                      # нажали удар
+signal touched(strike: int)                         # палка дошла до врага (или до пустого места): удар серии 1, 2 или 3
+signal judged(strike: int, gap: float, verdict: int)   # нажали ради удара 2 или 3 через столько секунд: -1 рано, 0 в такт, 1 поздно
+signal forgot(strike: int)                          # так и не нажали
+
 
 enum {
 	MOVE,
@@ -17,6 +22,11 @@ enum {
 const JUMP_VELOCITY: float = -400.0
 # С какой секунды удар можно сменить следующим: меч уже прошёл сквозь врага
 const COMBO_FROM := {"Atack": 0.4, "Atack1": 0.21}
+# Секунда анимации, когда палка достаёт, и который это удар серии
+const TOUCH := {"Atack": 0.3, "Atack1": 0.104, "Atack2": 0.204}
+const STRIKE := {"Atack": 1, "Atack1": 2, "Atack2": 3}
+const FORGET: float = 0.5             # опоздал больше чем на столько — это уже новый удар, а не продолжение
+const ANY_PAUSE := Vector2(0.0, 1.0)  # на уроке годится любая пауза
 # Какая анимация завершает какое действие
 const ACTION_ANIMATION := {
 	ATTACK: "Atack", ATTACK1: "Atack1", ATTACK2: "Atack2",
@@ -111,7 +121,15 @@ var _skid_left: float = 0.0        # приземлился и скользит 
 var _skid_drag: float = 0.0        # как быстро гаснет скольжение
 var _atack_buffered: bool = false  # атаку нажали во время оглушения
 var _press_left: float = 0.0       # сколько ещё помнить нажатую атаку
-var _strike_queued: bool = false   # следующий удар серии уже нажат
+var waits: int = 0                 # какой удар серии ждём: 2, 3; 0 — серии нет
+var combo_free: bool = false       # урок: паузы не проверяем, а запоминаем
+var clock := func() -> float: return Time.get_ticks_usec() / 1e6   # настоящие часы: стоп-кадр паузу не растягивает. У бота свои
+var _combo_from: float = 0.0       # когда было прошлое нажатие этой серии
+var _last_press: float = -1.0      # и самое последнее вообще
+var _presses: Array[float] = []
+var _strikes: Array[int] = []      # засчитанные удары ждут, пока палка закончит прошлый
+var _was: int = MOVE
+var _said: String = ""             # про какую анимацию уже сообщили, что палка достала
 var _dust_left: float = 0.0
 var poison_left: float = 0.0       # сколько секунд ещё действует ядовитый газ
 var held_left: float = 0.0         # столько ещё держит за ноги кикимора: идти нельзя, бить и скользить можно
@@ -150,6 +168,7 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 
+	_judge_presses()
 	magnet_left = maxf(magnet_left - delta, 0.0)
 	lightning_left = maxf(lightning_left - delta, 0.0)
 	_update_poison(delta)
@@ -190,6 +209,7 @@ func _physics_process(delta: float) -> void:
 		animation.play("Fall")
 		
 	move_and_slide()
+	_follow_series()
 
 # Чем дольше герой живёт в лесу, тем лучше лечится сам: через десять ночей — как возле лавки
 func _away_share() -> float:
@@ -310,7 +330,6 @@ func move_state(delta: float):
 		_press_left = PRESS_MEMORY
 	if _press_left > 0.0 and atack_cooldown:
 		_press_left = 0.0
-		_strike_queued = false
 		state = ATTACK
 	_atack_buffered = false
 	if Input.is_action_just_pressed("super_atack") and atack_cooldown:
@@ -351,25 +370,80 @@ func _on_animation_finished(finished: StringName) -> void:
 	if sword:
 		atack_freeze()
 
-# Нажатие посреди взмаха не обрывает удар, а запоминается: следующий начнётся,
-# как только этот дойдёт до врага. Быстро жать «атаку» — значит бить полной серией
-func _next_strike(current: String, next: int) -> void:
-	if Input.is_action_just_pressed("atack"):
-		_strike_queued = true
-	if _strike_queued and animation.current_animation == current \
-			and animation.current_animation_position >= COMBO_FROM[current]:
-		_strike_queued = false
-		state = next
+# ─── Серия ударов ────────────────────────────────────────────────────────────
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("atack") and not puppet:
+		note_press()
+
+## Удар нажат: время берём сразу, а не в начале следующего кадра
+func note_press() -> void:
+	_last_press = clock.call()
+	_presses.append(_last_press)
+	pressed.emit()
+
+## Сколько прошло от прошлого нажатия серии
+func since_press() -> float:
+	return clock.call() - _combo_from
+
+func _window(strike: int) -> Vector2:
+	return ANY_PAUSE if combo_free else Hand.window(strike)
+
+# Второй и третий удар выходят, только если нажать вовремя (Player/hand.gd): рано или поздно — серия сорвалась
+func _judge_presses() -> void:
+	for at in _presses:
+		if waits:
+			_judge(at)
+	_presses.clear()
+	if waits and since_press() > _window(waits).y + FORGET:
+		var strike := waits
+		waits = 0
+		forgot.emit(strike)
+	if _strikes.is_empty():
+		return
+	# Нажал быстрее, чем летит палка, — удар не пропадает, а выходит сразу следом
+	var now: String = animation.current_animation
+	if state == MOVE or (COMBO_FROM.has(now) and animation.current_animation_position >= COMBO_FROM[now]):
+		state = _strikes.pop_front()
+		_press_left = 0.0
+
+func _judge(at: float) -> void:
+	var strike := waits
+	var gap := at - _combo_from
+	var window := _window(strike)
+	var verdict := -1 if gap < window.x else (0 if gap <= window.y else 1)
+	waits = 0
+	if verdict == 0:
+		_strikes.append(ATTACK1 if strike == 2 else ATTACK2)
+		waits = 3 if strike == 2 else 0
+		_combo_from = at
+		if not combo_free:
+			Hand.caught(strike, gap)
+	judged.emit(strike, gap, verdict)
+
+func _follow_series() -> void:
+	if state == ATTACK and _was != ATTACK:
+		waits = 2
+		_combo_from = _last_press if clock.call() - _last_press < PRESS_MEMORY else clock.call()
+		_strikes.clear()
+	elif state not in [ATTACK, ATTACK1, ATTACK2, MOVE]:   # ранили, подкат, шар
+		waits = 0
+		_strikes.clear()
+	_was = state
+	var now: String = animation.current_animation
+	if not TOUCH.has(now) or animation.current_animation_position < TOUCH[now]:
+		_said = ""
+	elif _said != now:
+		_said = now
+		touched.emit(STRIKE[now])
 
 func atack_state():
 	damage_current = stick_damage
-	_next_strike("Atack", ATTACK1)
 	velocity.x = 0
 	animation.play("Atack")
 
 func atack_1_state():
 	damage_current = stick_damage * 2
-	_next_strike("Atack1", ATTACK2)
 	animation.play("Atack1")
 
 func atack_2_state():

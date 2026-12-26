@@ -27,6 +27,9 @@ func _go() -> void:
 	g = tree.current_scene
 	hero = Signals.player
 	g._kikimora_left = 1000.0   # выпускаем сами
+	g._raid_left = 1000.0
+	g._crow_left = 1000.0
+	g._shop_crow_left = 1000.0
 	g._wanderers.paused = true
 	for mob in tree.get_nodes_in_group("skeletons"): mob.queue_free()
 	hero.position.x = 1500.0
@@ -37,6 +40,7 @@ func _go() -> void:
 		"legs": await _legs()
 		"pocket": await _pocket()
 		"claws": await _claws()
+		"raid", "raid4x3": await _raid()
 	print("DONE %s bad=%d" % [tag, bad])
 	tree.quit()
 
@@ -145,6 +149,55 @@ func _claws() -> void:
 	kik = get_tree().get_first_node_in_group("kikimoras")
 	hero._zap(kik, 50.0)
 	_expect(kik.hits > 0 and kik.modulate != Color.WHITE, "молния её ранит")
+
+# Бегает к лавке: сгребает всё, уносит, копит; от удара высыпается всё сразу
+func _raid() -> void:
+	g.current_day = 2
+	for coin in get_tree().get_nodes_in_group("loot"): coin.queue_free()
+	hero.position.x = -60.0
+	hero.get_node("Camera2D").reset_smoothing()
+	await _wait(0.5)
+	g._raid_left = 0.0
+	await _wait(0.5)
+	_expect(get_tree().get_nodes_in_group("kikimoras").is_empty(), "пустая земля её не манит")
+	for x in [-260.0, -120.0, 150.0, 300.0]:
+		Gold.spawn(g.get_node("Mobs"), Vector2(x, 560.0), 5, 20.0, 60.0)
+	await _wait(0.4)
+	kik = get_tree().get_first_node_in_group("kikimoras")
+	_expect(kik != null and kik.plan == Kikimora.Plan.RAID, "вынырнула за монетами")
+	await _until(func(): return kik.loot >= 5, 5.0, "начала собирать")
+	await _shot("1_near")
+	await _until(func(): return kik.loot >= 14, 5.0, "собирает у лавки")
+	await _shot("2_shop")
+	_expect(g.own_goal().begins_with("Кикимора крадёт"), "цель вверху")
+	await _until(func(): return kik._step == Kikimora.Step.FLEE, 8.0, "собрала и бежит")
+	_expect(kik.loot == 20 and _coins_near() == 0, "собрала всё: %d, осталось %d" % [kik.loot, _coins_near()])
+	await _wait(0.4)
+	await _shot("3_flees")
+	var cfg := ConfigFile.new()
+	g.save_own(cfg)
+	_expect(cfg.get_value("swamp", "hoard") == 20, "сохранение помнит и то, что в лапах")
+	await _until(func(): return not is_instance_valid(kik), 12.0, "ушла в воду")
+	_expect(g.hoard == 20, "унесённое не пропало: %d" % g.hoard)
+	await _wait(0.2)
+	await _shot("4_hint")
+	g.hoard = 60
+	g._raid_left = 0.0
+	Gold.spawn(g.get_node("Mobs"), Vector2(200.0, 560.0), 1, 20.0, 60.0)
+	await _until(func(): return not get_tree().get_nodes_in_group("kikimoras").is_empty(), 2.0, "вернулась и за одной")
+	kik = get_tree().get_first_node_in_group("kikimoras")
+	_expect(kik.loot == 60 and g.hoard == 0, "всё старое при ней")
+	hero.position.x = 260.0
+	await _until(func(): return absf(kik.global_position.x - hero.global_position.x) < 60.0, 5.0, "подбежала")
+	await _strike("ударил")
+	await _wait(0.25)
+	await _shot("5_spills")
+	var worth := 0
+	for coin in get_tree().get_nodes_in_group("loot"):
+		if coin is Gold and not coin._gone: worth += coin.value
+	_expect(kik.loot == 0 and worth + g.get_node("UI/HUD").gold_count - 40 >= 62, "высыпалось всё: на земле %d" % worth)
+	await _until(func(): return not is_instance_valid(kik), 8.0, "пустая ушла в воду")
+	_expect(g.hoard == 0, "и ничего не унесла")
 
 # Настоящий удар: клавишей, лицом к ней
 func _strike(what: String) -> void:

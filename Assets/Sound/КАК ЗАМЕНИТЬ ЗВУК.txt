@@ -58,6 +58,8 @@
   Свисток                Лукьян свистит в костяной свисток
   Яга_свист              Баба-яга свистит избушке
   Сова_1 … 3             сова ночью в лесу на втором уровне, раз в 22-50 секунд
+  Лес_шум                сюжетные сценки в лесу: ветер в листве, играет по кругу
+  Птица_1 … 5            там же, изредка: зяблик (1, 2) и дрозд (3, 4, 5)
 
 Остальные звуки понятны по именам файлов. По 6 вариантов на каждый звук лежат
 рядом с папкой игры, в «Assets/Mushroomer_звуки_запас», там же «ВАРИАНТЫ ЗВУКОВ.txt».
@@ -108,6 +110,9 @@
   Музыка_болото_осада    Spring Spring     opengameart.org/content/war-theme
   Музыка_Яга             CleytonKauffman   opengameart.org/content/boss-battle-theme
   Болото_лягушки         gtjuks            freesound.org/s/348160
+  Лес_шум                Kinoton           freesound.org/s/352436
+  Птица_1, Птица_2       Sacha.Julien      freesound.org/s/725328
+  Птица_3 … 5            richwise          freesound.org/s/811988
   Петух                  TRP               freesound.org/s/717897
   Петух_взлетел          evsecrets         freesound.org/s/346961
   Стройка, Молоточки     CapsLok           freesound.org/s/204946

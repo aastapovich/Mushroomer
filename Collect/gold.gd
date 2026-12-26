@@ -46,9 +46,15 @@ func _on_picup_area_body_entered(_body: Node2D) -> void:
 # Спаун группы монет из любого моба
 static func spawn(parent: Node, pos: Vector2, count: int,
 		min_power: float = 120.0, max_power: float = 480.0) -> void:
+	heap(parent, pos, count, count, min_power, max_power)
+
+# Много монет разом: на вид их не больше pieces, но вместе они стоят total
+static func heap(parent: Node, pos: Vector2, total: int, pieces: int, min_power: float, max_power: float) -> void:
 	var scene: PackedScene = load("res://Collect/gold.tscn")
+	var count := mini(total, pieces)
 	for i in count:
 		var coin: CharacterBody2D = scene.instantiate()
+		coin.value = total / count + (1 if i < total % count else 0)
 		parent.add_child(coin)
 		coin.global_position = pos
 		var angle := randf_range(deg_to_rad(200.0), deg_to_rad(340.0))

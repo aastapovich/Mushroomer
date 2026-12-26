@@ -75,14 +75,20 @@ const TEXTS := {
 	"лазер у лавки (10 ⭐), дар за первый Дом монстров": "laser at the Emporium (10 ⭐), a gift for the first Monster House",
 	"пробел — дальше    Esc — пропустить": "Space: next    Esc: skip",
 
-	# ─── Обучение ───
-	"A  D  или  ←  →  — идти": "A  D  or  ←  →  to walk",
-	"Держи Shift на ходу — бежать": "Hold Shift while walking to run",
-	"Пробел — удар палкой, жми до трёх раз подряд": "Space to swing your stick, up to three times in a row",
-	"Стоя держи S или ↓ — закрыться корзиной": "Stand still and hold S or ↓ to block with your basket",
-	"На ходу нажми S или ↓ — подкат": "Press S or ↓ while moving to slide",
-	"Подойди к лавке и нажми F — торговать": "Come up to the Emporium and press F to trade",
-	"Q — бросить шар из корзины, каждый тратит алмаз": "Q to throw an orb from your basket, each one costs a diamond",
+	# ─── Урок ───
+	"Иди": "Walk",
+	"Беги": "Run",
+	"Закройся корзиной": "Block with your basket",
+	"Подкат": "Slide",
+	"держи  S  или  ↓": "hold  S  or  ↓",
+	"S  или  ↓  на ходу": "S  or  ↓  while moving",
+	"Один удар": "Single hit",
+	"Двойной удар": "Double hit",
+	"Тройной удар": "Triple hit",
+	"Теперь скелет идёт к тебе": "Here comes a skeleton",
+	"Брось шар": "Throw an orb",
+	"Рука у тебя верная!": "You've got a steady hand!",
+	"Esc — пропустить урок": "Esc: skip the lesson",
 
 	# ─── Цели вверху слева и стрелки по краям ───
 	"Победи Короля скелетов!": "Defeat the Skeleton King!",
@@ -273,7 +279,8 @@ or stay and keep defending it: the nights in this forest are not over yet.""",
 		# Болото
 		Story.SWAMP_SCENE[0]: "Coins glinted on the trail, one after another.",
 		Story.SWAMP_SCENE[1]: "“Wait! What about my change?!”",
-		Story.SWAMP_SCENE[2]: "The forest was ending. Beyond it lay the swamp.",
+		Story.SWAMP_SCENE[2]: "The Emporium stopped where the forest ended.",
+		Story.SWAMP_SCENE[3]: "Beyond it lay the swamp.\nAnd the swamp opened its eyes.",
 
 		Story.BY: "Author: %s\n",
 		Story.ABOUT:

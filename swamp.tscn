@@ -21,7 +21,6 @@ near_trees = Array[float]([-5400.0, -4000.0, -3450.0, -2950.0, -2150.0, -1650.0,
 show_story = false
 start_day = 3
 vignette = 0.85
-show_tutorial = false
 night_dark = 0.5
 day_dark = 0.2
 

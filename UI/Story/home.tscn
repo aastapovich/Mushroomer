@@ -1,7 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://cpiyyijvtprgq"]
 
-[ext_resource type="Script" path="res://UI/Story/home_scene.gd" id="1"]
+[ext_resource type="Script" uid="uid://dpd8avmrnaja3" path="res://UI/Story/home_scene.gd" id="1"]
 
-[node name="Home" type="CanvasLayer"]
+[node name="Home" type="CanvasLayer" unique_id=868362058]
 script = ExtResource("1")
-after_level = 2

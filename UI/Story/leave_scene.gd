@@ -14,11 +14,14 @@ func _play() -> void:
 	move_child(_black, _top.get_index())   # темнеет только картинка: титр уже читается
 	say(Story.TRAIL_LOST)
 	await fade(1.0, 0.9)
+	var voices := forest(false)     # стемнело: птиц уже не слышно
+	voices.hush(0.8, 0.8)
 	var shot := BasketShot.new()
 	add_child(shot)
 	move_child(shot, 0)
 	fade(0.0, 0.8)
 	await shot.play(self, Story.FAREWELL_SCENE[4])
 	clear_caption()
+	voices.hush(0.0, 0.7)
 	await fade(1.0, 0.7)
 	Home.go(get_tree(), game.level_number)

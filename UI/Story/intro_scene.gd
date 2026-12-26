@@ -19,9 +19,8 @@ var game: Node2D
 var _hero: CharacterBody2D
 var _home: Vector2
 var _patch: Mycelium
+var _voices: ForestVoices
 var _bones: Array[Node2D] = []
-var _stashed: Array[Node] = []   # спрятанные враги: вернуть и показать
-var _asleep: Array[Node] = []    # дома: только разбудить, видны они станут в свой день
 
 func _ready() -> void:
 	super._ready()
@@ -30,7 +29,7 @@ func _ready() -> void:
 	_play()
 
 func _play() -> void:
-	_stash()
+	hide_mobs(game)
 	_black.color.a = 1.0
 	_patch = Mycelium.new()
 	_patch.game = game
@@ -40,6 +39,8 @@ func _play() -> void:
 	await _at_home()
 	if not skipped:
 		await _shots()
+	if _voices:
+		_voices.hush(0.0, 0.8)
 	await fade(1.0, 0.8)
 	_restore()
 	close()
@@ -148,20 +149,31 @@ func _shots() -> void:
 	game.set_night(false, 0.0)
 	_cut(START_X)
 	_hero.puppet_walk = 1.0
+	var face: HeroFace = _hero.rig.face
+	face.express("tired")
+	_voices = forest()
+	_voices.next_in = 0.3
+	_voices.sang.connect(func():     # поднял голову к птице; вторая успеет спеть до темноты
+		face.express("listen")
+		_voices.next_in = 1.0)
 	await fade(0.0, 1.0)
 	game.set_night(true, 9.0)
 	say(text[0])
 	if not await hold(6.5):
 		return
 	# 2. Ночь. Впереди светятся грибы
+	_voices.birds = false        # ночью птицы молчат, только ветер и сверчки
+	_voices.hush(0.6)
 	await fade(1.0)
 	game.set_night(true, 0.0)
 	_cut(MUSHROOMS_X - 520.0)
+	face.express("glad")         # грибы!
 	await fade(0.0)
 	say(text[1])
 	if not await hold(5.0):
 		return
 	# 3. Туман: герой зеленеет и еле идёт
+	face.express("tired")
 	say(text[2])
 	if not await hold(5.0):
 		return
@@ -173,9 +185,11 @@ func _shots() -> void:
 		return
 	_hero.puppet_walk = 0.0
 	_hero.anim.flip_h = true  # оглянулся
+	face.express("scared")
 	if not await hold(1.6):
 		return
 	_hero.puppet_walk = 1.0
+	face.express("wary")
 	if not await hold(3.5):
 		return
 	# 5. Лавка, лавочник в окне. Скелеты подходят следом
@@ -184,6 +198,7 @@ func _shots() -> void:
 	for i in _bones.size():
 		_bones[i].global_position.x = SHOP_WALK - 300.0 - i * 100.0  # горят глазами у края экрана
 	await fade(0.0)
+	face.express("awe")          # лавка посреди леса
 	say(text[4])
 	var walk := create_tween()
 	walk.tween_interval((STOP_X - SHOP_WALK) / _hero.speed)
@@ -206,18 +221,6 @@ func _follower(x: float) -> Node2D:
 	Global.sceleton_count += 1
 	return sk
 
-# Скелеты и грибы, что ждут у лавки в первый день, в заставку не попадают
-func _stash() -> void:
-	for mob in game.get_node("Mobs").get_children():
-		if mob is CharacterBody2D and mob.visible:
-			mob.visible = false
-			mob.process_mode = Node.PROCESS_MODE_DISABLED
-			_stashed.append(mob)
-	for house in ["House/MonsterHouse", "House/MonsterHouse2"]:  # чтобы не выпустили скелета
-		if game.has_node(house) and game.get_node(house).process_mode != Node.PROCESS_MODE_DISABLED:
-			game.get_node(house).process_mode = Node.PROCESS_MODE_DISABLED
-			_asleep.append(game.get_node(house))
-
 func _restore() -> void:
 	for sk in _bones:
 		if is_instance_valid(sk):
@@ -226,16 +229,11 @@ func _restore() -> void:
 	_bones.clear()
 	if is_instance_valid(_patch):
 		_patch.queue_free()
-	for mob in _stashed:
-		if is_instance_valid(mob):
-			mob.visible = true
-			mob.process_mode = Node.PROCESS_MODE_INHERIT
-	for house in _asleep:
-		if is_instance_valid(house):
-			house.process_mode = Node.PROCESS_MODE_INHERIT
+	show_mobs()
 	game.set_night(false, 0.0)
 	_hero.puppet_walk = 0.0
 	_hero.anim.flip_h = false
+	_hero.rig.face.express("")
 	_hero.global_position = _home
 	_hero.velocity = Vector2.ZERO
 	_hero.poison_left = 0.0

@@ -71,8 +71,19 @@ func _screen() -> MorningScreen:
 func _look() -> void:
 	await _morning(2)
 	_expect(g.treat.tray_out() and g.treat.tray.out, "утром второго дня поднос на прилавке")
-	_expect(g.own_goal() == "Лавочник вынес к прилавку грибы", "есть подсказка: " + g.own_goal())
+	_expect(g.own_goal() == "Лавочник вынес грибы. Подойди и нажми [G]", "есть подсказка: " + g.own_goal())
 	await _shot("1_world")
+	await _press("trade")
+	var trade = g.get_children().filter(func(c): return c is TradeScreen)[0]
+	_expect(trade.tab == "shop" and trade._buttons["mushrooms"].has_focus(), "лавка сама показывает грибы")
+	await _wait(0.3)
+	await _shot("1_trade")
+	await _press("ui_accept")
+	await _wait(0.8)
+	_expect(_screen() != null and get_tree().paused and not is_instance_valid(trade), "из лавки открылся выбор гриба")
+	await _press("ui_cancel")
+	await _wait(0.7)
+	_expect(_screen() == null and not get_tree().paused, "и закрылся")
 	await _press("mushrooms")
 	await _wait(0.8)
 	_expect(_screen() != null and get_tree().paused, "экран открылся, игра на паузе")
@@ -103,6 +114,16 @@ func _look() -> void:
 	await _wait(1.2)
 	_expect(_screen() == null and g.treat.hut_fed and g.treat.eaten == "" and not g.treat.tray_out(), "избушка угощена, поднос убран")
 	await _shot("6_after")
+	await _press("trade")
+	trade = g.get_children().filter(func(c): return c is TradeScreen)[0]
+	trade.show_tab("shop", "mushrooms")
+	_expect(trade._buttons["mushrooms"].right_text == "сегодня уже выбран" and trade._buttons["mushrooms"].dim, "второй раз нельзя")
+	g.boss_state = g.Boss.DEFEATED
+	trade.show_tab("shop")
+	trade._refresh()
+	await _wait(0.3)
+	await _shot("7_full")
+	await _press("trade")
 
 # Каждый гриб: что даёт, что забирает и что к утру проходит
 func _eat() -> void:

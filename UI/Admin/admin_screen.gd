@@ -69,7 +69,10 @@ func _ready() -> void:
 	_build_fighters(_add_tab("Герой и враги"))
 	_build_upgrades(_add_tab("Улучшения"))
 	for page in Tuning.PAGES:
-		_build_page(_add_tab(page), page)
+		var column_of_page := _add_tab(page)
+		_build_page(column_of_page, page)
+		if page == "Удары":
+			_build_hand(column_of_page)
 	_build_sounds(_add_tab("Звуки"))
 	_build_tests(_add_tab("Проверка"))
 	_status = _add_label(column, "", TEXT, 17)
@@ -138,6 +141,40 @@ func _build_fighters(column: Node) -> void:
 func _build_page(column: Node, page: String) -> void:
 	_add_label(column, Tuning.PAGES[page][0], PALE, 16)
 	_add_rows(column, Tuning.PAGES[page][1], page + ". ")
+
+# Рука, которую поймал урок: посмотреть, подвинуть, забыть. Действует сразу, без «Утвердить»
+func _build_hand(column: Node) -> void:
+	column.add_child(HSeparator.new())
+	_add_label(column, "Рука игрока. Её ловит урок перед первым днём, потом середина сама идёт за нажатиями. Кнопки действуют сразу", PALE, 16)
+	var lines: Array[Label] = []
+	var show_hand := func():
+		for i in 2:
+			var trap := Hand.window(i + 2)
+			lines[i].text = "%s удар: урок %.2f, сейчас %.2f, ловушка %.2f–%.2f с" % [["Второй", "Третий"][i], Hand.base[i], Hand.center[i], trap.x, trap.y]
+		lines[2].text = "Урок %s. Удачных серий после него: %d" % ["пройден" if Hand.learned else "не пройден, числа общие", Hand.wins]
+	for i in 2:
+		var row := _add_row(column)
+		var line := _add_label(row, "")
+		line.custom_minimum_size.x = 560
+		lines.append(line)
+		for knob in [["Раньше", -0.01], ["Позже", 0.01]]:
+			_add_button(row, knob[0], func():
+				Hand.shift(i + 2, knob[1])
+				show_hand.call())
+	lines.append(_add_label(column, ""))
+	var last := _add_row(column)
+	_add_button(last, "Забыть руку", func():
+		Hand.forget()
+		show_hand.call())
+	var board := _add_button(last, "", func(): pass)
+	board.toggle_mode = true
+	board.button_pressed = Tuning.show_combo
+	var show_state := func(on: bool): board.text = "Показывать ловушки в игре: %s" % ("да" if on else "нет")
+	show_state.call(Tuning.show_combo)
+	board.toggled.connect(func(on: bool):
+		Tuning.show_combo = on
+		show_state.call(on))
+	show_hand.call()
 
 # Строчки «надпись, число» в два столбца
 func _add_rows(column: Node, rows: Array, prefix: String) -> void:

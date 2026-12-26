@@ -2,9 +2,12 @@ class_name Kikimora
 extends Node2D
 ## Кикимора: выныривает из воды позади тропы, делает гадость и ныряет обратно.
 ## COINS — таскает монеты с тропы, LEGS — держит за ноги, POCKET — крадёт из кармана, CLAWS — дерётся (ночью).
+## RAID — бежит к самой лавке, сгребает все монеты с земли и уносит в воду; всё унесённое потом носит с собой, пока не ударят.
 ## Убить её нельзя: удар выбивает всё украденное и ещё монету её собственную, и она удирает. Когда и какую выпускать, решает swamp.gd.
 
-enum Plan { COINS, LEGS, POCKET, CLAWS }
+signal carried_off(gold: int)  # ушла под воду с добычей
+
+enum Plan { COINS, LEGS, POCKET, CLAWS, RAID }
 enum Step { RISE, HOP, WORK, FLEE, LEAVE, SINK, STAGGER }
 
 const WATER_Y := 638.0         # выныривает у самых брёвен
@@ -26,6 +29,10 @@ const STAGGERS := 3            # после стольких ударов бол
 const STAGGER_TIME := 0.45
 const COIN_REACH := 420.0      # как далеко видит монеты
 const COINS_MAX := 4           # больше четырёх в лапах не унести
+const RAID_REACH := 620.0      # с такого расстояния от лавки сгребает
+const RAID_LIMIT := 14.0
+const RAID_ARM := 34.0         # берёт монеты на бегу, не наклоняясь к каждой
+const PILE := 26               # больше монет разом не высыпается: лишнее — в их цене
 const HOLD := 1.3              # сколько держит за ноги
 const WORK_LIMIT := 5.0        # не вышло за это время — уходит
 const SPLASH := {"shape": Spray.DOT, "colors": [Color(0.62, 0.82, 0.78, 0.8), Color(0.35, 0.58, 0.58, 0.8), Color(0.85, 0.95, 0.9, 0.8)],
@@ -41,6 +48,7 @@ var hits: int = 0              # сколько раз получила
 var stash: int = 3             # на сколько ударов хватит своих монет
 var border: float = 330.0      # левее — земля, воды нет
 var loot: int = 0
+var _raided: int = 0           # сколько собрала у лавки в этот раз
 var _step: Step = Step.RISE
 var _time: float = 0.0         # сколько длится шаг
 var _side: float = 1.0         # куда бежит
@@ -119,6 +127,8 @@ func _process(delta: float) -> void:
 func _next(step: Step) -> void:
 	_step = step
 	_time = 0.0
+	if plan == Plan.RAID:          # по земле бежит перед лавкой, а не за ней
+		z_index = 0 if step in [Step.WORK, Step.FLEE, Step.STAGGER] else -1
 
 # ─── Из воды и обратно ───────────────────────────────────────────────────────
 
@@ -154,6 +164,9 @@ func _sink() -> void:
 	_set_depth(lerpf(WAIST, SUNK, k))
 	_hurt_shape.disabled = true
 	if k == 1.0 and _rings.is_empty():
+		if loot > 0:
+			carried_off.emit(loot)
+			loot = 0
 		queue_free()
 
 # В воде: на столько точек ушла вниз, остальное видно над поверхностью
@@ -172,7 +185,7 @@ func _set_land(y: float) -> void:
 
 func _work(delta: float) -> void:
 	var hero = Signals.player
-	if not is_instance_valid(hero) or not hero.alive or _time > WORK_LIMIT:
+	if not is_instance_valid(hero) or not hero.alive or _time > (RAID_LIMIT if plan == Plan.RAID else WORK_LIMIT):
 		_escape()
 		return
 	match plan:
@@ -180,6 +193,7 @@ func _work(delta: float) -> void:
 		Plan.LEGS: _hold_legs(hero, delta)
 		Plan.POCKET: _pick_pocket(hero, delta)
 		Plan.CLAWS: _claw(hero, delta)
+		Plan.RAID: _raid(delta)
 
 func _pick_coins(delta: float) -> void:
 	var coin := nearest_coin(get_tree(), global_position.x, COIN_REACH)
@@ -193,6 +207,36 @@ func _pick_coins(delta: float) -> void:
 		Sounds.play("Монета", global_position, 0.04, 0.8)
 	else:
 		_run(signf(gap), RUN, delta)
+
+# Мимо героя — к лавке: сгребает всё, что лежит, и с мешком обратно к воде
+func _raid(delta: float) -> void:
+	_rig.reach = move_toward(_rig.reach, 0.0, delta * 4.0)
+	var coins := coins_by_shop(get_tree())
+	if coins.is_empty():
+		if _raided > 0:
+			Juice.number(global_position + Vector2(0, -130), -_raided, Color(1.0, 0.8, 0.3))
+		_escape()
+		return
+	var best: Gold = null
+	for coin in coins:
+		var gap := absf(coin.global_position.x - global_position.x)
+		if gap < RAID_ARM:
+			loot += coin.value
+			_raided += coin.value
+			_flying.append([coin.global_position, 0.0])
+			coin._gone = true
+			coin.queue_free()
+			_rig.reach = 0.8
+			Sounds.play("Монета", global_position, 0.04, 0.8)
+		elif best == null or gap < absf(best.global_position.x - global_position.x):
+			best = coin
+	if best:
+		_run(signf(best.global_position.x - global_position.x), RUN, delta)
+
+static func coins_by_shop(tree: SceneTree) -> Array:
+	var shop: float = Signals.shop.global_position.x
+	return tree.get_nodes_in_group("loot").filter(func(piece):
+		return piece is Gold and not piece._gone and absf(piece.global_position.x - shop) < RAID_REACH)
 
 static func nearest_coin(tree: SceneTree, x: float, within: float) -> Gold:
 	var best: Gold = null
@@ -274,7 +318,7 @@ func _escape() -> void:
 	_robbing = false
 	_swing = -1.0
 	_fled = 0.0
-	_side = -_hero_side()
+	_side = 1.0 if plan == Plan.RAID else -_hero_side()   # от лавки — только к воде
 	if _step == Step.WORK and plan == Plan.LEGS:
 		_splash(14)
 		_next(Step.SINK)
@@ -286,7 +330,11 @@ func _flee(delta: float) -> void:
 	_rig.wind = 0.0
 	_rig.hurt = move_toward(_rig.hurt, 0.0, delta * 4.0)
 	var speed := LOADED_RUN if loot > 0 else FLEE_RUN
-	if _fled < (LOADED_WAY if loot > 0 else FLEE_WAY) and _run(_side, speed, delta):
+	if plan == Plan.RAID:
+		if global_position.x < border + 200.0:
+			_run(1.0, speed, delta)
+			return
+	elif _fled < (LOADED_WAY if loot > 0 else FLEE_WAY) and _run(_side, speed, delta):
 		_fled += speed * delta
 		return
 	_next(Step.LEAVE)
@@ -302,7 +350,7 @@ func _run(side: float, speed: float, delta: float) -> bool:
 	return true
 
 func _on_path(x: float) -> bool:
-	return x > border + 120.0 and x < 5500.0
+	return x > (-1200.0 if plan == Plan.RAID else border + 120.0) and x < 5500.0
 
 func _hero_side() -> float:
 	var hero = Signals.player
@@ -364,7 +412,7 @@ func _drop() -> void:
 		stash -= 1
 		loot += Balance.SWAMP_KIKIMORA_GOLD
 	if loot > 0:
-		Gold.spawn.call_deferred(get_parent(), global_position + Vector2(0, -60), loot, 90.0, 260.0)
+		Gold.heap.call_deferred(get_parent(), global_position + Vector2(0, -60), loot, PILE, 90.0, 260.0 if loot < 12 else 400.0)
 	loot = 0
 
 func _exit_tree() -> void:

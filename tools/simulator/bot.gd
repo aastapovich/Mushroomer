@@ -58,6 +58,9 @@ var _minute := {}
 var _trail := []
 var _purse := {}
 var _income := {}
+const HAND_SHAKE := 0.02   # на столько обычно гуляет пауза, секунд
+var _combo_strike: int = 0
+var _combo_at: float = 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -100,6 +103,8 @@ func _ready() -> void:
 	await g.ready
 	rules.watch(g)
 	p = Signals.player
+	p.clock = func() -> float: return t   # игра идёт быстрее настоящих часов
+	Hand.wins = Balance.COMBO_WINS        # рука уже набита
 	shop = Signals.shop
 	hud = g.get_node("UI/HUD")
 	_hp_last = p.health
@@ -233,6 +238,8 @@ func _strip_visuals(node: Node) -> void:
 func _tap(action: String, hold := 0.05) -> void:
 	Input.action_press(action)
 	_release[action] = t + hold
+	if action == "atack":
+		p.note_press()   # настоящих клавиш у бота нет
 
 func _walk(dir: int, run := true) -> void:
 	for a in ["left", "right"]:
@@ -451,16 +458,16 @@ func _swing() -> void:
 	_miss_until = t + 2.0
 	_lock = t + 0.1
 
-# Продолжение серии: второе и третье нажатия после того, как меч попал
+# Продолжение серии: второе и третье нажатия через привычную паузу. Рука дрожит, иногда мимо ловушки
 func _continue_combo() -> void:
 	if not (p.state in [p.ATTACK, p.ATTACK1]):
+		_combo_strike = 0
 		return
 	_lock = maxf(_lock, t + 0.05)
-	var pos: float = p.animation.current_animation_position
-	var name := str(p.animation.current_animation)
-	var ready: bool = (p.state == p.ATTACK and name == "Atack" and pos > 0.41 + me["jitter"]) \
-		or (p.state == p.ATTACK1 and name == "Atack1" and pos > 0.21)
-	if not ready or _release.has("atack") or Input.is_action_pressed("atack"):
+	if p.waits != _combo_strike:
+		_combo_strike = p.waits
+		_combo_at = Hand.USUAL + rng.randfn(0.0, HAND_SHAKE + me["jitter"] * 0.3)
+	if p.waits == 0 or p.since_press() < _combo_at or _release.has("atack") or Input.is_action_pressed("atack"):
 		return
 	var dir := -1 if p.anim.flip_h else 1
 	# Бить дальше есть смысл, только если враг ещё в пределах меча (гриба отбрасывает)

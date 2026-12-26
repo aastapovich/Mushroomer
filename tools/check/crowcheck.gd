@@ -220,14 +220,17 @@ func _crows() -> int:
 
 # Настоящий удар: клавишей, лицом к ней
 func _strike(done: Callable, what: String) -> void:
+	while hero.state != hero.MOVE or not hero.atack_cooldown or hero.waits:   # прошлый взмах закончен
+		await get_tree().physics_frame
 	hero.anim.flip_h = crow.global_position.x < hero.global_position.x
 	hero.flip_atack_collision.rotation_degrees = 180 if hero.anim.flip_h else 0
 	Input.action_press("atack")
 	await _until(func(): return not is_instance_valid(crow) or done.call(), 1.2, what)
 	Input.action_release("atack")
 
+# Вместе с кошельком: монеты падают рядом с героем, и он успевает их подобрать
 func _coins_near() -> int:
-	return get_tree().get_nodes_in_group("loot").filter(func(c): return c is Gold and not c._gone).size()
+	return g.get_node("UI/HUD").gold_count + get_tree().get_nodes_in_group("loot").filter(func(c): return c is Gold and not c._gone).size()
 
 func _until(done: Callable, limit: float, what: String) -> void:
 	var left := limit

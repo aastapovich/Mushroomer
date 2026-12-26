@@ -19,6 +19,8 @@ var _black := ColorRect.new()
 var _caption: Label
 var _hint: Label
 var _type: Tween
+var _stashed: Array[Node] = []   # спрятанные враги: вернуть и показать
+var _asleep: Array[Node] = []    # дома: только разбудить, видны они станут в свой день
 var _stop_at: float = 1.0      # докуда печатать титр: весь или до строки, что выйдет позже
 
 func _ready() -> void:
@@ -130,6 +132,33 @@ func to_be_continued() -> void:
 	tween.tween_property(title, "modulate:a", 1.0, 1.0)
 	tween.tween_interval(2.5)
 	await tween.finished
+
+## Шум леса и птицы вместо музыки: живут, пока идёт сценка
+func forest(birds: bool = true) -> ForestVoices:
+	var voices := ForestVoices.new(birds)
+	add_child(voices)
+	return voices
+
+## Скелеты и грибы, что ждут у лавки в первый день, в сценку не попадают
+func hide_mobs(game: Node2D) -> void:
+	for mob in game.get_node("Mobs").get_children():
+		if mob is CharacterBody2D and mob.visible:
+			mob.visible = false
+			mob.process_mode = Node.PROCESS_MODE_DISABLED
+			_stashed.append(mob)
+	for house in ["House/MonsterHouse", "House/MonsterHouse2"]:  # чтобы не выпустили скелета
+		if game.has_node(house) and game.get_node(house).process_mode != Node.PROCESS_MODE_DISABLED:
+			game.get_node(house).process_mode = Node.PROCESS_MODE_DISABLED
+			_asleep.append(game.get_node(house))
+
+func show_mobs() -> void:
+	for mob in _stashed:
+		if is_instance_valid(mob):
+			mob.visible = true
+			mob.process_mode = Node.PROCESS_MODE_INHERIT
+	for house in _asleep:
+		if is_instance_valid(house):
+			house.process_mode = Node.PROCESS_MODE_INHERIT
 
 ## Полосы уезжают, сценка закончилась
 func close() -> void:

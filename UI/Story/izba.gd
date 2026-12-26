@@ -20,6 +20,15 @@ const SPOTS := {
 # Второй дом: своя комната. Обновки — после второго уровня (dressed): красная рубашка и вышитая скатерть (izba_alive.py и izba2_dress.py).
 # Лежат в папке 2, остальные части общие
 const NEW_SPOTS := {"body": Vector2(456, 376), "arm_rest": Vector2(426, 408), "arm_mug": Vector2(714, 408), "table": Vector2(186, 353), "wipe_upper": Vector2(-36, -36), "wipe_elbow": Vector2(-31, -31), "wipe_fore": Vector2(-33, -35)}
+# В новой комнате мелочи отдельно, чтобы подпрыгивали от шагов лавки: [место, где стоит или за что висит]
+const LOOSE := {"herb": [Vector2(974, 317), Vector2(1014, 434)], "basket": [Vector2(993, 405), Vector2(1068, 552)], "pot": [Vector2(290, 385), Vector2(329, 452)],
+	"bagels": [Vector2(549, 82), Vector2(650, 88)], "onion": [Vector2(1170, 89), Vector2(1196, 92)], "table_bare": [Vector2(186, 511), Vector2.ZERO], "jug": [Vector2(828, 396), Vector2(884, 548)]}
+# Кто как подпрыгивает: высота, наклон, опоздание. Кружка и рука на ней — одинаково, рука на столе — вместе с пальцами
+const HOPS := {"basket": [6.0, -0.035, 0.0], "herb": [5.0, 0.05, 0.0], "jug": [6.0, 0.04, 0.03], "table": [2.0, 0.0, 0.02], "table_bare": [2.0, 0.0, 0.02],
+	"mug": [7.0, 0.0, 0.03], "hand_grip": [7.0, 0.0, 0.03], "arm_mug": [6.0, 0.0, 0.03], "body": [4.0, 0.0, 0.05], "pot": [4.0, -0.04, 0.05],
+	"arm_rest": [5.0, 0.0, 0.04], "hand_back": [5.0, 0.0, 0.04], "hand_top": [5.0, 0.0, 0.04], "finger_0": [5.0, 0.0, 0.04], "finger_1": [5.0, 0.0, 0.04], "finger_2": [5.0, 0.0, 0.04], "finger_3": [5.0, 0.0, 0.04]}
+const FACE_HOP := [6.0, 0.0, 0.07]   # голова чуть позже плеч
+const BEAM := 98.0                   # низ матицы: отсюда сыплется пыль
 const PANE := Vector2(940, 200)      # стёкла окна без рам и занавесок: сквозь них видно, что на дворе
 const PANE_FROM := 866.0             # лавка идёт мимо окна: откуда, где середина окна, как быстро
 const PANE_MIDDLE := 1062.0
@@ -101,6 +110,10 @@ var _hut: Node2D                     # лавка за окном
 var _hut_legs: ChickenLegs
 var _hut_at: float = 0.0
 var _jolt: float = 0.0               # 1 — от её шага всё подпрыгнуло
+var _force: float = 0.0              # сила последнего шага
+var _since: float = 9.0              # и сколько после него прошло
+var _swing := Vector2.ZERO           # лук и баранки качаются: отклонение и скорость
+var _crumbs: Array = []              # пыль с потолка: [место, скорость, сколько летит]
 var _drops: Array = []               # капли из кружки: [место, скорость]
 var _act: Tween
 var _thought: Tween
@@ -115,6 +128,8 @@ func _ready() -> void:
 	add_child(room)
 	if house > 0:
 		_build_pane()
+		for name in ["herb", "basket", "pot", "bagels", "onion"]:
+			_part(name, self, LOOSE[name][1])
 	_build_fire()
 	_part("pendulum", self, DIAL + Vector2(0, 40))
 	_part("doors_shut", self, HATCH)
@@ -126,7 +141,11 @@ func _ready() -> void:
 	_face = IzbaFace.new()
 	_face.position = NECK
 	add_child(_face)
-	_part("table", self, Vector2.ZERO)
+	if house > 0 and not dressed:
+		_part("table_bare", self, Vector2.ZERO)
+		_part("jug", self, LOOSE.jug[1])
+	else:
+		_part("table", self, Vector2.ZERO)
 	_part("mug", self, Vector2.ZERO)
 	_part("hand_grip", self, SEAT)
 	_part("arm_mug", self, SEAT)
@@ -478,8 +497,39 @@ func _walk_hut(delta: float) -> void:
 func _on_stomp() -> void:
 	Sounds.ui("Лавка_шаг")
 	_jolt = clampf(1.15 - absf(_hut_at - PANE_MIDDLE) / 260.0, 0.3, 1.0)
+	_force = _jolt
+	_since = 0.0
+	_swing.y += 0.55 * _force * (1.0 if _swing.y >= 0.0 else -1.0)   # подталкивает в такт
+	for i in int(3.0 * _jolt) + 1:
+		_crumbs.append([Vector2(randf_range(400, 1180), BEAM), Vector2(randf_range(-6, 6), randf_range(20, 70)), 0.0])
 	for i in int(4.0 * _jolt):
 		_drops.append([MUG_TOP + Vector2(randf_range(-22, 22), 0), Vector2(randf_range(-60, 60), randf_range(-230, -120) * _jolt)])
+
+# На сколько вещь сейчас над своим местом: подскочила и ещё раз чуть-чуть
+func _hop(what: Array) -> float:
+	var t: float = _since - what[2]
+	if t <= 0.0 or t >= 0.32:
+		return 0.0
+	return what[0] * _force * (sin(t / 0.2 * PI) if t < 0.2 else 0.3 * sin((t - 0.2) / 0.12 * PI))
+
+func _bounce_all(delta: float) -> void:
+	_since += delta
+	for name in HOPS:
+		if _parts.has(name):
+			var high := _hop(HOPS[name])
+			_parts[name].position = _parts[name].get_meta("home") - Vector2(0, high)
+			if HOPS[name][1] != 0.0:
+				_parts[name].rotation = HOPS[name][1] * high / HOPS[name][0]
+	_swing.y -= (_swing.x * 40.0 + _swing.y * 1.8) * delta
+	_swing.x += _swing.y * delta
+	_parts.onion.rotation = _swing.x
+	_parts.bagels.rotation = _swing.x * 0.12
+	_parts.bagels.scale.y = 1.0 + _swing.x * 0.8
+	for crumb in _crumbs:
+		crumb[2] += delta
+		crumb[1].y += 90.0 * delta
+		crumb[0] += crumb[1] * delta
+	_crumbs = _crumbs.filter(func(crumb): return crumb[2] < 1.8)
 
 # ─── Комната ─────────────────────────────────────────────────────────────────
 
@@ -518,6 +568,8 @@ func _draw_air() -> void:
 		var at := Vector2(1050.0 - along * 420.0 + mote[1] * 90.0 * (1.0 + along * 0.6), 280.0 + along * 270.0 + sin(_time * 0.6 + mote[3]) * 14.0)
 		var shine := sin(along * PI) * (0.45 + 0.3 * sin(_time * 1.7 + mote[3]))
 		_air.draw_circle(at, mote[2], Color(1.0, 0.93, 0.74, shine))
+	for crumb in _crumbs:
+		_air.draw_circle(crumb[0], 1.8, Color(0.86, 0.76, 0.58, 0.75 * minf(1.0, (1.8 - crumb[2]) * 2.0)))
 	for drop in _drops:
 		_air.draw_circle(drop[0], 3.6, INK)
 		_air.draw_circle(drop[0], 2.4, Color(1.0, 0.97, 0.9))
@@ -535,13 +587,11 @@ func _fit() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	# шаги лавки: всё вздрагивает, кружка с рукой подскакивает
+	# шаги лавки: всё вздрагивает и подскакивает, каждая вещь по-своему
 	if _hut and _hut.visible:
 		_walk_hut(delta)
 		_jolt = move_toward(_jolt, 0.0, delta * 3.6)
-		var hop := Vector2(0, -13.0 * sin(_jolt * PI) * _jolt)
-		for name in ["mug", "hand_grip", "arm_mug"]:
-			_parts[name].position = _parts[name].get_meta("home") + hop
+		_bounce_all(delta)
 		for drop in _drops:
 			drop[1].y += 900.0 * delta
 			drop[0] += drop[1] * delta
@@ -565,7 +615,7 @@ func _process(delta: float) -> void:
 	for name in ["body", "arm_mug", "arm_rest"]:
 		_parts[name].scale.y = 1.0 + (0.014 if name == "body" else 0.006) * breath
 	_follow(delta)
-	_face.position = NECK + Vector2(0, _face.now.dy - 2.4 * breath)
+	_face.position = NECK + Vector2(0, _face.now.dy - 2.4 * breath - _hop(FACE_HOP))
 	_face.rotation = _nod + _turn + deg_to_rad(_face.now.tilt) + 0.012 * sin(_time * 0.8)
 	_face.sniff = _sniff
 	_face.push = _push
@@ -634,7 +684,7 @@ func _is_new(name: String) -> bool:
 
 func _picture(name: String) -> Sprite2D:
 	var sprite := Sprite2D.new()
-	sprite.texture = load(ART + ("2/" if _is_new(name) else "") + name + ".png")
+	sprite.texture = load(ART + ("2/" if LOOSE.has(name) or _is_new(name) else "") + name + ".png")
 	sprite.centered = false
 	sprite.scale = Vector2(0.5, 0.5)
 	return sprite
@@ -643,7 +693,7 @@ func _picture(name: String) -> Sprite2D:
 func _part(name: String, parent: Node2D, pivot: Vector2) -> Node2D:
 	var node := Node2D.new()
 	var picture := _picture(name)
-	picture.position = (NEW_SPOTS if _is_new(name) else SPOTS)[name] - pivot
+	picture.position = (LOOSE[name][0] if LOOSE.has(name) else (NEW_SPOTS if _is_new(name) else SPOTS)[name]) - pivot
 	node.position = pivot - parent.get_meta("pivot", Vector2.ZERO)
 	node.set_meta("pivot", pivot)
 	node.set_meta("home", node.position)

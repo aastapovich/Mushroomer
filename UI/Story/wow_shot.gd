@@ -24,8 +24,7 @@ var _face := IzbaFace.new()
 var _man := Node2D.new()
 var _back := Sprite2D.new()
 var _hat := Node2D.new()
-var _visual := Node2D.new()
-var _legs := ChickenLegs.new()
+var _legs: ChickenLegs
 var _shade := TextureRect.new()
 var _warm := Sprite2D.new()
 var _edge := TextureRect.new()
@@ -97,6 +96,10 @@ func _build_mirror() -> Texture2D:
 	world.size_2d_override_stretch = true
 	world.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(world)
+	_fill_mirror(world)
+	return world.get_texture()
+
+func _fill_mirror(world: SubViewport) -> void:
 	var sky := Sprite2D.new()
 	sky.texture = load(ART + "sky.png")
 	sky.centered = false
@@ -106,10 +109,12 @@ func _build_mirror() -> Texture2D:
 	world.add_child(bright)
 	var ground := Node2D.new()   # ножкам нужна земля под лавкой
 	world.add_child(ground)
-	_visual.position = HUT_AT
-	_visual.scale = Vector2.ONE * HUT
-	ground.add_child(_visual)
-	_visual.add_child(_legs)
+	var visual := Node2D.new()
+	visual.position = HUT_AT
+	visual.scale = Vector2.ONE * HUT
+	ground.add_child(visual)
+	_legs = ChickenLegs.new()
+	visual.add_child(_legs)
 	for layer in ["back", "inside", "", "front", "light"]:
 		var part := Sprite2D.new()
 		part.scale = Vector2(0.5, 0.5)
@@ -124,8 +129,11 @@ func _build_mirror() -> Texture2D:
 			part.texture = load(translated if ResourceLoader.exists(translated) else path)
 			part.centered = false
 			part.offset = -Vector2(300, 530) * 2.0   # shop_visual.gd, ORIGIN
-		_visual.add_child(part)
-	return world.get_texture()
+		visual.add_child(part)
+
+# Насколько светло на лице от того, на что глядит: 0..1
+func _glow() -> float:
+	return _legs.lift / ChickenLegs.STAND
 
 # Рассвет: с одной стороны холодная тень, с другой, где лавка, тёплый свет её окон
 func _build_light() -> void:
@@ -184,7 +192,7 @@ func _process(delta: float) -> void:
 	var size := _back.texture.get_size()
 	_back.scale = Vector2.ONE * maxf(view.x / size.x, (view.y - 2.0 * Cutscene.BAR) / size.y) * (1.02 + (_zoom - ZOOM.x) * 0.12)
 	# огоньки в окне лавки дрожат и на его лице
-	_warm.modulate = Color(1.0, 0.55, 0.2, 0.30 + 0.05 * sin(_time * 7.0) + 0.03 * sin(_time * 11.3) + 0.12 * _legs.lift / ChickenLegs.STAND)
+	_warm.modulate = Color(1.0, 0.55, 0.2, 0.30 + 0.05 * sin(_time * 7.0) + 0.03 * sin(_time * 11.3) + 0.12 * _glow())
 	_dust.queue_redraw()
 
 func _draw_dust() -> void:

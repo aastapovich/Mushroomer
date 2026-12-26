@@ -16,6 +16,9 @@ extends "res://game.gd"
 
 const NEAR_SHOP := 900.0       # отсюда лавку уже видно: дальше цели обычные
 const KIKIMORA_EVERY := Vector2(9.0, 16.0)  # раз в сколько секунд выныривает кикимора, пока герой на болоте
+const RAID_DAY := 2            # с этого дня кикимора бегает к лавке за монетами
+const RAID_EVERY := Vector2(35.0, 55.0)
+const RAID_COINS := 4          # ради меньшего не вылезет
 const SNAGS := [1300.0, 2150.0, 3050.0, 4000.0]  # коряги, на которых сидят вороны
 const CROW_DAYS := [2, 4, 6]   # с этих дней их одна, две и три
 const CROW_BACK := Vector2(15.0, 28.0)   # через сколько на место сбитой прилетает другая
@@ -35,6 +38,8 @@ const HOME_DAY := 15           # кто остался после победы, 
 enum YagaState { AWAY, HERE, BEATEN }
 
 var _kikimora_left: float = 6.0
+var _raid_left: float = 12.0
+var hoard: int = 0             # сколько монет кикиморы унесли под воду: носит с собой та, что бегает к лавке
 var _arrived: bool = false     # герой дошёл до лавки
 var yaga: Yaga = null
 var yaga_state: YagaState = YagaState.AWAY
@@ -197,6 +202,8 @@ func own_goal() -> String:
 		return "Одолей хромого Короля!"
 	if yaga_state == YagaState.HERE:
 		return "Прогони Бабу-ягу!"
+	if raider():
+		return "Кикимора крадёт монеты у лавки! Ударь её — всё высыплется"
 	for crow in get_tree().get_nodes_in_group("crows"):
 		if crow.has_hat:
 			return "Ворона кружит с твоей шляпой! Сбей её, когда подлетит" if crow is ShopCrow else "Ворона сидит в твоей шляпе! Стукни по коряге"
@@ -209,7 +216,7 @@ func own_goal() -> String:
 	if yaga_state == YagaState.AWAY and has_whistle and _calm():
 		return "Наберись сил и свистни у лавки [R]"
 	if not treat.tasted and treat.tray_out():
-		return "Лавочник вынес к прилавку грибы"
+		return "Лавочник вынес грибы. Подойди и нажми [G]"
 	if boss_state == Boss.DEFEATED and not is_night() and _siege_remaining == 0 and not _siege_coming:
 		return "Король пал. Но болото ещё не спит"
 	if not _arrived and absf(player.global_position.x) < NEAR_SHOP:
@@ -237,6 +244,7 @@ func _process(delta: float) -> void:
 		give_hat()
 	if yaga_state == YagaState.BEATEN:
 		_watch_home(delta)
+	_watch_raid(delta)
 	if player.global_position.x < border + 260.0:
 		return
 	_kikimora_left -= delta
@@ -270,12 +278,43 @@ func send_kikimora(plan: Kikimora.Plan) -> Kikimora:
 		var coin := Kikimora.nearest_coin(get_tree(), player.global_position.x + 260.0, 200.0)
 		if coin:
 			x = coin.global_position.x - 40.0
+	elif plan == Kikimora.Plan.RAID:
+		x = border + 240.0
+		if absf(player.global_position.x - x) < 170.0:
+			x += 340.0
 	var kikimora := Kikimora.new()
 	kikimora.plan = plan
+	if plan == Kikimora.Plan.RAID:
+		kikimora.loot = hoard
+		hoard = 0
+	kikimora.carried_off.connect(_on_carried_off.bind(plan))
 	kikimora.border = border
 	kikimora.position.x = clampf(x, border + 200.0, 5400.0)
 	$Mobs.add_child(kikimora)
 	return kikimora
+
+# Одна из них бегает к самой лавке: сгребает монеты, что лежат на земле. И днём, и в осаду
+func _watch_raid(delta: float) -> void:
+	_raid_left -= delta
+	if _raid_left > 0.0 or current_day < RAID_DAY or hut.away() or yaga_state == YagaState.HERE or boss_state == Boss.ALIVE:
+		return
+	if absf(player.global_position.x - Signals.shop.global_position.x) > NEAR_SHOP or not get_tree().get_nodes_in_group("kikimoras").is_empty():
+		return
+	if Kikimora.coins_by_shop(get_tree()).size() >= (1 if hoard > 0 else RAID_COINS):
+		_raid_left = randf_range(RAID_EVERY.x, RAID_EVERY.y)
+		send_kikimora(Kikimora.Plan.RAID)
+
+func _on_carried_off(gold: int, plan: Kikimora.Plan) -> void:
+	hoard += gold
+	if plan == Kikimora.Plan.RAID:
+		$UI/HUD.hint("Кикимора унесла монеты. Поймаешь — всё высыплется")
+
+## Та, что бежит к лавке или от неё
+func raider() -> Kikimora:
+	for kikimora in get_tree().get_nodes_in_group("kikimoras"):
+		if kikimora.plan == Kikimora.Plan.RAID and (kikimora.loot > 0 or kikimora.hits == 0):
+			return kikimora
+	return null
 
 # ─── Вороны ──────────────────────────────────────────────────────────────────
 
@@ -434,6 +473,7 @@ func save_own(cfg: ConfigFile) -> void:
 	cfg.set_value("swamp", "home_day", _home_day)
 	cfg.set_value("swamp", "hat", player.hat or not get_tree().get_nodes_in_group("lost_hats").is_empty())
 	cfg.set_value("swamp", "hat_day", _hat_day)
+	cfg.set_value("swamp", "hoard", get_tree().get_nodes_in_group("kikimoras").reduce(func(sum, kikimora): return sum + kikimora.loot, hoard))
 	cfg.set_value("swamp", "coins", get_tree().get_nodes_in_group("road_coins").filter(
 		func(coin): return not coin._gone).map(func(coin): return coin.position.x))
 
@@ -447,6 +487,7 @@ func load_own(cfg: ConfigFile) -> void:
 	_hut_told = cfg.get_value("swamp", "hut_told", false)
 	_home_day = cfg.get_value("swamp", "home_day", 0)
 	_hat_day = cfg.get_value("swamp", "hat_day", 0)
+	hoard = cfg.get_value("swamp", "hoard", 0)
 	if not cfg.get_value("swamp", "hat", true):
 		player.put_hat(false)
 	for x in cfg.get_value("swamp", "coins", []):
@@ -480,14 +521,13 @@ func _watch_home(delta: float) -> void:
 		if screen.choice == 0:
 			go_home.call_deferred())
 
-## Темнеет, и он уже на лесной тропинке: UI/Story/home_scene.gd
+## Лавка прощается и уходит, а он — домой: UI/Story/swamp_farewell.gd, потом home_scene.gd
 func go_home() -> void:
 	if cutscene:
 		return
-	var scene := Cutscene.new()
+	var scene := SwampFarewell.new()
+	scene.game = self
 	begin_cutscene(scene)
-	await scene.fade(1.0, 1.6)
-	Home.go(get_tree(), 2)
 
 # ─── Костяной свисток ────────────────────────────────────────────────────────
 
@@ -570,6 +610,8 @@ func landmarks() -> Array:
 	for crow in get_tree().get_nodes_in_group("crows"):
 		if crow.has_hat:
 			marks.append([crow, "Шляпа"])
+	if raider():
+		marks.append([raider(), "Кикимора"])
 	if yaga_state == YagaState.HERE and is_instance_valid(yaga):
 		marks.append([yaga, "Баба-яга"])
 	return marks

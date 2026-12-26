@@ -17,6 +17,7 @@ const EYE := Color(0.93, 0.94, 0.45)
 const GLOW := Color(0.66, 0.86, 0.24)
 const RIPPLE := Color(0.63, 0.81, 0.71)
 
+var watch: Node2D              # за кем следит; пусто — за Лукьяном
 var _depth: float = randf()    # 0 — далеко, 1 — близко
 var _up: float = 0.0           # насколько всплыла: 0 — под водой, 1 — видна вся макушка
 var _leaps: int = 0
@@ -38,7 +39,7 @@ func _ready() -> void:
 	add_child(_eyes)
 
 func _process(delta: float) -> void:
-	var hero: Node2D = Signals.player
+	var hero: Node2D = watch if watch else Signals.player
 	if not is_instance_valid(hero):
 		return
 	_time += delta
@@ -74,7 +75,10 @@ func _dive(side: float) -> void:
 
 # Каждый раз всплывает на другом расстоянии: дальше — мельче и темнее
 func _settle() -> void:
-	_depth = fposmod(_depth + randf_range(0.35, 0.65), 1.0)
+	settle(fposmod(_depth + randf_range(0.35, 0.65), 1.0))
+
+func settle(depth: float) -> void:
+	_depth = depth
 	position.y = lerpf(FAR, NEAR, _depth)
 	scale = Vector2.ONE * lerpf(0.62, 1.15, _depth)
 	modulate = Color.WHITE.lerp(Color(0.6, 0.72, 0.72), 1.0 - _depth)

@@ -153,6 +153,9 @@ var _coins: Array = []           # летящие монеты: [возраст,
 var _purse := Node2D.new()
 var _act: Tween                  # что сейчас меняется: дом или забор
 var _noise: AudioStreamPlayer
+var _forest: ForestVoices
+var _face: HeroFace
+var _stare := Vector2.INF        # за чем герой следит глазами: точка двора
 var _asking: bool = false        # ждём, что выберет игрок
 signal _picked(answer: int)
 
@@ -174,8 +177,11 @@ func _ready() -> void:
 
 func _play() -> void:
 	_black.color.a = 1.0
-	Sounds.music("Музыка_день")
+	Sounds.music("")             # музыки тут нет: слышны лес, шаги и двор
 	Sounds.ambient("")
+	_forest = forest()
+	_forest.sang.connect(_on_bird)
+	_feel("tired")
 	_walk_to = STOP
 	fade(0.0, 1.6)
 	await _yard_scene()
@@ -184,6 +190,7 @@ func _play() -> void:
 		return
 	skipped = false
 	clear_caption()
+	_forest.hush(0.0, 0.9)
 	await fade(1.0, 0.9)
 	_finish()
 	_world.hide()
@@ -210,12 +217,15 @@ func _yard_scene() -> void:
 		_camera = 0.0
 		await fade(0.0, 0.3)
 	# 2. Смотрит на дом
+	_feel("wistful")
 	say(Story.HOME_SCENE[1])
 	if not await hold(2.4):
 		return
 	clear_caption()
 	# 3. Всё заработанное уходит в дом, и дом меняется
 	if _home < Home.house():
+		_feel("follow")
+		_stare = ROOF
 		for i in COINS:
 			_coins.append([-i * 0.1, randf_range(-26.0, 26.0)])
 		if not await hold(COINS * 0.1 + 1.0):
@@ -223,20 +233,46 @@ func _yard_scene() -> void:
 		_coins.clear()
 		if not await _rebuild():
 			return
-		say(Story.WOW)
-		Sounds.ui("Герой_ого")
-		if not await hold(2.2):
+		await _close_up()
+		if skipped:
 			return
+		_feel("joy")             # прыгает от радости
 	# 4. Налюбовался — и к двери
 	_crow()
 	say(Story.HOME_SCENE[2])
-	if not await hold(0.9):
+	if not await hold(1.7):
 		return
+	_feel("glad")
 	_walk_to = DOOR.x
 	await hold((DOOR.x - _hero.position.x) / PACE - 0.5)   # темнеет, когда он уже у порога
 
+# Лицо крупно, в глазах — новый дом. Закрывает собой двор, но лежит под чёрными полосами
+func _close_up() -> void:
+	var shot := HomeShot.new()
+	shot.level = _home
+	add_child(shot)
+	move_child(shot, 2)
+	await shot.play(self)
+	shot.queue_free()
+
+func _feel(mood: String) -> void:
+	_stare = Vector2.INF
+	_face.express(mood)
+
+# Запела птица: пока идёт лесом, поднимает голову и слушает
+func _on_bird() -> void:
+	if _face.mood != "tired":
+		return
+	_face.express("listen")
+	await get_tree().create_timer(2.4).timeout
+	if _face.mood == "listen":
+		_face.express("tired")
+
 # Дымка поднимается по дому снизу вверх: под ней дом уже новый. Потом облачко обегает забор
 func _rebuild() -> bool:
+	_forest.birds = false        # от грохота притихли
+	_forest.hush(0.4)
+	_feel("scared")
 	_noise = _once("Стройка")
 	Sounds.ui("Гул_удара")
 	_jump_back()
@@ -256,6 +292,7 @@ func _rebuild() -> bool:
 		return false
 	_done = 0.0
 	_show_fence()
+	_feel("follow")
 	_noise = _once("Молоточки")
 	_act = create_tween()
 	_act.tween_method(_run_round, 0.0, 1.0, RUN)
@@ -263,6 +300,9 @@ func _rebuild() -> bool:
 		return false
 	_finish()
 	_set_home(_home + 1)
+	_forest.hush(1.0)
+	_forest.birds = true
+	_forest.next_in = 0.6
 	return true
 
 func _finish() -> void:
@@ -289,6 +329,9 @@ func _set_home(level: int) -> void:
 # k — докуда поднялась дымка: 0 — у земли, 1 — над коньком
 func _climb(k: float) -> void:
 	var line := lerpf(GROUND + 8.0, GROUND - SHAPES[_home + 1][3], k)
+	if k > 0.12:                     # опомнился: глаза ползут вверх за дымкой
+		_face.express("awe")
+		_stare = Vector2(HOUSE - 60.0, line - 30.0)
 	_slice(_house.get_child(0), line - GROUND, true)
 	_slice(_house.get_child(1), line - GROUND, false)
 	_smoke.emitting = false          # печь на это время притушили
@@ -346,6 +389,7 @@ func _run_round(k: float) -> void:
 	_done = k
 	_show_fence()
 	var at := _round(k)
+	_stare = at
 	var near := remap(at.y, 574.0, 694.0, 0.7, 1.05)
 	var dust := _back_dust if at.y < WAY else _front_dust
 	for i in int(k * 130.0) - int(before * 130.0):
@@ -487,6 +531,8 @@ func _process(delta: float) -> void:
 		var wanted := "Walk" if walking else "Idle"
 		if _body.rotation == 0.0 and anim.current_animation != wanted:
 			anim.play(wanted)
+	if _stare != Vector2.INF:
+		_face.stare = (_stare - Vector2(_hero.position.x, WAY - 85.0)).normalized() * 0.95
 	# камера едет за ним, пока дом не встанет на своё место
 	var share := clampf((_hero.position.x - FROM) / (STOP - FROM), 0.0, 1.0)
 	_camera = lerpf(_camera, _camera_from() * (1.0 - share), 1.0 - exp(-delta * 4.0))
@@ -756,6 +802,7 @@ func _build_hero() -> void:
 	_body.collision_mask = 0
 	_body.position = Vector2(-1, -33)
 	_rig = _body.get_node("AnimatedSprite2D/Rig")
+	_face = _rig.face
 	_rig.stroll = 0.0
 	_hero.position = Vector2(FROM, WAY)
 	_hero.draw.connect(_draw_shadow)

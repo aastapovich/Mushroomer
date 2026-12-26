@@ -40,11 +40,15 @@ func tray_out() -> bool:
 		and not (game.cutscene or game.chasing or game._defeated) and game.shop_open() \
 		and game.boss_state != game.Boss.ALIVE and game.yaga_state != game.YagaState.HERE
 
+func chosen_today() -> bool:
+	return _day == game.current_day
+
 func _process(delta: float) -> void:
 	if _seen_day != game.current_day:
 		_seen_day = game.current_day
 		_new_morning()
 	tray.out = tray_out()
+	tray.calls = tray.out and game._near_shop
 	_pleased = maxf(_pleased - delta, 0.0)
 	_watch_eye()
 

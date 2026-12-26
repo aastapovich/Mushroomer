@@ -32,7 +32,7 @@ extends Node2D
 @export var show_story: bool = true        ## Показывать страницы истории
 @export var start_day: int = 1             ## Для проверки: начать сразу с этого дня
 @export_range(0.0, 1.0, 0.05) var vignette: float = 0.7  ## Насколько темны края кадра
-@export var show_tutorial: bool = true     ## Подсказки обучения в первый день
+@export var show_lesson: bool = true       ## Урок перед первым днём, после заставки (UI/Story/lesson.gd)
 @export var saving: bool = true            ## Можно ли сохраняться (в погоне за лавкой нельзя)
 @export var near_trees: Array[float] = [-5400.0, -4050.0, -3400.0, -2650.0, -1950.0, -1050.0, 1000.0, 1700.0, 2700.0, 3350.0, 4050.0, 5400.0]  ## Размытые стволы у самой камеры (BG/near_trees.gd)
 @export_group("Сложность")
@@ -112,7 +112,6 @@ var _story_wait: float = 0.0
 var _wanderers: Timer
 var _edge_warning: EdgeWarning
 var _sky: ForestSky                # луна, солнце и лучи
-var _tutorial: Tutorial            # только в первый день новой игры
 var chasing: bool = false         # лавка ушла: Лукьян идёт за монетами до конца пути
 var _purse := {"gold": 0, "diamond": 0, "red": 0}  # сколько было в кошельке, когда лавка встала
 var cutscene: Cutscene = null     # идёт сюжетная сценка: сутки стоят, пауза и лавка недоступны
@@ -204,6 +203,7 @@ func _ready() -> void:
 	if Tuning.testing:
 		_give_upgrades(Tuning.from_upgrades)
 	$UI.add_child(AdminMark.new())
+	$UI.add_child(ComboBoard.new())
 	Signals.shop_destroyed.connect(_on_shop_destroyed)
 	_setup_siege()
 	for house in get_tree().get_nodes_in_group("monster_houses"):
@@ -213,10 +213,6 @@ func _ready() -> void:
 	var guide := Guide.new()
 	guide.game = self
 	$UI.add_child(guide)
-	if show_tutorial and start_day == 1 and not $Manager.loading:
-		_tutorial = Tutorial.new()
-		_tutorial.game = self
-		$UI.add_child(_tutorial)
 	if show_story and start_day == 1 and not Global.intro_seen and not $Manager.loading:
 		Global.intro_seen = true
 		timer.paused = true  # первое утро настанет после заставки
@@ -398,9 +394,24 @@ func _play_intro() -> void:
 	intro.game = self
 	intro.finished.connect(func():
 		end_cutscene()
-		day_text_play()
-		_show_story(Story.INTRO))
+		if show_lesson:
+			play_lesson()
+		else:
+			_begin_first_day())
 	begin_cutscene(intro)
+
+## Клавиши и удары: урок отдельно от игры, врагов и суток нет
+func play_lesson() -> void:
+	var lesson := Lesson.new()
+	lesson.game = self
+	lesson.finished.connect(func():
+		end_cutscene()
+		_begin_first_day())
+	begin_cutscene(lesson)
+
+func _begin_first_day() -> void:
+	day_text_play()
+	_show_story(Story.INTRO)
 
 func _play_farewell() -> void:
 	for money in _purse:
@@ -423,8 +434,6 @@ func begin_chase() -> void:
 	Signals.shop.hide()
 	Signals.shop.process_mode = Node.PROCESS_MODE_DISABLED
 	$UI/HUD.hide_shop()
-	if is_instance_valid(_tutorial):
-		_tutorial.queue_free()
 	for patch: Node2D in _mycelia.values():  # туман рассеялся
 		patch.process_mode = Node.PROCESS_MODE_DISABLED
 		var tween := create_tween()
@@ -683,8 +692,6 @@ func shop_open() -> bool:
 	return true
 
 func open_trade() -> void:
-	if is_instance_valid(_tutorial):
-		_tutorial.learn("trade")
 	get_tree().paused = true
 	var screen := TradeScreen.new()
 	screen.game = self

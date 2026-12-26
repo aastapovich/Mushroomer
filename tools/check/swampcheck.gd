@@ -20,8 +20,9 @@ func _go() -> void:
 	else: Lang._apply("ru")
 	Global.road_loot = {"gold": 40, "diamond": 2, "red": 1}
 	tree.change_scene_to_file("res://swamp.tscn")
-	await _wait(3.0)
-	await _shot("1_intro")
+	for i in 11:
+		await _wait(1.5)
+		await _shot("1_intro%d" % i)
 	var g = tree.current_scene
 	var waited := 0.0
 	while g.cutscene and waited < 25.0:
