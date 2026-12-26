@@ -320,7 +320,7 @@ func _skeletons(radius := SCREEN) -> Array:
 
 func _mushrooms(radius := SCREEN) -> Array:
 	return g.get_node("Mobs").get_children().filter(func(m):
-		return m.name.begins_with("Mushroom") and m.state not in [m.State.DEATH, m.State.GROW] and absf(_dx(m)) <= radius)
+		return m.name.begins_with("Mushroom") and m.state not in [m.State.DEATH, m.State.GROW, m.State.HIDE] and absf(_dx(m)) <= radius)
 
 func _king() -> Node2D:
 	if is_instance_valid(g.king) and g.king.alive and absf(_dx(g.king)) <= SCREEN:

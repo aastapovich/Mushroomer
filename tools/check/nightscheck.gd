@@ -27,6 +27,7 @@ func _go() -> void:
 	Tuning.strong_shop = true
 	g.current_day = 4
 	if tag == "days": await _days()
+	elif tag == "fernrun": await _fernrun()
 	elif tag.begins_with("fern"): await _fern()
 	elif tag.begins_with("storm"): await _storm()
 	else: await _fog()
@@ -176,6 +177,74 @@ func _fog() -> void:
 	fog.power = 0.1
 	await _wait(1.2)
 	_expect(not is_instance_valid(fog), "туман рассеялся")
+
+# Настоящий забег: день, герой у лавки. Вспыхнуло — бежит, срывает, собирает клад и бежит обратно
+func _fernrun() -> void:
+	Tuning.immortal = true
+	var hero = Signals.player
+	var hud = g.get_node("UI/HUD")
+	g._wanderers.paused = true
+	g.current_day = 4
+	g.day_count = 5
+	g.odd._bag = [OddNights.Kind.FERN]
+	g.state = g.EVENING
+	g.timer.start(32.0)
+	_stand(-150.0)
+	await _wait(0.3)
+	_expect(g.odd.kind == OddNights.Kind.FERN, "цветок ждёт ещё днём")
+	var fern: FernFlower = g.odd.night
+	fern.position.x = FernFlower.FROM      # самое дальнее место
+	for mob in get_tree().get_nodes_in_group("skeletons"): mob.queue_free()   # здесь меряем дорогу, а не драку
+	var shroom = g.get_node("Mobs/Mushroom1")
+	await _until(func(): return fern.state == FernFlower.OPEN, 30.0)
+	print("  вспыхнул за %.1f с до волны, гореть ещё %.1f с" % [g.siege_in(), fern.left])
+	await _shot("1_far")
+	var gold: int = hud.gold_count
+	Input.action_press("run")
+	Input.action_press("left")
+	get_tree().create_timer(2.0).timeout.connect(_shot.bind("1_glow"))
+	var next := [0]
+	await _until(func():
+		if Time.get_ticks_msec() > next[0]:
+			next[0] = Time.get_ticks_msec() + 1000
+			print("    x %.0f, состояние %d, скорость %.0f, яд %.1f, оглушён %.1f, держат %.1f" % [hero.position.x, hero.state, hero.velocity.x, hero.poison_left, hero.dazed_left, hero.held_left])
+		return hero.position.x < fern.position.x + 25.0, 30.0)
+	print("  добежал: до волны %.1f с, гореть %.1f с" % [g.siege_in(), fern.left])
+	Input.action_release("left")
+	Input.action_release("run")
+	await _shot("2_there")
+	_expect(not shroom.visible, "гриб у лавки спрятался")
+	await _until(func():
+		var foes := get_tree().get_nodes_in_group("hunters").filter(func(mob): return mob.alive and absf(mob.position.x - hero.position.x) < 95.0)
+		if foes and hero.state == hero.MOVE:      # отбивается, чтобы дали сорвать
+			hero.anim.flip_h = foes[0].position.x < hero.position.x
+			hero.flip_atack_collision.rotation_degrees = 180 if hero.anim.flip_h else 0
+			hero.state = hero.ATTACK
+		return fern.state != FernFlower.OPEN, 20.0)
+	_expect(fern.state == FernFlower.PICKED, "успел сорвать")
+	print("  сорвал: до волны %.1f с" % g.siege_in())
+	await _shot("3_picked")
+	hero.magnet_left = 6.0
+	await _until(func(): return hud.gold_count - gold >= Balance.FERN_GOLD * 0.8, 9.0)
+	print("  собрал %d: до волны %.1f с, вышла: %s" % [hud.gold_count - gold, g.siege_in(), g._siege_coming])
+	_expect(hud.gold_count - gold >= Balance.FERN_GOLD * 0.8 and (g.siege_in() < 5.0 or g._siege_coming), "клад собран прямо к выходу волны")
+	await _shot("4_loot")
+	Input.action_press("run")
+	Input.action_press("right")
+	await _until(func(): return hero.position.x > -300.0, 30.0)
+	Input.action_release("right")
+	Input.action_release("run")
+	var near: float = get_tree().get_nodes_in_group("skeletons").reduce(func(least, mob): return minf(least, absf(mob.position.x)) if mob.from_ground else least, 9999.0)
+	print("  вернулся, до волны: ближний скелет в %.0f от лавки, лавка %d" % [near, Signals.shop.health])
+	await _until(func(): return shroom.visible, 20.0)
+	await _wait(1.5)
+	_expect(shroom.visible and shroom.state != shroom.State.HIDE and shroom.rig.position.y == 0.0, "гриб снова вырос")
+	_expect(near > 700.0 and Signals.shop.health == Signals.shop.max_value_health, "успел раньше скелетов")
+
+func _until(ready: Callable, seconds: float) -> void:
+	var end := Time.get_ticks_msec() + seconds * 1000.0
+	while not ready.call() and Time.get_ticks_msec() < end:
+		await get_tree().process_frame
 
 func _days() -> void:
 	var odd: OddNights = g.odd

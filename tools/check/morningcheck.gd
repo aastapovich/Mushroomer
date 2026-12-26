@@ -189,6 +189,43 @@ func _run() -> float:
 	await _wait(0.2)
 	return speed
 
+# Голодную лавку бьют днём: терпит одного, от толпы встаёт, отбивается, садится и отдыхает
+func _angry() -> void:
+	await _morning(2)
+	for mob in get_tree().get_nodes_in_group("skeletons"): mob.queue_free()
+	hero.position.x = -900.0
+	var kicks: HutKick = g.treat.kicks
+	Signals.shop.health = 150
+	await _wait(0.3)
+	_expect(kicks.angry_left <= 0.0 and not kicks.up, "просто мало здоровья — не сердится")
+	Signals.shop.health = Signals.shop.max_value_health
+	Balance.HUT_ANGRY = 9
+	var walls: int = g.upgrades["walls"]
+	g.set_upgrades({"walls": 0})
+	var weak := kicks.power()
+	g.set_upgrades({"walls": 3})
+	_expect(weak == Balance.HUT_KICK and kicks.power() == weak + 15, "пинок растёт со стенами: %d → %d" % [weak, kicks.power()])
+	g.set_upgrades({"walls": walls})
+	var mobs := []
+	for i in 6:
+		var mob = g._spawn_from_edge(400)
+		mob.position.x = (300.0 + 45.0 * i) * (1.0 if i % 2 else -1.0)
+		mobs.append(mob)
+	var landed := [0]
+	Signals.shop.legs.kicked.connect(func(_s, _a):
+		landed[0] += 1
+		if landed[0] <= 2: _shot("5_angry%d" % landed[0]))
+	hero.position.x = -700.0
+	await _until(func(): return kicks.up, 25.0, "рассердилась и встала")
+	print("  лавка: %d из %d" % [Signals.shop.health, Signals.shop.max_value_health])
+	await _until(func(): return kicks.angry_left <= 0.0, 12.0, "остыла")
+	await _wait(1.0)
+	_expect(landed[0] >= 2 and mobs.any(func(m): return is_instance_valid(m) and m.health < m._full_health), "пнула %d раз, и больно" % landed[0])
+	_expect(not kicks.up and Signals.shop.legs.lift < 1.0, "села")
+	var hurt: int = Signals.shop.health
+	await _wait(6.0)
+	_expect(Signals.shop.health < hurt and not kicks.up and kicks.tired_left > 40.0, "отдыхает, хоть и бьют: %d → %d" % [hurt, Signals.shop.health])
+
 # Сытая избушка: ночью встаёт, пинает скелетов, торгует, упирается перед Ягой, утром садится
 func _kick() -> void:
 	await _morning(2)

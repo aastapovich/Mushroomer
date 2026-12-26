@@ -1,6 +1,7 @@
 class_name FernFlower
 extends Node2D
-## Папоротник в глухом лесу. Среди ночи на нём раскрывается огненный цветок и горит недолго; его сторожат мёртвые.
+## Папоротник в глухом лесу. Перед закатом на нём раскрывается огненный цветок и горит недолго; его сторожат мёртвые.
+## Время считается от расстояния: побежал сразу — клад собран как раз, когда на краю леса появляется ночная волна.
 ## Успеешь дойти и постоять рядом — из-под земли выйдет горшок с кладом. Не успеешь — погаснет до другой ночи.
 ## Пока героя нет рядом, видно только зарево у края экрана. Рисунки — tools/fern/fern_generator.py
 
@@ -10,7 +11,10 @@ const ART := "res://Assets/Fern/%s.png"
 const SCALE := 0.5             # рисунки вдвое крупнее, чем в игре
 const FROM := -3350.0          # где может вырасти
 const TO := -1850.0
-const OPENS_AT := 24.0         # через столько секунд ночи раскроется
+const OPENS_AT := 24.0         # ночь позвали раньше срока — раскроется через столько секунд
+const ERRAND := 7.0            # отбиться от сторожей, сорвать и собрать клад
+const SHY := 20.0              # столько ещё после цветка грибы не выглядывают: успеть вернуться
+const FAR := 4200.0            # дальше ждать героя не станет
 const CUP := Vector2(0, -78.0) # где сходятся лепестки
 const NEAR := 52.0             # отсюда можно сорвать
 const PICK_TIME := 0.9         # сколько постоять: удар сбивает
@@ -38,6 +42,7 @@ var opens_in: float = OPENS_AT
 var left: float = 0.0          # столько ещё гореть
 var heat: float = 0.0          # 0 — холодный куст, 1 — цветок в полную силу
 var _pick: float = 0.0
+var _shy: float = 0.0
 var _awake: bool = false
 var _told: bool = false
 var _time: float = 0.0
@@ -132,6 +137,11 @@ func _process(delta: float) -> void:
 	_lamp.enabled = heat > 0.01
 	_glow.queue_redraw()
 	_show_far(flicker)
+	if _shy > 0.0 and state != OPEN:
+		_shy -= delta
+		if _shy <= 0.0 or not on:
+			_shy = 0.0
+			get_tree().call_group("mushrooms", "come_back")
 	if not on:
 		modulate.a = move_toward(modulate.a, 0.0, delta / 4.0)
 		if state == OPEN:
@@ -141,9 +151,10 @@ func _process(delta: float) -> void:
 		return
 	if game.cutscene:
 		return
-	if state == BUD and game.deep_night():
-		opens_in -= delta
-		if opens_in <= 0.0:
+	if state == BUD:
+		if game.deep_night():
+			opens_in -= delta
+		if opens_in <= 0.0 or game.siege_in() <= _run_time() + ERRAND:
 			bloom()
 	elif state == OPEN:
 		left -= delta
@@ -151,9 +162,19 @@ func _process(delta: float) -> void:
 		if state == OPEN and left <= 0.0:
 			wilt()
 
+# Сколько бежать к цветку от лавки, а если герой дальше — от него
+func _run_time() -> float:
+	var hero = game.player
+	var way := maxf(absf(position.x - Signals.shop.global_position.x), absf(position.x - hero.global_position.x))
+	return minf(way, FAR) / (hero.speed * 2.0 * hero.pace)
+
 func bloom() -> void:
 	state = OPEN
-	left = Balance.FERN_TIME
+	left = _run_time() + ERRAND + Balance.FERN_SPARE
+	_shy = SHY
+	for mushroom in get_tree().get_nodes_in_group("mushrooms"):
+		if mushroom.home_origin > position.x and mushroom.home_origin < Signals.shop.global_position.x:
+			mushroom.hide_away()   # боятся огненного света
 	Sounds.ui("Папоротник_расцвёл")
 	game._show_siege_text("В глухом лесу\nчто-то вспыхнуло")
 	var tween := create_tween().set_parallel(true)

@@ -94,12 +94,18 @@ static var MUSHROOM_LIGHTNING := 0.5  ## Синий: отдых между мо�
 static var MUSHROOM_PACE := 0.9       ## и скорость
 static var MUSHROOM_GOLD := 2         ## Золотой: монет с врагов
 static var MUSHROOM_WAVE := 1.33      ## и скелетов ночью
-static var HUT_KICK := 15             ## Сытая избушка: урон от пинка
+static var HUT_KICK := 15             ## Избушка: урон от пинка…
+static var HUT_KICK_GROWS := 5        ## …и сколько прибавляет каждое улучшение стен
 static var HUT_KICK_REST := 3.6       ## и секунд между пинками
+# Лавка второго уровня отбивается сама, если её сильно бьют (Building/hut_kick.gd)
+static var HUT_PATIENCE := 0.15       ## Какую долю здоровья надо снять за 8 секунд, чтобы рассердилась
+static var HUT_ANGRY := 15            ## Сколько секунд отбивается
+static var HUT_ANGRY_REST := 2.4      ## Секунд между пинками, пока сердится
+static var HUT_TIRED := 60            ## Сколько секунд потом отдыхает
 # Особенные ночи (BG/Nights)
 static var FERN_GOLD := 90            ## Клад под папоротником: золото…
 static var FERN_RED := 3              ## …и красные алмазы
-static var FERN_TIME := 38            ## Сколько секунд горит цветок
+static var FERN_SPARE := 4            ## Сколько секунд цветок ещё ждёт того, кто замешкался
 static var STORM_HERO := 25           ## Молния с неба: урон герою
 static var STORM_BOSS := 100          ## и боссу. Скелета убивает сразу
 static var FOG_WAVE := 0.65           ## Туман: сколько скелетов приходит от обычного

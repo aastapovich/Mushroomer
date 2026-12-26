@@ -603,6 +603,14 @@ func _setup_siege() -> void:
 func _walk_time() -> float:
 	return (siege_spawn_x - SHOP_VIEW) / siege_speed
 
+## Через сколько секунд на краю леса появятся скелеты ночной волны. Ночью и утром — ещё не скоро
+func siege_in() -> float:
+	var evening: float = maxf(morning_time - _walk_time(), 0.0)
+	match state:
+		EVENING: return timer.time_left + evening
+		NIGHT:   return maxf(timer.time_left - _walk_time(), 0.0)
+	return INF
+
 # Ночь наступила, первые скелеты уже у лавки
 func _begin_night() -> void:
 	if not _siege_coming:

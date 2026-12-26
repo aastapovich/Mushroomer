@@ -172,6 +172,7 @@ const TEXTS := {
 	"⚡ Сильная молния: +%d%% урона": "⚡ Mighty lightning: +%d%% damage",
 	"🧲 Сильный магнит: +%d сек": "🧲 Strong magnet: +%d sec",
 	"💖 Жизнь герою: +1": "💖 Extra life: +1",
+	"Лавка рассердилась!": "The Emporium is angry!",
 	"⚔ Крепкая палка: +%d к урону": "⚔ Sturdy stick: +%d damage",
 	"🧺 Большая корзина: шаров +%d": "🧺 Bigger basket: +%d orb",
 	"🎯 Дальний бросок: +%d%%": "🎯 Long throw: +%d%%",

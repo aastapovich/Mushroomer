@@ -29,18 +29,19 @@ func _process(delta: float) -> void:
 		return
 	var evening: bool = game.state == game.NIGHT
 	if kind == Kind.NONE:
-		if evening and game.current_day >= _next_day and not game.boss_fight():
+		# цветок раскрывается ещё до заката, гроза и туман приходят вечером
+		if game.current_day >= _next_day and not game.boss_fight() and (evening or game.state == game.EVENING and _draw_lot() == Kind.FERN):
 			begin(_draw_lot())
 		return
 	if kind == Kind.FERN and is_instance_valid(night) and night.state == FernFlower.PICKED:
 		_picked = true
-	if game.state in [game.DAY, game.EVENING]:   # рассвело
+	if game.state == game.DAY or game.current_day != _day:   # рассвело
 		finish()
 		return
 	_say_in -= delta
 	if not _said and _say_in <= 0.0 and absf(game.player.global_position.x - Signals.shop.global_position.x) < TO_SHOP and game.shop_open():
 		_said = true
-		if evening:
+		if evening or game.state == game.EVENING:
 			game._show_siege_text(SAYS[kind])
 
 # Кто не успел к цветку, встретит его снова раньше других ночей

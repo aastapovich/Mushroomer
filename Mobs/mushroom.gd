@@ -29,7 +29,7 @@ var rest_more: float = 0.0                 # на болоте отдыхает 
 @onready var flip_light: Node2D = $Light
 @onready var rig: MushroomRig = $AnimatedSprite2D/Rig
 
-enum State { DUTY, PATROL_TURN, RETURN, CHASE, ATTACK, RECOVER, DAMAGE, DEATH, BLINK, GAS, GROW }
+enum State { DUTY, PATROL_TURN, RETURN, CHASE, ATTACK, RECOVER, DAMAGE, DEATH, BLINK, GAS, GROW, HIDE }
 
 const GROW_TIME := 1.1       # вырастает из земли; пока растёт, не ранит и сам неуязвим
 const TALL := 62.0            # от земли до макушки в мерках куклы
@@ -66,6 +66,7 @@ var _touch_left: float = 0.0  # сколько ещё столкновение �
 var _slid_through: bool = false  # герой заехал в гриба подкатом: пока не выйдет, не ранит
 var _jolt: float = 0.0       # раздутого ударили: дёрнулся, 1 — только что
 var _jolt_dir: float = 0.0
+var _hiding: bool = false    # спрятался в землю от огненного цветка
 var _held: bool = false # герой бьёт серией: гриб стоит под мечом, отлетит после последнего удара
 
 func _init() -> void:
@@ -141,7 +142,7 @@ func _physics_process(delta: float) -> void:
 func _touch_hero(delta: float) -> void:
 	_touch_left -= delta
 	var hero = Signals.player
-	if state in [State.DEATH, State.GROW] or not is_instance_valid(hero) or not hero.alive:
+	if state in [State.DEATH, State.GROW, State.HIDE] or not is_instance_valid(hero) or not hero.alive:
 		return
 	var dx: float = hero.global_position.x - global_position.x
 	if absf(dx) >= TOUCH_DIST or absf(hero.global_position.y - global_position.y) > 80.0:
@@ -196,6 +197,7 @@ func _on_enter_state(s: State) -> void:
 		State.BLINK:       _enter_blink()
 		State.GAS:         _enter_gas()
 		State.GROW:        _enter_grow()
+		State.HIDE:        _enter_hide()
 
 
 func _enter_duty() -> void:
@@ -386,11 +388,14 @@ func _enter_death() -> void:
 	Heart.try_drop_magnet(get_parent(), global_position, magnet_chance)
 	Signals.mushroom_killed.emit()
 	await get_tree().create_timer(pause_respawn + rest_more, false).timeout   # на паузе и в лавке не считаем
+	while _hiding:
+		await get_tree().create_timer(0.3, false).timeout
 	_respawn()
 
 
 func _respawn() -> void:
 	self.modulate.a = 1.0 # восстанавливаем прозрачность после death
+	visible = true
 	rig.capped(true)
 	var side = 1 if respavn_mob else -1
 	position = Vector2(spavn_position_x * side, spavn_position_y)
@@ -411,15 +416,36 @@ func _enter_grow() -> void:
 	await Climb.out(rig, MushroomRig.GROUND, TALL, GROW_TIME, 0.4).done
 	Juice.squash(rig, 0.0, 0.14)
 	_touch_left = TOUCH_PAUSE  # мог вырасти прямо под героем
-	if player_on_atack:
+	if _hiding:
+		state = State.HIDE
+	elif player_on_atack:
 		state = State.ATTACK
 	else:
 		state = State.CHASE if player_on_collision else State.DUTY
 
+## Огненный цветок горит (BG/Nights/fern_flower.gd): гриб боится его света и уходит в землю, дорога свободна
+func hide_away() -> void:
+	_hiding = true
+	if state not in [State.DEATH, State.GROW, State.HIDE]:
+		state = State.HIDE
+
+func come_back() -> void:
+	_hiding = false
+	if state == State.HIDE:
+		_respawn()
+
+func _enter_hide() -> void:
+	animation.play("Idle")
+	disable_hit_box.set_deferred("disabled", true)
+	flip_light.visible = false
+	await Climb.into(rig, MushroomRig.GROUND, TALL, GROW_TIME, 0.4).done
+	if state == State.HIDE:
+		visible = false
+
 # ─── Урон / Смерть ───────────────────────────────────────────────────────────
 
 func take_damage(amount: int) -> void:
-	if state == State.GROW:
+	if state in [State.GROW, State.HIDE]:
 		return
 	if state != State.DEATH:
 		Juice.number(global_position + Vector2(0, -100), amount)
@@ -479,7 +505,7 @@ func _on_chase_body_entered(_body: Node2D) -> void:
 func _on_chase_body_exited(_body: Node2D) -> void:
 	player_on_collision = false
 	player_on_atack = false
-	if state not in [State.DAMAGE, State.DEATH, State.GAS, State.GROW]:
+	if state not in [State.DAMAGE, State.DEATH, State.GAS, State.GROW, State.HIDE]:
 		state = State.RETURN
 
 # Первый и второй удары серии: за ними может прийти следующий. Третий отбрасывает сразу

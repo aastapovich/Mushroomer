@@ -22,6 +22,7 @@ var _height: float
 var _time: float
 var _small: float             # с какого размера растёт: у гриба меньше единицы
 var _age: float = 0.0
+var _back: bool = false       # наоборот: уходит в землю
 var _clods: float = 0.0
 var _parts := []              # [часть куклы, её собственный материал]
 var _cuts: Array[ShaderMaterial] = []
@@ -39,6 +40,13 @@ static func out(rig: Node2D, feet: float, height: float, time: float, small: flo
 	rig.set_meta(RISING, climb)
 	climb._cut_parts()
 	rig.add_child(climb)
+	climb._pose()
+	return climb
+
+## Уйти в землю. Когда закончит, кукла снова стоит как стояла: спрятать её должен хозяин
+static func into(rig: Node2D, feet: float, height: float, time: float, small: float = 1.0) -> Climb:
+	var climb := out(rig, feet, height, time, small)
+	climb._back = true
 	climb._pose()
 	return climb
 
@@ -78,6 +86,8 @@ func _ground() -> float:
 
 func _pose() -> void:
 	var k := clampf(_age / _time, 0.0, 1.0)
+	if _back:
+		k = 1.0 - k
 	var up := k * k * (3.0 - 2.0 * k)
 	if _small < 1.0:
 		_rig.squash = Vector2.ONE * lerpf(_small, 1.0, up) + Vector2(-0.12, 0.12) * sin(k * PI)
