@@ -17,7 +17,7 @@ var _life: float
 var _target: Vector2
 var _age: float = 0.0
 var _lines: Array[PackedVector2Array] = []
-var brightness: float = 1.0  # яркость меток: круг бомбы, прыжок и колдовской круг Короля. Меняется в админской панели
+var brightness: float = 0.5  # яркость меток: круг бомбы, прыжок и колдовской круг Короля. Меняется в админской панели
 
 func _init() -> void:
 	Tuning.apply(self, "fx")

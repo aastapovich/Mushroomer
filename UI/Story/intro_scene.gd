@@ -162,7 +162,7 @@ func _shots() -> void:
 	if not await hold(6.5):
 		return
 	# 2. Ночь. Впереди светятся грибы
-	_voices.birds = false        # ночью птицы молчат, только ветер и сверчки
+	_voices.night(2.2)           # птицы молчат: ветер, сверчки и филин
 	_voices.hush(0.6)
 	await fade(1.0)
 	game.set_night(true, 0.0)

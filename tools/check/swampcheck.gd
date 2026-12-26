@@ -73,9 +73,11 @@ func _go() -> void:
 	Engine.time_scale = 5.0
 	await _wait(11.0)
 	Engine.time_scale = 1.0
-	voices._owl_left = 0.0
+	await _wait(0.4)           # стоп-кадр от удара мог вернуть ускорение
+	Engine.time_scale = 1.0
+	g.owl.next_in = 0.0
 	await _wait(0.4)
-	_expect(_heard("Сова"), "ночью ухает сова")
+	_expect(_heard("Филин") or _heard("Сова"), "ночью ухает филин")
 	_expect(Sounds._self._music_name == "Музыка_болото_осада" and Sounds._self._music.playing, "музыка осады")
 	await _shot("8_night")
 	var near := tree.get_nodes_in_group("skeletons").filter(func(s): return absf(s.global_position.x) < 900.0)

@@ -13,6 +13,7 @@ const TEXTS := {
 	"Загрузить": "Load",
 	"Настройки": "Settings",
 	"Управление": "Controls",
+	"Обучение": "Tutorial",
 	"Об игре": "About",
 	"Выход": "Quit",
 	"Пауза": "Paused",

@@ -337,7 +337,7 @@ func _end_card() -> void:
 	tree.current_scene = main
 	await tree.process_frame
 	var menu := main.get_node("CanvasLayer")
-	for button in ["Start", "Load", "Settings", "Controls", "About", "Quit"]:
+	for button in ["Start", "Load", "Settings", "Controls", "Training", "About", "Quit"]:
 		menu.get_node(button).visible = false
 	var store := WoodLabel.new()
 	store.letter_size = 40

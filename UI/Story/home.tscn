@@ -4,3 +4,4 @@
 
 [node name="Home" type="CanvasLayer" unique_id=868362058]
 script = ExtResource("1")
+after_level = 2

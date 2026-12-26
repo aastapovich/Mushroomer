@@ -37,7 +37,8 @@ PLACES_SCREENS = [('flow', '1280x720')]
 SAVE = [('morning', '960x540'), ('king', '960x540'), ('whistle', '960x540'), ('yaga', '960x540'), ('screen', '1280x720')]
 MORNING = [('look16x9', '1280x720'), ('look4x3', '1024x768'), ('look32x9', '2560x720'), ('eat', '960x540'), ('kick', '1280x720'), ('keep', '960x540')]
 MIMIC = [('foe', '1280x720'), ('hurt', '1280x720'), ('joy', '1280x720'), ('bored', '960x540'), ('menu', '1280x720')]
-COMBO = [('lesson', '1280x720'), ('series', '1280x720'), ('look_en4x3', '1024x768'), ('look_ru32x9', '2560x720')]
+COMBO = [('lesson', '1280x720'), ('series', '1280x720'), ('look_en4x3', '1024x768'), ('look_ru32x9', '2560x720'),
+	('menu_ru', '1280x720'), ('menu_en4x3', '1024x768'), ('menu_ru32x9', '2560x720')]
 CROW = [('steal', '1280x720'), ('guard', '1280x720'), ('days', '1280x720'), ('look4x3', '1024x768'), ('look32x9', '2560x720'),
 	('shop', '1280x720'), ('shop4x3', '1024x768'), ('shop32x9', '2560x720')]
 HOME = [('first', '1280x720'), ('first4x3', '1024x768'), ('first32x9', '2560x720'), ('first_esc', '960x540'), ('ru16x9', '1280x720'), ('4x3', '1024x768'), ('esc', '960x540'), ('leave', '1280x720'), ('leave4x3', '1024x768'), ('leave32x9', '2560x720'), ('leave_esc', '960x540')]

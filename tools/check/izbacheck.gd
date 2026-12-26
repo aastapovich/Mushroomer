@@ -34,6 +34,7 @@ func _go() -> void:
 	var home_end := 0.0
 	var walk := 0.0
 	var moods := []
+	var hoots := 0
 	while not ended[0] and t < 60.0:
 		await tree.process_frame
 		t += get_process_delta_time()  # время игры: с --fixed-fps снимки не сбивают движение
@@ -59,10 +60,13 @@ func _go() -> void:
 			if int(walk / 1.5) != before:
 				RenderingServer.force_draw()
 				tree.root.get_texture().get_image().save_png("%s/%s_%02d.png" % [opt.out, opt.name, before])
+			hoots = scene._voices.hoots
 			if Sounds._self._music_name != "": _fail("в лесу играет музыка")
 			continue
 		if home_end > 0.0 and not opt.has("esc") and not opt.has("space"): _key("ui_cancel")  # лес уже проверен раньше
 	if opt.has("forest"):
+		if hoots < 2: _fail("ночью не ухает филин: %d" % hoots)
+		print("  филин ухнул %d раза" % hoots)
 		print("  лес %.1f с, чувства %s, трелей %d" % [walk, moods, scene._voices.trills if is_instance_valid(scene) else -1])
 	await tree.create_timer(1.0, true).timeout
 	if not ended[0]: _fail("сценка не закончилась")

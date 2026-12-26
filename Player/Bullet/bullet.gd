@@ -1,8 +1,8 @@
 class_name Bullet
 extends CharacterBody2D
 
-@export var bullet_damage_amount: int = 60   # урон грибу (скелету — смерть)
-@export var side_damage: int = 15            # урон остальных шаров веера: первый бьёт в полную силу
+@export var bullet_damage_amount: int = 30   # урон грибу (скелету — смерть)
+@export var side_damage: int = 20            # урон остальных шаров веера: первый бьёт в полную силу
 @export var bullet_speed: float = 400.0
 
 const SIDE_SIZE := 0.8

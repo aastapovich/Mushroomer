@@ -10,6 +10,7 @@ var slid := 0.0
 var moods := []       # что было на лице по порядку
 var closeup := 0.0    # сколько длился крупный план
 var trills := 0
+var honk := []        # как громко кричали гуси: самое тихое и самое громкое
 var bad := 0
 
 func _ready() -> void:
@@ -51,6 +52,8 @@ func _go() -> void:
 	_expect(slid < 0.3, "у двери перебирает ногами, а не едет: %.1f с" % slid)
 	print("  чувства: %s, трелей %d, крупно %.1f с" % [moods, trills, closeup])
 	if not tag.ends_with("esc"):
+		print("  гуси, дБ: %s" % [honk])
+		_expect(honk.size() == 2 and honk[1] > -14.0, "слышно гусей")
 		_expect(closeup > 3.5 and "scared" in moods and "joy" in moods and trills > 1, "испуг, крупный план, радость и птицы")
 	print("  до кнопок %.1f с, кадров в секунду %d" % [time, Engine.get_frames_per_second()])
 	_expect(scene._asking, "появились кнопки")
@@ -87,6 +90,8 @@ func _watch_feet(scene: HomeScene) -> void:
 	if moods.is_empty() or moods[-1] != scene._face.mood:
 		moods.append(scene._face.mood)
 	trills = scene._forest.trills
+	if scene._honk and scene._honk.playing:
+		honk = [minf(scene._honk.volume_db, honk[0] if honk else 0.0), maxf(scene._honk.volume_db, honk[1] if honk else -99.0)]
 	if scene._world.visible and Sounds._self._music_name != "":
 		_expect(false, "во дворе играет музыка: " + Sounds._self._music_name)
 		Sounds._self._music_name = ""

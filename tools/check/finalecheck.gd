@@ -76,6 +76,8 @@ func _go() -> void:
 		await _wait(0.1)
 		time += 0.1
 	Engine.time_scale = 1.0
+	await _wait(0.4)           # стоп-кадр от удара мог вернуть ускорение
+	Engine.time_scale = 1.0
 	Input.action_release("run"); Input.action_release("right")
 	_expect(g.cutscene is LeaveScene, "у края карты начался переход")
 	_expect(g.get_node("UI/HUD").gold_count > gold + 20, "монеты по дороге собраны")

@@ -62,14 +62,14 @@ const LIGHTNING_PITCH := [0.97, 0.99, 1.01, 1.03]  # один звук, у ка�
 @export var away_recovery_night: float = 0.05 ## Сколько к этой доле прибавляет каждая ночь (до 1.0)
 @export var hit_stun: float = 0.2            ## Сколько секунд герой не управляется после удара
 @export var laser_cost: int = 10             ## Цена магического лазера (звёзды ⭐)
-@export var laser_boss_damage: int = 150     ## Урон лазера боссу (скелеты гибнут сразу)
+@export var laser_boss_damage: int = 250     ## Урон лазера боссу (скелеты гибнут сразу)
 @export var laser_radius: float = 600.0      ## Радиус действия лазера вокруг лавки
 @export var slide_power: float = 0.3         ## Какую долю здоровья скелета отнимает подкат (1.0 — всё)
 @export var magnet_time: float = 20.0        ## Сколько секунд работает магнит (автосбор монет)
 @export var lightning_cooldown: float = 10.0 ## Молния (W): через сколько секунд снова готова
 @export var lightning_damage: float = 0.22   ## Какую долю полного здоровья молния отнимает у скелета и гриба
-@export var lightning_boss_damage: int = 40  ## Урон молнии Королю
-@export var lightning_reach: float = 230.0   ## Куда бьёт дальняя молния; ближняя — вдвое ближе
+@export var lightning_boss_damage: int = 150 ## Урон молнии Королю
+@export var lightning_reach: float = 300.0   ## Куда бьёт дальняя молния; ближняя — вдвое ближе
 @export var lightning_knock: float = 600.0   ## Как далеко молния отшвыривает скелетов
 
 

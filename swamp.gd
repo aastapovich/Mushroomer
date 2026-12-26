@@ -156,6 +156,7 @@ func _ready() -> void:
 	Global.ensure_key("whistle", KEY_R)
 	has_whistle = yaga_now   # для пробы боя свисток уже в кармане
 	super._ready()
+	owl.forest_to = border - 200.0
 	player.lightning_gift = true
 	if not Tuning.testing:
 		_give_upgrades(1)   # всё первой ступени: и лавка уже не развалюха
@@ -615,6 +616,9 @@ func landmarks() -> Array:
 	if yaga_state == YagaState.HERE and is_instance_valid(yaga):
 		marks.append([yaga, "Баба-яга"])
 	return marks
+
+func boss_fight() -> bool:
+	return yaga_state == YagaState.HERE or super.boss_fight()
 
 func _update_sound() -> void:
 	if yaga_state != YagaState.HERE or cutscene or _defeated:

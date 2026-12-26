@@ -3,6 +3,7 @@ var sceleton_count: int
 var load_on_start: bool = false  # загрузить сохранение сразу после перезапуска сцены
 var difficulty: float = 1.0      # сила врагов сегодня, 1.0 — обычная (считает game.gd)
 var intro_seen: bool = false     # предыстория уже показана: после поражения не повторяем
+var only_lesson: bool = false    # из меню позвали один урок: потом снова в меню
 var level: int = Levels.MEDIUM   # выбранная сложность (levels.gd)
 var day: int = 1                 # какой сегодня день (считает game.gd)
 var road_loot := {}              # что Лукьян собрал, пока шёл за лавкой: с этим он приходит на второй уровень

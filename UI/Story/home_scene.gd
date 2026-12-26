@@ -154,6 +154,7 @@ var _purse := Node2D.new()
 var _act: Tween                  # что сейчас меняется: дом или забор
 var _noise: AudioStreamPlayer
 var _forest: ForestVoices
+var _honk: AudioStreamPlayer     # гуси перекликаются
 var _face: HeroFace
 var _stare := Vector2.INF        # за чем герой следит глазами: точка двора
 var _asking: bool = false        # ждём, что выберет игрок
@@ -541,6 +542,7 @@ func _process(delta: float) -> void:
 	if share > 0.5:   # лес поредел: небо открылось
 		_flown += delta
 	_birds.queue_redraw()
+	_hear_geese()
 	# монеты
 	var landed := false
 	for coin in _coins:
@@ -832,11 +834,33 @@ func _shade() -> void:
 	add_child(edges)
 	move_child(edges, 1)
 
+func _leader() -> Vector2:
+	return Vector2(-Global.extra_view().x / 2.0 - 30.0 + _flown * FLOCK.x, 272.0 + _flown * FLOCK.y)
+
+# «Га-га-га»: издали тихо, над двором громче всего, улетели — стихли. С лесом затихают вместе
+func _hear_geese() -> void:
+	if _flown <= 0.0 or not Sounds.has("Гуси"):
+		return
+	var half := 640.0 + Global.extra_view().x / 2.0
+	var away := absf(_leader().x - 90.0 - 640.0) / half   # середина стаи: 0 — посреди экрана, 1 — у края
+	if away > 1.3 or not _world.visible:
+		if _honk:
+			_honk.stop()
+		return
+	if not _honk:
+		_honk = AudioStreamPlayer.new()
+		_honk.bus = "Окружение"
+		_honk.stream = Sounds.stream("Гуси")
+		add_child(_honk)
+	_honk.volume_db = Sounds.db("Гуси") - 14.0 * away * away + linear_to_db(maxf(_forest.loudness(), 0.001))
+	if not _honk.playing:
+		_honk.play()
+
 # Гуси клином: вожак впереди, машут не в лад. Летят сами по себе, от камеры не зависят
 func _draw_birds() -> void:
 	if _flown <= 0.0:
 		return
-	var lead := Vector2(-Global.extra_view().x / 2.0 - 30.0 + _flown * FLOCK.x, 272.0 + _flown * FLOCK.y)
+	var lead := _leader()
 	_birds.draw_set_transform(lead, 0.0, Vector2.ONE * 1.4)
 	for i in 9:
 		var row := ceilf(i / 2.0)

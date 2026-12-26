@@ -26,9 +26,9 @@ tilt = -1.3
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -125.0
-offset_top = 204.0
+offset_top = 202.0
 offset_right = 125.0
-offset_bottom = 260.0
+offset_bottom = 256.0
 focus_neighbor_bottom = NodePath("../Load")
 text = "Игра"
 script = ExtResource("2_board")
@@ -38,9 +38,9 @@ letter_size = 46
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -158.0
-offset_top = 281.0
+offset_top = 269.0
 offset_right = 158.0
-offset_bottom = 331.0
+offset_bottom = 315.0
 focus_neighbor_top = NodePath("../Start")
 focus_neighbor_bottom = NodePath("../Settings")
 text = "Загрузить"
@@ -51,9 +51,9 @@ letter_size = 36
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -152.0
-offset_top = 350.0
+offset_top = 328.0
 offset_right = 152.0
-offset_bottom = 400.0
+offset_bottom = 374.0
 focus_neighbor_top = NodePath("../Load")
 focus_neighbor_bottom = NodePath("../Controls")
 text = "Настройки"
@@ -64,12 +64,25 @@ letter_size = 36
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -168.0
-offset_top = 419.0
+offset_top = 387.0
 offset_right = 168.0
-offset_bottom = 469.0
+offset_bottom = 433.0
 focus_neighbor_top = NodePath("../Settings")
-focus_neighbor_bottom = NodePath("../About")
+focus_neighbor_bottom = NodePath("../Training")
 text = "Управление"
+script = ExtResource("2_board")
+letter_size = 36
+
+[node name="Training" type="Button" parent="CanvasLayer"]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -148.0
+offset_top = 446.0
+offset_right = 148.0
+offset_bottom = 492.0
+focus_neighbor_top = NodePath("../Controls")
+focus_neighbor_bottom = NodePath("../About")
+text = "Обучение"
 script = ExtResource("2_board")
 letter_size = 36
 
@@ -77,10 +90,10 @@ letter_size = 36
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -131.0
-offset_top = 488.0
+offset_top = 505.0
 offset_right = 131.0
-offset_bottom = 538.0
-focus_neighbor_top = NodePath("../Controls")
+offset_bottom = 551.0
+focus_neighbor_top = NodePath("../Training")
 focus_neighbor_bottom = NodePath("../Quit")
 text = "Об игре"
 script = ExtResource("2_board")
@@ -90,9 +103,9 @@ letter_size = 36
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -110.0
-offset_top = 556.0
+offset_top = 564.0
 offset_right = 110.0
-offset_bottom = 604.0
+offset_bottom = 610.0
 focus_neighbor_top = NodePath("../About")
 text = "Выход"
 script = ExtResource("2_board")
@@ -102,5 +115,6 @@ letter_size = 36
 [connection signal="pressed" from="CanvasLayer/Load" to="." method="_on_load_pressed"]
 [connection signal="pressed" from="CanvasLayer/Settings" to="." method="_on_settings_pressed"]
 [connection signal="pressed" from="CanvasLayer/Controls" to="." method="_on_controls_pressed"]
+[connection signal="pressed" from="CanvasLayer/Training" to="." method="_on_training_pressed"]
 [connection signal="pressed" from="CanvasLayer/About" to="." method="_on_about_pressed"]
 [connection signal="pressed" from="CanvasLayer/Quit" to="." method="_on_quit_pressed"]

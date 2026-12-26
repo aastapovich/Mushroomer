@@ -1,6 +1,6 @@
 extends Node
 # Урок перед первым днём и серия ударов в самой игре. lesson — урок целиком, look… — его вид на других экранах,
-# skip — Esc, series — ловушки в бою: вовремя, рано, поздно, частое нажатие, подстройка под руку и запись
+# menu… — «Обучение» в главном меню и филин ночью, series — ловушки в бою: вовремя, рано, поздно, частое нажатие, подстройка под руку и запись
 
 var out := ""
 var tag := ""
@@ -20,9 +20,14 @@ func _go() -> void:
 	var tree := get_tree()
 	get_parent().remove_child(self)
 	tree.root.add_child(self)
-	Lang._apply("en" if "en" in tag else "ru")
+	Lang._apply("en" if "_en" in tag else "ru")
 	Global.level = Levels.MEDIUM
 	Global.intro_seen = true
+	if tag.begins_with("menu"):
+		await _menu()
+		print("DONE %s bad=%d" % [tag, bad])
+		tree.quit()
+		return
 	tree.change_scene_to_file("res://game.tscn")
 	await _wait(1.0)
 	g = tree.current_scene
@@ -37,6 +42,40 @@ func _go() -> void:
 		await _look()
 	print("DONE %s bad=%d" % [tag, bad])
 	tree.quit()
+
+# «Обучение»: сразу урок без заставки, а после него снова меню. Потом обычная игра: ночью ухает филин
+func _menu() -> void:
+	var tree := get_tree()
+	const MENU := "res://UI/MainMenu/main.tscn"
+	tree.change_scene_to_file(MENU)
+	await _wait(1.2)
+	tree.current_scene.get_node("CanvasLayer/Training").grab_focus()
+	await _wait(0.6)
+	await _shot("menu")
+	tree.current_scene.get_node("CanvasLayer/Training").pressed.emit()
+	await _wait(1.0)
+	g = tree.current_scene
+	_expect(g.get("cutscene") is Lesson, "начался урок")
+	await _until(func(): return g.cutscene._key == "walk")
+	await _shot("lesson")
+	_key(KEY_ESCAPE)
+	await _wait(1.0)
+	_expect(tree.current_scene.scene_file_path == MENU and not Global.only_lesson and not tree.paused, "после урока снова меню")
+	await _shot("back")
+	Global.intro_seen = true   # заставка тут не нужна
+	tree.change_scene_to_file("res://game.tscn")
+	await _wait(1.0)
+	g = tree.current_scene
+	_expect(g.cutscene == null, "обычная игра уроком не начинается")
+	_expect(not _owl_heard(), "днём филин молчит")
+	g.skip_to_night()
+	await _wait(2.5)
+	g.owl.next_in = 0.0
+	await _wait(0.2)
+	_expect(_owl_heard(), "ночью ухает филин")
+
+func _owl_heard() -> bool:
+	return Sounds._self._last.keys().any(func(s): return s.begins_with("Филин") or s.begins_with("Сова"))
 
 func _start() -> Lesson:
 	g.play_lesson()

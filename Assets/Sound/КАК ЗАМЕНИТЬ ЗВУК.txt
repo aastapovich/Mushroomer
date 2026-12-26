@@ -57,7 +57,9 @@
   Болото_бульк_1 … 4     пузыри в трясине рядом с героем
   Свисток                Лукьян свистит в костяной свисток
   Яга_свист              Баба-яга свистит избушке
-  Сова_1 … 3             сова ночью в лесу на втором уровне, раз в 22-50 секунд
+  Филин_1 … 3            филин ночью в лесу, раз в 22-50 секунд, и в ночных сценках
+  Сова_1 … 3             сова: изредка вместо филина
+  Гуси                   двор Лукьяна: стая летит клином
   Лес_шум                сюжетные сценки в лесу: ветер в листве, играет по кругу
   Птица_1 … 5            там же, изредка: зяблик (1, 2) и дрозд (3, 4, 5)
 
@@ -73,15 +75,15 @@
   Палка_взмах_2, 3       artisticdude      opengameart.org/content/rpg-sound-pack
   Монета                 artisticdude      opengameart.org/content/rpg-sound-pack
   Магический_шар         rubberduck        opengameart.org/content/80-cc0-rpg-sfx
-  Удар_по_лавке          rubberduck        opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+  Удар_по_лавке          Independent.nu    opengameart.org/content/35-wooden-crackshitsdestructions
   Скольжение             AntumDeluge       opengameart.org/content/scrapes
   Скелет_гибель, Скелет_ранен, Герой_ранен, Шаг_Король,
   Паук_шорох, Паук_гибель, Бомба_выстрел   rubberduck, наборы CC0:
                          80-cc0-rpg-sfx, 80-cc0-creture-sfx-2, 75-cc0-breaking-falling-hit-sfx,
                          80-cc0-creature-sfx, 25-cc0-bang-firework-sfx
-  Гриб_атака, Гриб_ранен, Паук_укус, Король_удар, Король_гибель
+  Гриб_атака, Паук_укус, Король_удар, Король_гибель
                          artisticdude      opengameart.org/content/rpg-sound-pack
-  Гриб_гибель            Independent.nu    opengameart.org/content/8-wet-squish-slurp-impacts
+  Гриб_ранен, Гриб_гибель  Independent.nu    opengameart.org/content/8-wet-squish-slurp-impacts
   Дом_рушится, Дом_ранен, Лавка_разрушена  Independent.nu  opengameart.org/content/35-wooden-crackshitsdestructions
   Герой_гибель           qubodup           opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds
   Герой_вздох_1 … 6      голос автора игры (обработка — tools/sound/hero_sigh.py)
@@ -116,6 +118,9 @@
   Петух                  TRP               freesound.org/s/717897
   Петух_взлетел          evsecrets         freesound.org/s/346961
   Стройка, Молоточки     CapsLok           freesound.org/s/204946
+  Филин_1, Филин_2       barkenov          freesound.org/s/471507
+  Филин_3                greither          freesound.org/s/115608
+  Гуси                   EpicWizard        freesound.org/s/425488
   Сова_1, Сова_2         sound368          freesound.org/s/864872
   Сова_3                 Vrymaa            freesound.org/s/735744
   Болото_бульк_1 … 4     BMacZero          freesound.org/s/96123, freesound.org/s/96122

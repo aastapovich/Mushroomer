@@ -88,7 +88,7 @@ func _numbers() -> void:
 	for text in ["", "-90", "50", "тихо", "-5 -6"]:
 		_is("громкость «%s» не годится" % text, Tuning.check("sound.Монета", text).has("error"), true)
 	# без правок лавка та же, что была
-	for pair in [["walls", 1000], ["vitality", 100], ["sword", 25], ["basket", 5], ["reach", 0.6], ["slide", 0.5], ["magnet", 10.0]]:
+	for pair in [["walls", 1000], ["vitality", 100], ["sword", 25], ["basket", 5], ["reach", 0.6], ["slide", 0.5], ["magnet", 14.0]]:
 		_is("пять уровней " + pair[0], float(Balance.gain(pair[0], 5)), float(pair[1]))
 
 func _files() -> void:

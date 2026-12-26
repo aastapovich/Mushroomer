@@ -10,6 +10,11 @@ const LIST := [
 
 static var now: int = -1   # какой уровень идёт. -1 — сцену открыли сами, клавишей F6
 
+## Один урок: потом снова главное меню (Lesson, game.gd)
+static func lesson(tree: SceneTree) -> void:
+	Global.only_lesson = true
+	start(tree, 0)
+
 ## Уровень с самого начала. Что Лукьян собрал по дороге к нему — в Global.road_loot
 static func start(tree: SceneTree, place: int) -> void:
 	now = place

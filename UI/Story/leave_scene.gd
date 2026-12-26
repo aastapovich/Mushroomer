@@ -16,6 +16,7 @@ func _play() -> void:
 	await fade(1.0, 0.9)
 	var voices := forest(false)     # стемнело: птиц уже не слышно
 	voices.hush(0.8, 0.8)
+	voices.night(1.4)
 	var shot := BasketShot.new()
 	add_child(shot)
 	move_child(shot, 0)

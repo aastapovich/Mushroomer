@@ -115,6 +115,7 @@ var _sky: ForestSky                # луна, солнце и лучи
 var chasing: bool = false         # лавка ушла: Лукьян идёт за монетами до конца пути
 var _purse := {"gold": 0, "diamond": 0, "red": 0}  # сколько было в кошельке, когда лавка встала
 var cutscene: Cutscene = null     # идёт сюжетная сценка: сутки стоят, пауза и лавка недоступны
+var owl := NightOwl.new()
 var _hidden_ui: Array[CanvasLayer] = []
 var _fades: Array[Tween] = []     # меняют свет к утру или к ночи
 
@@ -210,10 +211,14 @@ func _ready() -> void:
 		register_house(house)
 	_setup_wanderers()
 	_plant_thickets()
+	owl.game = self
+	add_child(owl)
 	var guide := Guide.new()
 	guide.game = self
 	$UI.add_child(guide)
-	if show_story and start_day == 1 and not Global.intro_seen and not $Manager.loading:
+	if Global.only_lesson:   # «Обучение» в главном меню
+		play_lesson.call_deferred()
+	elif show_story and start_day == 1 and not Global.intro_seen and not $Manager.loading:
 		Global.intro_seen = true
 		timer.paused = true  # первое утро настанет после заставки
 		_play_intro.call_deferred()
@@ -302,12 +307,16 @@ func landmarks() -> Array:
 var calm_music: String = "Музыка_день"
 var siege_music: String = "Музыка_ночная_осада"
 
+## Идёт бой с боссом: своя музыка, филин и лягушки притихли
+func boss_fight() -> bool:
+	return (is_instance_valid(king) and king.alive) or boss_state == Boss.LAST_STAND
+
 func _update_sound() -> void:
 	if cutscene:
 		Sounds.music("")
 	elif _defeated:
 		Sounds.music("")
-	elif (is_instance_valid(king) and king.alive) or boss_state == Boss.LAST_STAND:
+	elif boss_fight():
 		Sounds.music("Музыка_Король")
 	elif _siege_remaining > 0 and not _siege_coming:
 		Sounds.music(siege_music)
@@ -405,6 +414,10 @@ func play_lesson() -> void:
 	var lesson := Lesson.new()
 	lesson.game = self
 	lesson.finished.connect(func():
+		if Global.only_lesson:
+			Global.only_lesson = false
+			get_tree().change_scene_to_file("res://UI/MainMenu/main.tscn")
+			return
 		end_cutscene()
 		_begin_first_day())
 	begin_cutscene(lesson)

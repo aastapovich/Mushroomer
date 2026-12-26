@@ -78,6 +78,9 @@ func _on_settings_pressed() -> void:
 func _on_controls_pressed() -> void:
 	StoryScreen.open(self, $CanvasLayer, $CanvasLayer/Controls, Story.CONTROLS)
 
+func _on_training_pressed() -> void:
+	Places.lesson(get_tree())
+
 func _on_about_pressed() -> void:
 	StoryScreen.open(self, $CanvasLayer, $CanvasLayer/About, Story.about())
 
