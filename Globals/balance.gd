@@ -25,6 +25,7 @@ const SLOW_GROWTH := 0.5    ## Во сколько раз медленнее (1.
 # Второй и третий удар выходят, если нажать вовремя: вокруг привычной паузы игрока (Player/hand.gd)
 static var COMBO_SPARE := [80, 55, 40]   ## На сколько можно промахнуться, тысячных секунды: лёгкий, средний, сложный уровень
 static var COMBO_WIDE := 100             ## И сразу после урока, на любом уровне
+static var STICK_BIG := 1.67             ## Во столько раз палка больнее грибу, домам и боссам, чем скелету
 static var COMBO_WINS := 30              ## За сколько удачных серий второе число станет первым
 
 # ── Улучшения ────────────────────────────────────────────────────────────────
@@ -82,6 +83,7 @@ static var SWAMP_SKELETON_GOLD := 1
 static var SWAMP_SKELETON_BONES := 2
 static var SWAMP_MUSHROOM_GOLD := 4
 static var SWAMP_MUSHROOM_DIAMONDS := 1
+static var SWAMP_MUSHROOM_REST := 8   ## Гриб в лесу у болота вырастает заново позже обычного на столько секунд
 static var SWAMP_KIKIMORA_GOLD := 2   ## Своих монет у кикиморы за удар (на первые три удара)
 static var CROW_GOLD := 4             ## Монет сыплется из сбитой вороны
 static var HATLESS_DAMAGE := 1.2      ## Без шляпы удары больнее во столько раз

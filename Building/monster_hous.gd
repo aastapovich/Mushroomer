@@ -166,7 +166,7 @@ func _on_hurt_box_area_entered(area: Area2D) -> void:
 	if area.owner != Signals.player:
 		return
 	if Signals.player:
-		take_damage(Signals.player.damage_current + Signals.player.sword_bonus)
+		take_damage(Signals.player.stick_hit(self))
 
 func take_damage(amount: int) -> void:
 	if is_destroyed or dormant:

@@ -67,7 +67,7 @@ const LIGHTNING_PITCH := [0.97, 0.99, 1.01, 1.03]  # один звук, у ка�
 
 @export var speed: float = 100.0             ## Скорость шага, бегом вдвое быстрее
 @export var max_health: int  = 100           ## Здоровье
-@export var stick_damage: int = 10           ## Урон первого удара палкой, следующие вдвое сильнее
+@export var stick_damage: int = 5            ## Урон первого удара палкой, второй вдвое сильнее, третий втрое
 @export var round_damage: int = 20           ## Урон кругового удара: третье нажатие серии держат
 @export var max_lives: int = 5               ## Максимальное количество жизней
 @export var recovery_health: float = 0.2     ## Скорость восстановления здоровья 0.0 - 1.0
@@ -484,7 +484,7 @@ func atack_1_state():
 	_leave_strike()
 
 func atack_2_state():
-	damage_current = stick_damage * 2
+	damage_current = stick_damage * 3
 	animation.play("Atack2")
 	_leave_strike()
 	if _was != ATTACK2:
@@ -943,10 +943,14 @@ func balls_to_throw() -> int:
 func _spill_ball(number: int, bullet_dir: int, from_y: float) -> void:
 	Bullet.bullet_spawn(get_parent(), global_position, bullet_dir, from_y, number, ball_reach)
 
+## Сколько снимет палка. Скелетов косят толпой, а гриб, дома и боссы бьются по одному: им достаётся больше
+func stick_hit(target: Node) -> int:
+	return roundi(damage_current * (1.0 if target.is_in_group("skeletons") else Balance.STICK_BIG)) + sword_bonus
+
 func _on_hit_box_area_entered(area: Area2D) -> void:
 	# area = Enemy HurtBox -> DamageBox -> AtackDirection -> Mushroom
 	var target = area.get_parent().get_parent().get_parent()
 	if target.has_method("take_damage"):
 		Juice.sword_hit(disable_hit_box.global_position.lerp(area.global_position, 0.5),
 			-1.0 if anim.flip_h else 1.0, maxi(state - ATTACK, 0) if state <= ATTACK2 else 0)
-		target.take_damage(roundi((damage_current + sword_bonus) * stick_power))
+		target.take_damage(roundi(stick_hit(target) * stick_power))

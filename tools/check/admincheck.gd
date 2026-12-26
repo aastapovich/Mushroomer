@@ -243,7 +243,7 @@ func _live() -> void:
 	p._load(Tuning.OLD, "Old")
 	p._approve()
 	_is("вернулся Old", Tuning.edits, {})
-	_is("герой как был", [hero.speed, hero.stick_damage, hero.max_health, hero.slide_power], [100.0, 10, 100, 0.3])
+	_is("герой как был", [hero.speed, hero.stick_damage, hero.max_health, hero.slide_power], [100.0, 5, 100, 0.3])
 	_is("Король как был", g.king.damage, 28)
 	_is("дом как был", [house.home_hearth, house.current_health, house.royal_bomb_period], [1100, 1100, 4.5])
 	_is("остальное как было", [Signals.shop.max_value_health, Balance.LIFE, Balance.DIFFICULTY["price"], g.night_time, g.lair_day, mob.gold_coin_count, roundi(mob.heart_chance * 1000)],

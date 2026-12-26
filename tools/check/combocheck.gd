@@ -307,9 +307,9 @@ func _round() -> void:
 		var lost := foes.map(func(b): return 1000 - b.health)
 		print("  держал %.2f: удары %s, урон %s, паузы %s" % [hold, strikes, lost, gaps])
 		if hold < 0.2:
-			_expect(not saw[0] and strikes == [1, 2, 3] and lost == [50, 0, 0], "отпустил: обычный третий")
+			_expect(not saw[0] and strikes == [1, 2, 3] and lost == [30, 0, 0], "отпустил: обычный третий")
 		else:
-			_expect(saw[0] and strikes == [1, 2] and lost == [30 + hero.round_damage, hero.round_damage, 0], "держит: круговой, досталось и тому, кто сзади")
+			_expect(saw[0] and strikes == [1, 2] and lost == [15 + hero.round_damage, hero.round_damage, 0], "держит: круговой, досталось и тому, кто сзади")
 		_expect(turn == 1 or hero.disable_hit_box.disabled and hero.state == hero.MOVE and free_at < 800, "герой свободен через %d мс" % free_at)
 		for b in foes: b.queue_free()
 		await _wait(0.4)

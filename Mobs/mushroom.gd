@@ -7,6 +7,7 @@ extends CharacterBody2D
 @export var patrol_range: float = 450.0  ## Патрулируемая бласть
 @export var recover_time: float = 0.2    ## Время следующей атаки
 @export var pause_respawn: float = 4.0    ## Пауза перед респавном Моба
+var rest_more: float = 0.0                 # на болоте отдыхает дольше (swamp.gd)
 @export var gold_coin_count: int = 5     ## Количество выпадающих монет
 @export var diamond_coin_count: int = 1  ## Количество выпадающих алмазов
 @export_range(0.0, 1.0, 0.01) var heart_chance: float = 0.12  ## Шанс уронить сердечко
@@ -384,7 +385,7 @@ func _enter_death() -> void:
 	Heart.try_drop(get_parent(), global_position, heart_chance)
 	Heart.try_drop_magnet(get_parent(), global_position, magnet_chance)
 	Signals.mushroom_killed.emit()
-	await get_tree().create_timer(pause_respawn).timeout
+	await get_tree().create_timer(pause_respawn + rest_more, false).timeout   # на паузе и в лавке не считаем
 	_respawn()
 
 

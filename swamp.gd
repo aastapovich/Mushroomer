@@ -144,6 +144,7 @@ func _place(mushroom: Node2D, x: float) -> void:
 	mushroom.position.x = x
 	mushroom.spavn_position_x = absf(x)
 	mushroom.respavn_mob = x > 0.0
+	mushroom.rest_more = Balance.SWAMP_MUSHROOM_REST
 
 func _ready() -> void:
 	SwampSide.add(self, border)

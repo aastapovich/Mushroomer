@@ -79,7 +79,13 @@ func _mushroom() -> void:
 	_stand(m.position.x - 420.0)
 	await _wait(0.4)
 	m.take_damage(100000)
-	await _until(func(): return m.state == m.State.GROW)
+	await _until(func(): return m.state == m.State.DEATH)
+	var fell := Time.get_ticks_msec()
+	while m.state != m.State.GROW and Time.get_ticks_msec() - fell < 20000:
+		await get_tree().process_frame
+	var rest: float = (Time.get_ticks_msec() - fell) / 1000.0
+	print("  гриб вырос через %.1f с" % rest)
+	_expect(rest > 8.0 if tag == "swamp" else rest < 6.0, "на болоте гриб отдыхает дольше: %.1f с" % rest)
 	_stand(m.home_origin - 60.0)     # прямо рядом: растущий гриб не должен ранить
 	var health: int = hero.health
 	m.take_damage(50)
