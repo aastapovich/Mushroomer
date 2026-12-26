@@ -39,6 +39,7 @@ var state: int = BUD
 var on: bool = true
 var come: float = 14.0         # чтобы было как у других ночей; здесь не нужно
 var opens_in: float = OPENS_AT
+var red: int = Balance.FERN_RED  # красных алмазов в кладе
 var left: float = 0.0          # столько ещё гореть
 var heat: float = 0.0          # 0 — холодный куст, 1 — цветок в полную силу
 var _pick: float = 0.0
@@ -253,7 +254,7 @@ func _treasure() -> void:
 			Gold.heap(mobs, mouth, share, 6, 220.0, 520.0)
 			Juice.glint(mouth, 26.0, FIRE)
 			if i % 2 == 1:
-				Diamond.spawn(mobs, mouth, Balance.FERN_RED / 3 + (1 if i / 2 < Balance.FERN_RED % 3 else 0), 240.0, 460.0, true))
+				Diamond.spawn(mobs, mouth, red / 3 + (1 if i / 2 < red % 3 else 0), 240.0, 460.0, true))
 		tween.tween_interval(0.22)
 	tween.tween_interval(1.5)
 	tween.tween_method(rise, 1.0, 0.0, 0.9).set_ease(Tween.EASE_IN)

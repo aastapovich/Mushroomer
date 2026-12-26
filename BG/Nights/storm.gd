@@ -2,6 +2,7 @@ class_name StormNight
 extends Node
 ## Гроза на болоте: дождь, зарницы за лесом и молнии в землю. Перед ударом на траве метка.
 ## Молния не разбирает своих и чужих: героя ранит, скелета рассыпает — их можно заманить. Саму лавку не трогает.
+## mild — просто дождь: сверкает и гремит вдали, никого не бьёт.
 
 const EVERY := Vector2(2.4, 4.4)   # секунд между ударами рядом с героем
 const FAR_EVERY := Vector2(5.0, 10.0)  # между зарницами за лесом
@@ -50,6 +51,8 @@ void fragment() {
 var game: Node                 # swamp.gd
 var on: bool = true            # false — кончается
 var power: float = 0.0
+var full: float = 1.0          # насколько сильный
+var mild: bool = false
 var come: float = 14.0         # за сколько секунд расходится
 var next_in: float = 3.0       # столько до следующей метки
 var hits: int = 0              # скольких скелетов уже рассыпала
@@ -96,7 +99,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	power = move_toward(power, 1.0 if on else 0.0, delta / (come if on else 8.0))
+	power = move_toward(power, full if on else 0.0, delta / (come if on else 8.0))
 	if not on and power == 0.0:
 		_back.queue_free()
 		_moonlight(1.0)
@@ -118,6 +121,8 @@ func _process(delta: float) -> void:
 	if _far_in <= 0.0 and power > 0.3:
 		_far_in = randf_range(FAR_EVERY.x, FAR_EVERY.y)
 		far_flash()
+	if mild:
+		return
 	for mark in _marks.duplicate():
 		mark[1] -= delta
 		if mark[1] <= 0.0:

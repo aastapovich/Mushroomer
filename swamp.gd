@@ -54,7 +54,7 @@ var _yaga_called: bool = false # свистнул, она уже летит
 var _hut_told: bool = false    # подсказку про ответный свист уже показали
 var hut: HutWalk
 var treat: MorningTreat        # утренние грибы и угощение избушки
-var odd := OddNights.new()     # папоротник, гроза и туман раз в несколько ночей
+var odd := OddNights.new()     # погода, особенные ночи и огненный цветок
 var _ending: float = 14.0      # Яга удрала: столько на то, чтобы собрать добычу, потом спросим, домой ли
 var _home_day: int = 0         # остался: в этот день на рассвете идёт домой
 var _snags: Array[Snag] = []
@@ -649,7 +649,7 @@ func _update_sound() -> void:
 
 ## В грозу вместо сверчков дождь
 func night_voice() -> String:
-	return "Дождь" if odd.night is StormNight and odd.night.power > 0.25 else super.night_voice()
+	return "Дождь" if odd.rains() else super.night_voice()
 
 # ─── Особенные ночи ──────────────────────────────────────────────────────────
 

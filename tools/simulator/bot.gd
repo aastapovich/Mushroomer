@@ -142,7 +142,7 @@ func _ready() -> void:
 func _start_night() -> void:
 	var gold_ups := int(cfg.get("gold_ups", 1))
 	var bone_ups := int(cfg.get("bone_ups", 1))
-	g.odd._next_day = 999     # обычная ночь: без грозы и тумана
+	g.odd.quiet = true        # обычная ночь: без грозы, тумана и цветка
 	g.set_upgrades({"sword": gold_ups, "basket": int(cfg.get("basket", gold_ups)), "lightning": gold_ups, "magnet": gold_ups,
 		"reach": bone_ups, "vitality": bone_ups, "slide": bone_ups, "walls": bone_ups})
 	shop.health = shop.max_value_health

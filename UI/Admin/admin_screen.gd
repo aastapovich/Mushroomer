@@ -303,6 +303,11 @@ func _build_tests(column: Node) -> void:
 			_add_test(nights, night[0], func():
 				game.odd.try_now(night[1])
 				_say("Началась. Закрой панель и смотри", GOOD))
+		var weather := _add_row(column)
+		for sky in [["Дождь", OddNights.Kind.RAIN], ["Утренний туман", OddNights.Kind.MIST]]:
+			_add_test(weather, sky[0], func():
+				game.odd.try_now(sky[1])
+				_say("Начинается. Закрой панель и смотри", GOOD))
 	var shields := _add_row(column)
 	_add_switch(shields, "Лукьян неуничтожим", Tuning.immortal, func(on: bool): Tuning.immortal = on)
 	_add_switch(shields, "Лавка не рушится", Tuning.strong_shop, func(on: bool): Tuning.strong_shop = on)

@@ -27,11 +27,12 @@ const GOODS := [
 	{"id": "walls",    "tab": "shop",   "text": "🏠 Перестроить лавку: +%d"},
 	{"id": "repair",   "tab": "shop",   "text": "🔨 Ремонт лавки: +%d"},
 	{"id": "mushrooms", "tab": "shop",  "text": "🍄 Гриб на сегодня"},
+	{"id": "water",    "tab": "shop",   "text": "💧 Полить папоротник в лесу"},
 	{"id": "bones_gold", "tab": "shop", "text": "💰 Обмен костей на золото: +%d"},
 	{"id": "bones_red",  "tab": "shop", "text": "♦️ Обмен костей на красный алмаз: +%d"},
 ]
-const ROW := Vector2(720, 56)
-const GAP := 9
+const ROW := Vector2(720, 50)
+const GAP := 7
 const HOLD_DELAY := 0.45  # сколько держать пробел, пока покупки не пойдут подряд
 const HOLD_STEP := 0.15   # промежуток между покупками подряд
 
@@ -39,6 +40,7 @@ static var _last_tab: String = "hero"   # открывается там, где 
 
 var game: Node
 var treat: MorningTreat   # утренние грибы: есть только на болоте
+var odd: OddNights        # и папоротник тоже
 var hud: GameHUD
 var tab: String
 var _money_label: WoodLabel
@@ -52,6 +54,7 @@ var _next_buy := 0.0  # через сколько секунд следующа�
 func _ready() -> void:
 	layer = 9
 	treat = game.get("treat")
+	odd = game.get("odd")
 	process_mode = Node.PROCESS_MODE_ALWAYS  # работает на паузе
 	var box := Wood.screen(self, "У лавочника", GAP)
 	_money_label = WoodLabel.new()
@@ -102,7 +105,7 @@ func show_tab(id: String, good := "") -> void:
 	var first := ""
 	var rows := {}
 	for item in GOODS:
-		if (item["id"] in EXCHANGE and not _exchange_open()) or (item["id"] == "mushrooms" and not treat):
+		if (item["id"] in EXCHANGE and not _exchange_open()) or (item["id"] == "mushrooms" and not treat) or (item["id"] == "water" and not odd):
 			_buttons[item["id"]].visible = false
 			continue
 		rows[item["tab"]] = rows.get(item["tab"], 0) + 1
@@ -172,6 +175,8 @@ func buy(id: String) -> void:
 			game.player.notify_laser()
 		"life":
 			game.player.add_life()
+		"water":
+			odd.water()
 		"bones_gold":
 			Signals.gold_changed.emit(Balance.EXCHANGE_GOLD_GETS)
 		"bones_red":
@@ -194,6 +199,8 @@ func buy(id: String) -> void:
 func _cost(id: String) -> Dictionary:
 	if id == "mushrooms":
 		return {}   # угощение
+	if id == "water":
+		return Balance.cost(id, odd.waterings if odd else 0)
 	return Balance.cost(id, game.upgrades.get("basket" if id == "diamond" else id, 0))
 
 func _title(item: Dictionary) -> String:
@@ -232,6 +239,8 @@ func _is_available(id: String) -> bool:
 			return _exchange_open()
 		"mushrooms":
 			return treat != null and treat.tray_out()
+		"water":
+			return odd != null and not odd.watered
 	return true
 
 func _exchange_open() -> bool:
@@ -248,6 +257,8 @@ func _unavailable_text(id: String) -> String:
 		return "лавка цела"
 	if id == "mushrooms":
 		return "сегодня уже выбран" if treat and treat.chosen_today() else "будут утром"
+	if id == "water":
+		return "полит, жди заката"
 	if (id == "charge" and not game.player.laser_unlocked) or (id == "lightning" and not game.player.has_lightning()):
 		return "дар ещё спит"
 	return "максимум"
@@ -296,6 +307,8 @@ func _show_about(id: String) -> void:
 			now = Lang.t("Жизней: %d из %d") % [hero.lives, hero.max_lives]
 		"mushrooms":
 			now = "Съешь сам или угости избушку: хватит до следующего утра"
+		"water":
+			now = "Скоро перед закатом зацветёт. Не успеешь добежать — полив пропал"
 		"bones_gold":
 			now = "Курс невыгодный: обмен — для тех, у кого всё уже куплено"
 		"bones_red":

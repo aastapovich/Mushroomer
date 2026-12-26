@@ -12,6 +12,7 @@ const STEP := 88.0             # на столько молоко расступ
 const COMMON := "shader_type canvas_item;
 render_mode unshaded;
 uniform float power;
+uniform float dawn;             // утренний: светлее и теплее
 uniform vec2 eye;               // левый верхний угол окна на карте
 uniform vec2 size;
 uniform float ground;
@@ -34,6 +35,7 @@ float noise(vec2 p) {
 float fbm(vec2 p) {
 	return noise(p) * 0.5 + noise(p * 2.1 + 5.3) * 0.28 + noise(p * 4.3 + 1.7) * 0.15 + noise(p * 8.7) * 0.07;
 }
+vec3 morning(vec3 color) { return mix(color, color * vec3(1.42, 1.3, 1.16) + vec3(0.05, 0.03, 0.01), dawn); }
 float by_lamp(float x) { return 1.0 - smoothstep(lamps.x, lamps.y, abs(x - shop.x)); }
 float by_hero(float x) { return exp(-pow((x - hero.x) / step_wide, 2.0)) * smoothstep(170.0, 60.0, ground - hero.y); }
 "
@@ -50,7 +52,7 @@ const MILK := COMMON + "void fragment() {
 	a *= smoothstep(0.0, 14.0, size.y * UV.y);
 	vec3 color = mix(vec3(0.2, 0.3, 0.33), vec3(0.53, 0.65, 0.66), smoothstep(0.28, 0.7, puff) * mix(0.55, 1.0, smoothstep(-60.0, top, h)));
 	color += vec3(0.34, 0.19, 0.02) * lamp * smoothstep(0.25, 0.7, puff);
-	COLOR = vec4(color, power * a);
+	COLOR = vec4(morning(color), power * a);
 }"
 const PUFFS := COMMON + "void fragment() {
 	vec2 at = eye + UV * size;
@@ -64,7 +66,7 @@ const PUFFS := COMMON + "void fragment() {
 	a *= (1.0 - smoothstep(108.0, 158.0, h - (slow - 0.5) * 90.0)) * smoothstep(1.0, 0.72, UV.y) * smoothstep(0.0, 0.12, UV.y) * (1.0 - 0.5 * lamp);
 	vec3 color = mix(vec3(0.21, 0.31, 0.34), vec3(0.47, 0.59, 0.6), smoothstep(0.36, 0.7, puff) * mix(0.75, 1.0, smoothstep(20.0, 120.0, h)));
 	color += vec3(0.3, 0.17, 0.02) * lamp * clot;
-	COLOR = vec4(color, power * a);
+	COLOR = vec4(morning(color), power * a);
 }"
 const CLOUDS := COMMON + "void fragment() {
 	vec2 at = eye + UV * size;
@@ -78,13 +80,16 @@ const CLOUDS := COMMON + "void fragment() {
 	a *= smoothstep(0.0, 0.4, UV.y) * smoothstep(1.0, 0.85, UV.y) * (1.0 - 0.3 * by_lamp(at.x));
 	vec3 color = mix(vec3(0.18, 0.28, 0.31), vec3(0.43, 0.56, 0.58), smoothstep(0.3, 0.7, puff));
 	color += vec3(0.3, 0.17, 0.02) * by_lamp(at.x) * smoothstep(0.25, 0.7, puff);
-	COLOR = vec4(color, power * a);
+	COLOR = vec4(morning(color), power * a);
 }"
 
 var game: Node                 # swamp.gd
 var on: bool = true
 var power: float = 0.0
 var come: float = 14.0
+var goes: float = 7.0          # за сколько секунд рассеется
+var full: float = 1.0          # насколько густой
+var dawn: float = 0.0          # 1 — утренний, просто для красоты
 var _milk := ColorRect.new()
 var _puffs := ColorRect.new()
 var _clouds := ColorRect.new()
@@ -105,13 +110,13 @@ func _ready() -> void:
 			continue
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		part.material = SkyBolt.look(pair[1])
-		for value in [["lamps", LAMPS], ["step_wide", STEP], ["ground", Gib.GROUND], ["border", game.border]]:
+		for value in [["lamps", LAMPS], ["step_wide", STEP], ["ground", Gib.GROUND], ["border", game.border], ["dawn", dawn]]:
 			part.material.set_shader_parameter(value[0], value[1])
 	RenderingServer.frame_pre_draw.connect(_follow)   # после камеры, иначе туман дрожит
 
 func _process(delta: float) -> void:
-	var wanted := 1.0 if on and not game.boss_fight() else 0.0
-	power = move_toward(power, wanted, delta / (come if wanted > 0.0 else 7.0))
+	var wanted := full if on and not game.boss_fight() else 0.0
+	power = move_toward(power, wanted, delta / (come if wanted > 0.0 else 7.0 if on else goes))
 	if not on and power == 0.0:
 		queue_free()
 		return

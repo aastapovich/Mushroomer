@@ -214,6 +214,10 @@ func _ready() -> void:
 	_plant_thickets()
 	owl.game = self
 	add_child(owl)
+	if level_number == 1:
+		showers = ForestRain.new()
+		showers.game = self
+		add_child(showers)
 	var guide := Guide.new()
 	guide.game = self
 	$UI.add_child(guide)
@@ -326,8 +330,12 @@ func _update_sound() -> void:
 		Sounds.music(calm_music)
 	Sounds.ambient(night_voice())
 
-## Что слышно под музыкой: ночью сверчки
+var showers: ForestRain = null   # дождь на первом уровне; у болота погода своя
+
+## Что слышно под музыкой: ночью сверчки, а в дождь — он
 func night_voice() -> String:
+	if showers and showers.rains():
+		return "Дождь"
 	return "Ночной_лес" if _lights_alpha > 0.5 else ""
 
 func _update_edge_fade() -> void:

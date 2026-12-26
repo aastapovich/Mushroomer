@@ -42,7 +42,7 @@ COMBO = [('lesson', '1280x720'), ('series', '1280x720'), ('round', '1280x720'), 
 	('menu_ru', '1280x720'), ('menu_en4x3', '1024x768'), ('menu_ru32x9', '2560x720')]
 CROW = [('steal', '1280x720'), ('guard', '1280x720'), ('days', '1280x720'), ('look4x3', '1024x768'), ('look32x9', '2560x720'),
 	('shop', '1280x720'), ('shop4x3', '1024x768'), ('shop32x9', '2560x720')]
-NIGHTS = [('fern', '1280x720'), ('fernrun', '1280x720'), ('storm', '1280x720'), ('fog', '1280x720'), ('days', '960x540'), ('storm32x9', '2560x720'), ('fog4x3', '1024x768')]
+NIGHTS = [('fern', '1280x720'), ('fernrun', '1280x720'), ('weather', '1280x720'), ('forest', '1280x720'), ('storm', '1280x720'), ('fog', '1280x720'), ('days', '1280x720'), ('storm32x9', '2560x720'), ('fog4x3', '1024x768')]
 RISE = [('forest', '1280x720'), ('swamp', '1280x720'), ('death', '1280x720')]
 HOME = [('first', '1280x720'), ('first4x3', '1024x768'), ('first32x9', '2560x720'), ('first_esc', '960x540'), ('ru16x9', '1280x720'), ('4x3', '1024x768'), ('esc', '960x540'), ('leave', '1280x720'), ('leave4x3', '1024x768'), ('leave32x9', '2560x720'), ('leave_esc', '960x540')]
 NOISE = re.compile(r'shader cache|resources still|ObjectDB instances')

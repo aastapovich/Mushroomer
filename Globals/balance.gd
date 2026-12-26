@@ -104,7 +104,10 @@ static var HUT_ANGRY_REST := 2.4      ## Секунд между пинками,
 static var HUT_TIRED := 60            ## Сколько секунд потом отдыхает
 # Особенные ночи (BG/Nights)
 static var FERN_GOLD := 90            ## Клад под папоротником: золото…
-static var FERN_RED := 3              ## …и красные алмазы
+static var FERN_RED := 2              ## …и красные алмазы. Цветёт раз в 3–4 дня
+static var WATER_BONES := 60          ## Полить папоротник в лавке, костей…
+static var WATER_MORE := 20           ## …и на сколько дорожает каждый следующий полив
+static var FERN_POOR := 0.8           ## Прокачан слабее этой доли обычного — цветок приходит чаще
 static var FERN_SPARE := 4            ## Сколько секунд цветок ещё ждёт того, кто замешкался
 static var STORM_HERO := 25           ## Молния с неба: урон герою
 static var STORM_BOSS := 100          ## и боссу. Скелета убивает сразу
@@ -142,6 +145,7 @@ static func cost(id: String, level: int = 0) -> Dictionary:
 		"diamond": return {"gold": DIAMOND["gold"] + DIAMOND_PER_BASKET * level}
 		"charge": return CHARGE
 		"life": return LIFE
+		"water": return {"bones": _scaled(WATER_BONES + WATER_MORE * level)}
 		"repair": return {"bones": _scaled(REPAIR_BONES + REPAIR_BONES_PER_DAY * Global.day)}
 		"bones_gold": return EXCHANGE_GOLD
 		"bones_red": return EXCHANGE_RED
