@@ -60,10 +60,9 @@ func _build() -> void:
 	_gives = Wood.text(lines, " ", 24, Wood.INK)
 	_takes = Wood.text(lines, " ", 21, Wood.INK)
 	Wood.text(lines, "←  другой гриб  →", 19, Color(Wood.INK, 0.6))
-	var eat := Wood.button(_box, "Съесть самому", 30, Vector2(330, 56))
-	eat.pressed.connect(_take.bind(false))
-	Wood.button(_box, "Угостить избушку", 30, Vector2(330, 56)).pressed.connect(_take.bind(true))
-	var hint := Wood.text(_box, "Сытая избушка ночью пинает скелетов", 19)
+	var eat := Wood.button(_box, "Съесть", 30, Vector2(330, 56))
+	eat.pressed.connect(_take)
+	var hint := Wood.text(_box, "Лавка сегодня сыта" if treat.hut_fed else "Лавка тоже голодна: её гриб — у лавочника [F]", 19)
 	hint.add_theme_font_override("font", Wood.TEXT_FONT)
 	hint.add_theme_color_override("font_outline_color", Wood.DARK)
 	hint.add_theme_constant_override("outline_size", 6)
@@ -106,7 +105,7 @@ func _choose(index: int, sound := true) -> void:
 	_gives.text = about["gives"]
 	_takes.text = about["takes"]
 	treat.tray.chosen = _index
-	treat.eye.mood = HutEye.Mood.OPEN
+	treat.eye.mood = HutEye.Mood.HAPPY if treat.hut_fed else HutEye.Mood.OPEN
 	if sound:
 		Sounds.ui("Кнопка_выбор")
 
@@ -139,22 +138,19 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_choose(_index + step)
 
-func _take(to_hut: bool) -> void:
+func _take() -> void:
 	if _busy:
 		return
 	_busy = true
 	_fade_boards()
 	Sounds.play("Корзина_бросок", Signals.shop.global_position)
 	var hero = Signals.player
-	await treat.tray.fly(_index, treat.eye.to_global(Vector2(0.0, -22.0)) if to_hut else Vector2(hero.global_position.x, hero.rig.to_global(HeroRig.AIM).y))
+	await treat.tray.fly(_index, Vector2(hero.global_position.x, hero.rig.to_global(HeroRig.AIM).y))
 	Sounds.ui("Сердечко")
-	if to_hut:
-		treat.eye.mood = HutEye.Mood.HAPPY
-		Sounds.play("Лавка_скрип", Signals.shop.global_position, 0.0, 1.35)
-	else:
-		treat.eye.mood = HutEye.Mood.SHUT
+	if not treat.hut_fed:
+		treat.eye.mood = HutEye.Mood.SHUT   # обиделась: не ей
 	treat.tray.out = false
-	treat.take(MorningTray.ORDER[_index], to_hut)
+	treat.take(MorningTray.ORDER[_index])
 	await get_tree().create_timer(0.9).timeout
 	_go_back()
 

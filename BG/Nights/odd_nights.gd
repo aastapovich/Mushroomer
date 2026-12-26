@@ -123,6 +123,10 @@ func _watch_fern() -> void:
 	elif day >= FERN_HELPS_FROM and day - _fern_day >= 2 and hard_up():
 		grow_fern(true)
 
+## Цветок уже хоть раз зацветал: пора предлагать полив
+func fern_known() -> bool:
+	return _fern_day > -9 or waterings > 0
+
 ## Лавочник полил куст
 func water() -> void:
 	watered = true

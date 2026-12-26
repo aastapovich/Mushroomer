@@ -10,7 +10,6 @@ const ICONS := {"gold": "💰", "bones": "🦴", "diamond": "💎", "red": "♦�
 
 # Вкладка тускнеет, когда в ней нечего купить
 const TABS := [["hero", "❤ Умения"], ["weapon", "⚔ Оружие"], ["shop", "🏠 Лавка"]]
-const EXCHANGE := ["bones_gold", "bones_red"]  # обмен: в лавке появляется только после победы над войском Короля
 
 # tab — вкладка; вместо %d подставляется шаг улучшения
 const GOODS := [
@@ -18,6 +17,7 @@ const GOODS := [
 	{"id": "slide",    "tab": "hero",   "text": "👢 Сильный подкат: +%d%% урона"},
 	{"id": "magnet",   "tab": "hero",   "text": "🧲 Сильный магнит: +%d сек"},
 	{"id": "life",     "tab": "hero",   "text": "💖 Жизнь герою: +1"},
+	{"id": "mushrooms", "tab": "hero",  "text": "🍄 Гриб на сегодня"},
 	{"id": "sword",    "tab": "weapon", "text": "⚔ Крепкая палка: +%d к урону"},
 	{"id": "basket",   "tab": "weapon", "text": "🧺 Большая корзина: шаров +%d"},
 	{"id": "reach",    "tab": "weapon", "text": "🎯 Дальний бросок: +%d%%"},
@@ -26,7 +26,7 @@ const GOODS := [
 	{"id": "charge",   "tab": "weapon", "text": "⚡ Запасной заряд лазера"},
 	{"id": "walls",    "tab": "shop",   "text": "🏠 Перестроить лавку: +%d"},
 	{"id": "repair",   "tab": "shop",   "text": "🔨 Ремонт лавки: +%d"},
-	{"id": "mushrooms", "tab": "shop",  "text": "🍄 Гриб на сегодня"},
+	{"id": "feed",     "tab": "shop",   "text": "🍄 Гриб для лавки"},
 	{"id": "water",    "tab": "shop",   "text": "💧 Полить папоротник в лесу"},
 	{"id": "bones_gold", "tab": "shop", "text": "💰 Обмен костей на золото: +%d"},
 	{"id": "bones_red",  "tab": "shop", "text": "♦️ Обмен костей на красный алмаз: +%d"},
@@ -79,7 +79,7 @@ func _ready() -> void:
 	Wood.button(box, "Закрыть  [F]", 26, Vector2(230, 46)).pressed.connect(close)
 	_refresh()
 	if treat and treat.tray_out() and not treat.tasted:
-		show_tab("shop", "mushrooms")   # грибы ещё не пробовал: пусть увидит
+		show_tab("hero", "mushrooms")   # грибы ещё не пробовал: пусть увидит
 	else:
 		show_tab(_last_tab)
 
@@ -105,7 +105,7 @@ func show_tab(id: String, good := "") -> void:
 	var first := ""
 	var rows := {}
 	for item in GOODS:
-		if (item["id"] in EXCHANGE and not _exchange_open()) or (item["id"] == "mushrooms" and not treat) or (item["id"] == "water" and not odd):
+		if not _is_known(item["id"]):
 			_buttons[item["id"]].visible = false
 			continue
 		rows[item["tab"]] = rows.get(item["tab"], 0) + 1
@@ -175,6 +175,8 @@ func buy(id: String) -> void:
 			game.player.notify_laser()
 		"life":
 			game.player.add_life()
+		"feed":
+			treat.feed_hut()
 		"water":
 			odd.water()
 		"bones_gold":
@@ -239,10 +241,24 @@ func _is_available(id: String) -> bool:
 			return _exchange_open()
 		"mushrooms":
 			return treat != null and treat.tray_out()
+		"feed":
+			return treat != null and not treat.hut_fed
 		"water":
 			return odd != null and not odd.watered
 	return true
 
+# Товар появляется на полке, когда до него дошло дело. Чего ещё не было в игре — о том и не намекаем
+func _is_known(id: String) -> bool:
+	match id:
+		"bones_gold", "bones_red":
+			return _exchange_open()
+		"mushrooms", "feed":
+			return treat != null and game.current_day >= MorningTreat.FIRST_DAY
+		"water":
+			return odd != null and odd.fern_known()
+	return true
+
+# Обмен — только после победы над войском Короля
 func _exchange_open() -> bool:
 	return game.boss_state == game.Boss.DEFEATED
 
@@ -257,6 +273,8 @@ func _unavailable_text(id: String) -> String:
 		return "лавка цела"
 	if id == "mushrooms":
 		return "сегодня уже выбран" if treat and treat.chosen_today() else "будут утром"
+	if id == "feed":
+		return "сыта до утра"
 	if id == "water":
 		return "полит, жди заката"
 	if (id == "charge" and not game.player.laser_unlocked) or (id == "lightning" and not game.player.has_lightning()):
@@ -306,7 +324,9 @@ func _show_about(id: String) -> void:
 		"life":
 			now = Lang.t("Жизней: %d из %d") % [hero.lives, hero.max_lives]
 		"mushrooms":
-			now = "Съешь сам или угости избушку: хватит до следующего утра"
+			now = "Один из трёх на выбор, действует до следующего утра"
+		"feed":
+			now = "Сытая лавка всю ночь стоит на ножках и пинает скелетов"
 		"water":
 			now = "Скоро перед закатом зацветёт. Не успеешь добежать — полив пропал"
 		"bones_gold":

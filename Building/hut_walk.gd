@@ -20,7 +20,7 @@ const FED_DOUBT := 1.5         # и дольше раздумывает
 const BALK := Vector2(3.2, 1.3)  # через сколько секунд упирается и на сколько
 
 var state: State = State.HOME
-var fed: bool = false          # угостили утренним грибом (morning_treat.gd)
+var fed: bool = false          # накормили покупным грибом (morning_treat.gd)
 var _shop: Node2D
 var _legs: ChickenLegs
 var _home: float

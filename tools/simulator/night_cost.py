@@ -1,6 +1,6 @@
 # Во сколько обходится одна ночь на болоте (мысль автора): робот отбивает только ночную атаку, золота 10 тысяч,
 # бросает шары, бьёт молнией и лазером, чинит лавку. Без окон, партий много — случайность не мешает.
-#   python3 tools/simulator/night_cost.py [ночи=2,4,6,8,10,12,14] [проходов=100] [уровень=1] [корзина=] [числа=DIAMOND_PER_BASKET:3] [удар=7,11,17] [разом=6]
+#   python3 tools/simulator/night_cost.py [ночи=2,4,6,8,10,12,14] [проходов=100] [уровень=1] [корзина=] [числа=DIAMOND_PER_BASKET:3] [удар=7,11,17] [сыта=1] [разом=6]
 #   … и то же с итог=1 — не играть, а посчитать по тому, что уже сыграно (можно, пока партии ещё идут)
 import json, os, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__)); CHECK = os.path.join(HERE, '..', 'check', 'check.py')
@@ -34,7 +34,7 @@ for seed in range(1, runs + 1):   # по кругу: если прервать, 
 	for n in nights:
 		gold, bone = UPS[n]
 		jobs[f'{n}_{seed}'] = ['--headless', '--fixed-fps', '60', '--path', copy, 'res://bot.tscn', '--', 'profile=thrower', 'plan=guard', f'seed={seed}', 'swamp=1', f'start_day={n}', f'night={n}',
-			f'gold_ups={gold}', f'bone_ups={bone}', 'basket=' + (basket or str(gold)), 'minutes=6', 'level=' + level, 'set=' + numbers]
+			f'gold_ups={gold}', f'bone_ups={bone}', 'basket=' + (basket or str(gold)), 'minutes=6', 'fed=' + opt.get('сыта', '0'), 'level=' + level, 'set=' + numbers]
 live, queue, free, began = {}, list(jobs) if play else [], min(int(opt.get('разом', 6)), max(2, (os.cpu_count() or 4) // 6)), time.time()
 while queue or live:
 	while queue and len(live) < free: n = queue.pop(0); live[n] = C['start']([godot] + jobs[n], n, out)

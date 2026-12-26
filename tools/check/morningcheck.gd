@@ -27,6 +27,14 @@ func _go() -> void:
 	await _opened()
 	Tuning.immortal = true
 	_expect(not g.treat.tray_out(), "в первый день грибов нет")
+	g.open_trade()
+	var shelf = g.get_children().filter(func(c): return c is TradeScreen)[0]
+	shelf.show_tab("hero")
+	var early: bool = shelf._buttons["mushrooms"].visible
+	shelf.show_tab("shop")
+	_expect(not early and not shelf._buttons["feed"].visible and not shelf._buttons["water"].visible, "и в лавке про грибы и полив ещё ни слова")
+	shelf.close()
+	await _wait(0.2)
 	await call("_look" if tag.begins_with("look") else "_" + tag)
 	print("DONE %s bad=%d" % [tag, bad])
 	tree.quit()
@@ -75,7 +83,7 @@ func _look() -> void:
 	await _shot("1_world")
 	await _press("trade")
 	var trade = g.get_children().filter(func(c): return c is TradeScreen)[0]
-	_expect(trade.tab == "shop" and trade._buttons["mushrooms"].has_focus(), "лавка сама показывает грибы")
+	_expect(trade.tab == "hero" and trade._buttons["mushrooms"].has_focus(), "лавка сама показывает грибы")
 	await _wait(0.3)
 	await _shot("1_trade")
 	await _press("ui_accept")
@@ -107,18 +115,44 @@ func _look() -> void:
 		if level < 5:
 			await _press("ui_cancel")
 			await _wait(0.7)
-	await _press("ui_down")
+	await _press("ui_cancel")
+	await _wait(0.7)
+	await _press("trade")
+	trade = g.get_children().filter(func(c): return c is TradeScreen)[0]
+	trade.show_tab("shop", "feed")
+	g.get_node("UI/HUD").bones_bank_count = 10
+	trade._refresh()
+	trade.buy("feed")
+	_expect(not g.treat.hut_fed and trade._buttons["feed"].dim, "без костей не накормить")
+	g.get_node("UI/HUD").bones_bank_count = 500
+	trade._refresh()
+	await _wait(0.3)
+	await _shot("5_feed")
+	var price: int = trade._cost("feed")["bones"]
+	trade.buy("feed")
+	var left: int = g.get_node("UI/HUD").bones_bank_count
+	trade.buy("feed")
+	_expect(g.treat.hut_fed and left == 500 - price and g.get_node("UI/HUD").bones_bank_count == left, "лавка сыта за %d костей, второй раз не берут" % price)
+	_expect(trade._buttons["feed"].right_text == "сыта до утра" and trade._buttons["feed"].dim, "так и написано")
+	await _press("trade")
+	await _wait(0.5)
+	_expect(g.treat.tray_out() and g.treat.eaten == "", "поднос для героя остался")
+	await _shot("6_happy")
+	await _press("mushrooms")
+	await _wait(0.8)
 	await _press("ui_accept")
-	await _wait(0.6)
-	await _shot("5_happy")
-	await _wait(1.2)
-	_expect(_screen() == null and g.treat.hut_fed and g.treat.eaten == "" and not g.treat.tray_out(), "избушка угощена, поднос убран")
+	await _wait(2.0)
+	_expect(_screen() == null and g.treat.eaten != "" and g.treat.hut_fed and not g.treat.tray_out(), "и гриб съеден, и лавка сыта")
 	await _shot("6_after")
 	await _press("trade")
 	trade = g.get_children().filter(func(c): return c is TradeScreen)[0]
-	trade.show_tab("shop", "mushrooms")
+	trade.show_tab("hero", "mushrooms")
 	_expect(trade._buttons["mushrooms"].right_text == "сегодня уже выбран" and trade._buttons["mushrooms"].dim, "второй раз нельзя")
+	await _wait(0.3)
+	await _shot("7_hero")
+	_expect(not trade._buttons["water"].visible and g.odd.fern_known() == false, "цветка ещё не было — полива нет")
 	g.boss_state = g.Boss.DEFEATED
+	g.odd._fern_day = 1
 	trade.show_tab("shop")
 	trade._refresh()
 	await _wait(0.3)
@@ -146,7 +180,7 @@ func _eat() -> void:
 	_expect(g.treat.eaten == "" and hero.max_health == full and hero.stick_power == 1.0 and not g.get_node("UI/HUD")._mushroom.visible, "к утру прошло")
 	_expect(g.treat.tray_out(), "и снова поднос")
 	var plain := await _run()
-	g.treat.take("blue", false)
+	g.treat.take("blue")
 	var slow := await _run()
 	_expect(absf(slow / plain - 0.9) < 0.04, "синий: ноги тяжелее, %.0f вместо %.0f" % [slow, plain])
 	hero.lightning_left = hero.lightning_cooldown * hero.lightning_rest
@@ -160,7 +194,7 @@ func _eat() -> void:
 	_expect(not g.treat.tray_out(), "скелеты вышли — поднос убран")
 	for mob in get_tree().get_nodes_in_group("skeletons"): mob.queue_free()
 	await _morning(4)
-	g.treat.take("gold", false)
+	g.treat.take("gold")
 	g.start_siege()
 	_expect(g._siege_remaining == roundi(usual * 1.33) or g._siege_remaining > usual, "золотой: скелетов %d вместо %d" % [g._siege_remaining, usual])
 	for coin in get_tree().get_nodes_in_group("loot"): coin.free()
@@ -229,7 +263,7 @@ func _angry() -> void:
 # Сытая избушка: ночью встаёт, пинает скелетов, торгует, упирается перед Ягой, утром садится
 func _kick() -> void:
 	await _morning(2)
-	g.treat.take("red", true)
+	g.treat.feed_hut()
 	await _wait(0.5)
 	_expect(not g.treat.kicks.up and Signals.shop.legs.lift < 1.0, "днём стоит на земле")
 	g.skip_to_night()
@@ -285,7 +319,7 @@ func _kick() -> void:
 
 func _keep() -> void:
 	await _morning(2)
-	g.treat.take("red", false)
+	g.treat.take("red")
 	await _wait(0.3)
 	hero.health = 50
 	_expect(g.get_node("Manager")._save_game(), "сохранили")
@@ -297,12 +331,13 @@ func _keep() -> void:
 	_expect(g.current_day == 3 and g.treat.eaten == "" and hero.stick_power == 1.0, "утреннее сохранение: вчерашний гриб прошёл")
 	_expect(g.treat.tray_out(), "поднос вынесли")
 	await _shot("1_loaded")
-	g.treat.take("gold", true)
+	g.treat.take("gold")
+	g.treat.feed_hut()
 	g.get_node("Manager")._save_game()
 	await _load("user://swamp_savegame.cfg")
-	_expect(g.treat.hut_fed and g.hut.fed and Gold.plenty == 1, "избушка сыта и после загрузки")
+	_expect(g.treat.hut_fed and g.hut.fed and g.treat.eaten == "gold" and Gold.plenty == 2, "и гриб, и сытая лавка после загрузки")
 	_expect(not g.treat.kicks.up, "но до ночи не встаёт")
-	g.treat.take("gold", false)
+	g.treat.take("gold")
 	Places.start(get_tree(), 0)
 	await get_tree().process_frame
 	await _wait(1.0)

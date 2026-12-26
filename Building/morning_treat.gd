@@ -1,8 +1,8 @@
 class_name MorningTreat
 extends Node
 ## Утренние грибы второго уровня. Со второго дня лавочник с утра ставит на прилавок поднос с тремя грибами.
-## Один можно съесть самому: он действует до следующего утра, и у каждого есть своя расплата.
-## Или угостить им избушку: ночью она встанет на ножки и будет пинать скелетов (hut_kick.gd).
+## Один можно съесть: он действует до следующего утра, и у каждого есть своя расплата.
+## Гриб для лавки — покупной, раз в сутки (feed_hut): сытая ночью встаёт на ножки и пинает скелетов (hut_kick.gd).
 ## Числа — в Globals/balance.gd, экран выбора — UI/Trade/morning_screen.gd.
 
 const FIRST_DAY := 2
@@ -18,6 +18,7 @@ var eaten: String = ""         ## какой гриб действует на г
 var hut_fed: bool = false      ## избушка сыта
 var tasted: bool = false       ## хоть раз уже выбирал: подсказка больше не нужна
 var _day: int = 0              # в какой день выбрал
+var _fed_day: int = 0          # и в какой накормил лавку
 var _seen_day: int = 0
 var _pleased: float = 0.0      # столько ещё избушка щурится или дуется
 var tray: MorningTray
@@ -53,9 +54,9 @@ func _process(delta: float) -> void:
 	_watch_eye()
 
 func _new_morning() -> void:
-	if _day != game.current_day and (eaten != "" or hut_fed):
-		eaten = ""
-		hut_fed = false
+	if (eaten != "" and _day != game.current_day) or (hut_fed and _fed_day != game.current_day):
+		eaten = eaten if _day == game.current_day else ""
+		hut_fed = _fed_day == game.current_day
 		_apply()
 	if game.current_day >= FIRST_DAY and _day != game.current_day:
 		game.yaga_waits(YAGA_WAITS)
@@ -84,15 +85,22 @@ func open() -> void:
 	screen.closed.connect(func(): game.get_tree().paused = false)
 	game.add_child(screen)
 
-## Выбрали: съел сам или угостил избушку. Какой гриб, избушке всё равно
-func take(kind: String, to_hut: bool) -> void:
+## Съел гриб с подноса
+func take(kind: String) -> void:
 	_day = game.current_day
 	tasted = true
-	eaten = "" if to_hut else kind
-	hut_fed = to_hut
+	eaten = kind
 	_pleased = 4.0
 	_apply()
-	game.get_node("UI/HUD").hint("Избушка сыта: ночью не подпустит скелетов" if to_hut else KINDS[kind]["gives"])
+	game.get_node("UI/HUD").hint(KINDS[kind]["gives"])
+
+## Купили гриб для лавки: сыта до утра, хоть днём корми, хоть посреди осады
+func feed_hut() -> void:
+	_fed_day = game.current_day
+	hut_fed = true
+	_apply()
+	Sounds.play("Лавка_скрип", Signals.shop.global_position, 0.0, 1.35)
+	game.get_node("UI/HUD").hint("Лавка сыта: ночью не подпустит скелетов")
 
 func _apply() -> void:
 	var hero = Signals.player
@@ -114,6 +122,7 @@ func save(cfg: ConfigFile) -> void:
 	cfg.set_value("morning", "day", _day)
 	cfg.set_value("morning", "eaten", eaten)
 	cfg.set_value("morning", "hut_fed", hut_fed)
+	cfg.set_value("morning", "fed_day", _fed_day)
 	cfg.set_value("morning", "tasted", tasted)
 
 func restore(cfg: ConfigFile) -> void:
@@ -121,5 +130,6 @@ func restore(cfg: ConfigFile) -> void:
 	tasted = cfg.get_value("morning", "tasted", false)
 	var today: bool = _day == game.current_day   # на рассвете игра сохраняется раньше, чем пройдёт вчерашний гриб
 	eaten = cfg.get_value("morning", "eaten", "") if today else ""
-	hut_fed = cfg.get_value("morning", "hut_fed", false) if today else false
+	_fed_day = cfg.get_value("morning", "fed_day", _day)   # в старых сохранениях кормили с подноса
+	hut_fed = cfg.get_value("morning", "hut_fed", false) and _fed_day == game.current_day
 	_apply()

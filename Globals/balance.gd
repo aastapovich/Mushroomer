@@ -97,6 +97,8 @@ static var MUSHROOM_WAVE := 1.33      ## и скелетов ночью
 static var HUT_KICK := 15             ## Избушка: урон от пинка…
 static var HUT_KICK_GROWS := 5        ## …и сколько прибавляет каждое улучшение стен
 static var HUT_KICK_REST := 3.6       ## и секунд между пинками
+static var HUT_FOOD := 50             ## Гриб для лавки: сыта до утра, костей…
+static var HUT_FOOD_PER_DAY := 5      ## …и на сколько дорожает каждый день
 # Лавка второго уровня отбивается сама, если её сильно бьют (Building/hut_kick.gd)
 static var HUT_PATIENCE := 0.15       ## Какую долю здоровья надо снять за 8 секунд, чтобы рассердилась
 static var HUT_ANGRY := 15            ## Сколько секунд отбивается
@@ -145,6 +147,7 @@ static func cost(id: String, level: int = 0) -> Dictionary:
 		"diamond": return {"gold": DIAMOND["gold"] + DIAMOND_PER_BASKET * level}
 		"charge": return CHARGE
 		"life": return LIFE
+		"feed": return {"bones": _scaled(HUT_FOOD + HUT_FOOD_PER_DAY * Global.day)}
 		"water": return {"bones": _scaled(WATER_BONES + WATER_MORE * level)}
 		"repair": return {"bones": _scaled(REPAIR_BONES + REPAIR_BONES_PER_DAY * Global.day)}
 		"bones_gold": return EXCHANGE_GOLD

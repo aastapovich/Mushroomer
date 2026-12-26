@@ -155,6 +155,8 @@ func _start_night() -> void:
 	if not g.skip_to_night():   # первая минута игры — ещё та, прошлая ночь
 		g.state = g.NIGHT
 		g._on_day_night_timeout()
+	if cfg.get("fed", "") == "1":   # лавку накормили с вечера
+		g.treat.feed_hut()
 	goal = "guard"
 	_next_trade = 0.0
 
@@ -737,6 +739,8 @@ func _try_trade(foe: Node2D) -> bool:
 		order = ["diamond", "basket", "sword", "reach", "vitality", "walls", "slide", "magnet", "life", "charge", "diamond"]
 	if float(shop.health) / shop.max_value_health < 0.6:
 		order.push_front("repair")
+	if g.get("treat"):
+		order.insert(order.find("walls") + 1, "feed")   # на болоте: гриб для лавки
 	g.open_trade()
 	var screen: TradeScreen = null
 	for c in g.get_children():
