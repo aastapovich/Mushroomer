@@ -48,14 +48,15 @@ static var SIEGES_FOR_LEVEL := [0, 2, 4, 6, 8]   ## Сколько осад на
 const PRICE_ROUND := 5                      ## До скольких округляются цены улучшений и ремонта
 
 # ── Разовые покупки ──────────────────────────────────────────────────────────
-static var DIAMOND := {"gold": 10}    ## Синий алмаз
+static var DIAMOND := {"gold": 10}    ## Синий алмаз: нужен только для броска…
+static var DIAMOND_PER_BASKET := 5    ## …и дорожает на столько золота с каждым уровнем «Большой корзины»
 static var CHARGE := {"red": 1}       ## Запасной заряд лазера
 static var LIFE := {"red": 2}         ## Жизнь герою
 static var REPAIR_HEALTH := 200       ## Сколько здоровья возвращает лавке один ремонт
 static var REPAIR_BONES := 25         ## Сколько костей он стоит…
 static var REPAIR_BONES_PER_DAY := 3  ## …и на сколько дорожает каждый день
 static var MAX_SPARE_CHARGES := 3
-static var BALL_DIAMONDS := 1         ## Синих алмазов за каждый шар в броске
+static var THROW_DIAMONDS := 1        ## Синих алмазов за бросок, сколько бы шаров ни вылетело
 
 # ── Обмен: открывается в лавке после победы над войском Короля ──────────────
 # Курс нарочно невыгодный: со скелета падает 5 костей и 2 золота, а здесь 50 костей — 10 золота
@@ -93,6 +94,13 @@ static var MUSHROOM_GOLD := 2         ## Золотой: монет с враг�
 static var MUSHROOM_WAVE := 1.33      ## и скелетов ночью
 static var HUT_KICK := 15             ## Сытая избушка: урон от пинка
 static var HUT_KICK_REST := 3.6       ## и секунд между пинками
+# Особенные ночи (BG/Nights)
+static var FERN_GOLD := 90            ## Клад под папоротником: золото…
+static var FERN_RED := 3              ## …и красные алмазы
+static var FERN_TIME := 38            ## Сколько секунд горит цветок
+static var STORM_HERO := 25           ## Молния с неба: урон герою
+static var STORM_BOSS := 100          ## и боссу. Скелета убивает сразу
+static var FOG_WAVE := 0.65           ## Туман: сколько скелетов приходит от обычного
 
 
 const MAX_LEVEL := 5
@@ -120,10 +128,10 @@ static func _numbers(id: String, kind: String) -> Array:
 	var numbers: Array = Tuning.edits[tuned]
 	return numbers.map(func(n): return n / 100.0) if tuned in Tuning.PERCENT else numbers
 
-## Цена товара: {"gold": 370, "red": 1}. level — сколько уровней улучшения уже куплено
+## Цена товара: {"gold": 370, "red": 1}. level — сколько уровней улучшения уже куплено, для алмаза — уровень корзины
 static func cost(id: String, level: int = 0) -> Dictionary:
 	match id:
-		"diamond": return DIAMOND
+		"diamond": return {"gold": DIAMOND["gold"] + DIAMOND_PER_BASKET * level}
 		"charge": return CHARGE
 		"life": return LIFE
 		"repair": return {"bones": _scaled(REPAIR_BONES + REPAIR_BONES_PER_DAY * Global.day)}

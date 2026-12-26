@@ -28,8 +28,10 @@ extends CharacterBody2D
 @onready var flip_light: Node2D = $Light
 @onready var rig: MushroomRig = $AnimatedSprite2D/Rig
 
-enum State { DUTY, PATROL_TURN, RETURN, CHASE, ATTACK, RECOVER, DAMAGE, DEATH, BLINK, GAS }
+enum State { DUTY, PATROL_TURN, RETURN, CHASE, ATTACK, RECOVER, DAMAGE, DEATH, BLINK, GAS, GROW }
 
+const GROW_TIME := 1.1       # вырастает из земли; пока растёт, не ранит и сам неуязвим
+const TALL := 62.0            # от земли до макушки в мерках куклы
 const BLINK_TIME := 0.18      # приседает, а сам прыжок мгновенный
 const BLINK_DIST := 240.0     # дальше от героя не прыгает
 const BEHIND := 52.0          # где встаёт: в пределах своего удара
@@ -138,7 +140,7 @@ func _physics_process(delta: float) -> void:
 func _touch_hero(delta: float) -> void:
 	_touch_left -= delta
 	var hero = Signals.player
-	if state == State.DEATH or not is_instance_valid(hero) or not hero.alive:
+	if state in [State.DEATH, State.GROW] or not is_instance_valid(hero) or not hero.alive:
 		return
 	var dx: float = hero.global_position.x - global_position.x
 	if absf(dx) >= TOUCH_DIST or absf(hero.global_position.y - global_position.y) > 80.0:
@@ -192,6 +194,7 @@ func _on_enter_state(s: State) -> void:
 		State.DEATH:       _enter_death()
 		State.BLINK:       _enter_blink()
 		State.GAS:         _enter_gas()
+		State.GROW:        _enter_grow()
 
 
 func _enter_duty() -> void:
@@ -393,22 +396,30 @@ func _respawn() -> void:
 	velocity = Vector2.ZERO
 	home_origin = position.x
 	patrol_origin = position.x
-	state = State.DUTY
-	_touch_left = TOUCH_PAUSE  # мог вернуться прямо в героя
 	$Mob_health.reset()
+	state = State.GROW
 	grow()
-	
-	_spawn_effect()
 
 
-func _spawn_effect() -> void:
-	flip_sprite.modulate.a = 0.0
-	var tween = create_tween()
-	tween.tween_property(flip_sprite, "modulate:a", 1.0, 1.0)
+# Сначала из земли показывается маленькая шляпка, потом гриб поднимается и раздаётся в росте
+func _enter_grow() -> void:
+	animation.play("Idle")
+	disable_hit_box.set_deferred("disabled", true)
+	flip_light.visible = false
+	create_tween().tween_callback(flip_light.show).set_delay(GROW_TIME * 0.6)
+	await Climb.out(rig, MushroomRig.GROUND, TALL, GROW_TIME, 0.4).done
+	Juice.squash(rig, 0.0, 0.14)
+	_touch_left = TOUCH_PAUSE  # мог вырасти прямо под героем
+	if player_on_atack:
+		state = State.ATTACK
+	else:
+		state = State.CHASE if player_on_collision else State.DUTY
 
 # ─── Урон / Смерть ───────────────────────────────────────────────────────────
 
 func take_damage(amount: int) -> void:
+	if state == State.GROW:
+		return
 	if state != State.DEATH:
 		Juice.number(global_position + Vector2(0, -100), amount)
 	$Mob_health.take_damage(amount)
@@ -467,7 +478,7 @@ func _on_chase_body_entered(_body: Node2D) -> void:
 func _on_chase_body_exited(_body: Node2D) -> void:
 	player_on_collision = false
 	player_on_atack = false
-	if state not in [State.DAMAGE, State.DEATH, State.GAS]:
+	if state not in [State.DAMAGE, State.DEATH, State.GAS, State.GROW]:
 		state = State.RETURN
 
 # Первый и второй удары серии: за ними может прийти следующий. Третий отбрасывает сразу
@@ -477,7 +488,7 @@ func _combo_goes_on() -> bool:
 
 func _hero_swings() -> bool:
 	var p = Signals.player
-	return is_instance_valid(p) and p.state in [p.ATTACK, p.ATTACK1, p.ATTACK2]
+	return is_instance_valid(p) and p.state in [p.ATTACK, p.ATTACK1, p.ATTACK2, p.ROUND]
 
 func damage_animation():
 	var dir := _dir_to_player()

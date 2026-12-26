@@ -20,6 +20,8 @@ const FALL_LIMIT_Y: float = 900.0      # ниже этой точки скеле
 const STRIKE_TIME: float = 0.54        # момент внутри "Atack", когда меч касается стены лавки (см. STRIKE в skeleton_rig.gd)
 const BLADE_STUCK: float = 0.09        # на столько клинок застревает в стене
 const AFTER_SLIDE: float = 0.4         # столько после подката герой может стоять вплотную без удара
+const DIG_TIME := 0.9      # сколько вылезает из земли
+const TALL := 72.0         # от земли до макушки в мерках куклы
 const STEP_OUT: float = 0.9            # столько выходит из двери дома монстров
 const FLOOR_Y: float = 610.0           # высота, на которую его возвращаем
 
@@ -33,6 +35,7 @@ const FLOOR_Y: float = 610.0           # высота, на которую ег�
 var hunter: bool = false   # из свиты Короля: встаёт из могилы и гонится за героем, а не идёт к лавке
 var rise_time: float = 0.7 # сколько секунд вылезает; всё это время безопасен
 var thrown := Vector2.ZERO # вылетел из могилы Короля с такой скоростью; в полёте безопасен
+var from_ground: bool = false # вылезает из земли у края леса; пока вылезает, безопасен
 var from_door: bool = false # выходит из дома монстров; пока он в проёме, безопасен
 var shop_ref = null
 var alive = true
@@ -72,12 +75,30 @@ func _ready() -> void:
 		if not alive or not is_inside_tree():
 			return
 	_init_direction()
+	if from_ground:
+		await _dig_out()
+		if not alive:
+			return
 	if from_door:
 		await _step_out()
 		from_door = false
 		if not alive:
 			return
 	_run_cycle()
+
+# Вылезает из земли. Стоит на месте и не бьёт, пока не выберется
+func _dig_out() -> void:
+	disable_hit_box.disabled = true
+	animation_player.play("Pause")
+	_glow_after(DIG_TIME)
+	await Climb.out(rig, SkeletonRig.GROUND, TALL, DIG_TIME).done
+	if alive:
+		disable_hit_box.disabled = false
+
+# Глаза и свет загораются, когда голова уже над землёй
+func _glow_after(time: float) -> void:
+	flip_light.visible = false
+	create_tween().tween_callback(flip_light.show).set_delay(time * 0.6)
 
 # Выступает из темноты проёма: сначала видны одни глаза, потом и он сам
 func _step_out() -> void:
@@ -101,6 +122,8 @@ func _fly() -> void:
 	velocity = thrown
 	var spin := create_tween()
 	spin.tween_property(rig, "rotation", TAU * signf(thrown.x), 1.1)
+	rig.squash = Vector2.ONE * 0.15   # вырастает на лету
+	create_tween().tween_property(rig, "squash", Vector2.ONE, 0.25)
 	var flown := 0.0
 	while alive and is_inside_tree() and flown < 4.0 and (flown < 0.2 or not is_on_floor()):
 		await get_tree().physics_frame
@@ -199,8 +222,8 @@ func _rise() -> void:
 	anim_flip.self_modulate = Juice.GHOST
 	_flip(_to_hero())
 	animation_player.play("Pause")
-	rig.squash = Vector2(0.5, 0.02)  # вырастает из земли
-	create_tween().tween_property(rig, "squash", Vector2.ONE, rise_time).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_glow_after(rise_time)
+	Climb.out(rig, SkeletonRig.GROUND, TALL, rise_time)
 	var grave := Vector2(global_position.x, Gib.GROUND - 3.0)
 	Juice.ground(GroundFx.PILLAR, grave, 210.0, Juice.GRAVE, rise_time + 0.3)
 	Juice.spray(grave, Spray.STONES, 9, Vector2.UP)
@@ -339,9 +362,11 @@ func _respawn() -> void:
 	velocity = Vector2.ZERO
 	shop_ref = Signals.shop
 	position.x = _home_x
-	disable_hit_box.disabled = false
 	self.modulate.a = 1.0 # восстанавливаем прозрачность
 	_init_direction()
+	await _dig_out()
+	if not alive:
+		return
 	_run_cycle()
 
 # HitBox скелета перекрылся с HurtBox игрока

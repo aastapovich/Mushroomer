@@ -237,6 +237,16 @@ func pose() -> void:
 				far_foot = Vector2(-2.5 + maxf(key[3], 0.0) * 2.8, GROUND)
 			elif anim == "Atack3":  # палка копит свет и бьёт шаром в землю
 				glow = smoothstep(0.05, 0.55, t) * 1.8 - smoothstep(0.66, 1.1, t) * 1.8
+		"Round":   # круговой: присел, палка вытянута; остальное прячет дымка (round_strike.gd)
+			var low := smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.24, 0.34, t))
+			hip += Vector2(0.5, 2.6) * low
+			lean = lerpf(lean, 0.2, low)
+			nod = -0.12 * low
+			hand = hand.lerp(Vector2(11.5, 6.5), low)
+			stick = lerpf(stick, 7.0, low)
+			near_foot.x += 5.0 * low
+			far_foot.x -= 5.0 * low
+			basket = basket.lerp(Vector2(-7.5, 6.0), low)
 		"Block":
 			hip.y += 2.2
 			lean = 0.16

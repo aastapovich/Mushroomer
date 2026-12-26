@@ -4,6 +4,7 @@ signal pressed                                      # нажали удар
 signal touched(strike: int)                         # палка дошла до врага (или до пустого места): удар серии 1, 2 или 3
 signal judged(strike: int, gap: float, verdict: int)   # нажали ради удара 2 или 3 через столько секунд: -1 рано, 0 в такт, 1 поздно
 signal forgot(strike: int)                          # так и не нажали
+signal struck(from_x: float)                        # ранят: откуда пришёл удар (NAN — укус). Для дневника
 
 
 enum {
@@ -17,7 +18,8 @@ enum {
 	DAMAGE,
 	DEATH,
 	LASER,
-	LIGHTNING
+	LIGHTNING,
+	ROUND
 }
 const JUMP_VELOCITY: float = -400.0
 # С какой секунды удар можно сменить следующим: меч уже прошёл сквозь врага
@@ -31,13 +33,25 @@ const ANY_PAUSE := Vector2(0.0, 1.0)  # на уроке годится люба�
 const ACTION_ANIMATION := {
 	ATTACK: "Atack", ATTACK1: "Atack1", ATTACK2: "Atack2",
 	ATTACK3: "Atack3", LASER: "Atack3", LIGHTNING: "Atack3", SLIDE: "Slide",
+	ROUND: "Round",
 }
 const POISON_SPEED: float = 0.4       # какая доля скорости остаётся у отравленного газом
 const POISON_ATTACK: float = 0.6      # и какая доля быстроты ударов, бросков и лазера
 const GROAN_MIN: float = 3.5          # как часто герой охает, пока он в дыму (сек), от и до
 const GROAN_MAX: float = 5.5
 const GROANS: int = 6                 # сколько разных вздохов: Герой_вздох_1…6
-const STRIKE_SPEED: float = 1.3       # во сколько раз удары палкой быстрее, чем нарисованы: замах 0.23 с вместо 0.3
+const STRIKE_SPEED: float = 1.3       # во сколько раз удары палкой быстрее, чем нарисованы
+const SWING_SPEED: float = 2.0        # а замах первого удара ещё быстрее: 0.15 с, герой почти не останавливается
+const SWING_END: float = 0.27         # здесь замах кончается, палка пошла вниз
+# С какой секунды можно бежать дальше: палка уже прошла сквозь врага и больше не бьёт
+const LEAVE_FROM := {"Atack": 0.41, "Atack1": 0.21, "Atack2": 0.33, "Round": 0.22}
+# Круговой удар: третье нажатие серии не отпустили
+const ROUND_HOLD: float = 0.2         # столько его надо держать
+const ROUND_WAIT: float = 0.12        # здесь замах третьего удара ждёт, отпустят или нет
+const ROUND_TIME: float = 0.34        # длина анимации
+const ROUND_REACH := Vector2(135.0, 36.0)   # кого достаёт: вбок и вверх-вниз
+const ROUND_PUSH := Vector2(260.0, -170.0)  # как отшвыривает скелетов
+const SERIES_HOLDS: float = 0.35      # столько после нажатия серия ещё не сбивается ударом в спину
 const PRESS_MEMORY: float = 0.2        # столько помнится нажатие, сделанное чуть раньше времени
 const BALL_GAP: float = 0.045          # через сколько секунд из корзины вылетает следующий шар веера
 const SLIDE_BLAST: float = 0.5         # какую долю урона бомбы получает в подкате
@@ -54,6 +68,7 @@ const LIGHTNING_PITCH := [0.97, 0.99, 1.01, 1.03]  # один звук, у ка�
 @export var speed: float = 100.0             ## Скорость шага, бегом вдвое быстрее
 @export var max_health: int  = 100           ## Здоровье
 @export var stick_damage: int = 10           ## Урон первого удара палкой, следующие вдвое сильнее
+@export var round_damage: int = 20           ## Урон кругового удара: третье нажатие серии держат
 @export var max_lives: int = 5               ## Максимальное количество жизней
 @export var recovery_health: float = 0.2     ## Скорость восстановления здоровья 0.0 - 1.0
 @export var rebound: int = 200               ## Скорость отскока при получении урона
@@ -129,6 +144,9 @@ var _last_press: float = -1.0      # и самое последнее вообщ
 var _presses: Array[float] = []
 var _strikes: Array[int] = []      # засчитанные удары ждут, пока палка закончит прошлый
 var _was: int = MOVE
+var _held_third: bool = false       # третье нажатие ещё не отпустили
+var _round_from: float = 0.0       # круговой: сколько круга палка уже прошла
+var _round_struck: Array = []
 var _said: String = ""             # про какую анимацию уже сообщили, что палка достала
 var _dust_left: float = 0.0
 var poison_left: float = 0.0       # сколько секунд ещё действует ядовитый газ
@@ -200,16 +218,23 @@ func _physics_process(delta: float) -> void:
 			laser_state()
 		LIGHTNING:
 			lightning_state(delta)
+		ROUND:
+			round_state()
 	
-	var slow := poison_left > 0.0 and state in [ATTACK, ATTACK1, ATTACK2, ATTACK3, LASER, LIGHTNING]
-	animation.speed_scale = (POISON_ATTACK if slow else 1.0) * (STRIKE_SPEED if state in [ATTACK, ATTACK1, ATTACK2] else 1.0)
+	var slow := poison_left > 0.0 and state in [ATTACK, ATTACK1, ATTACK2, ATTACK3, LASER, LIGHTNING, ROUND]
+	animation.speed_scale = (POISON_ATTACK if slow else 1.0) * (_strike_speed() if state in [ATTACK, ATTACK1, ATTACK2] else 1.0)
 	if state == LIGHTNING and _storm >= 0.0 and _storm < LIGHTNING_HOLD:
 		animation.speed_scale = 0.0  # палка поднята, пока бьют молнии
-	if velocity.y > 0:
+	if state == ATTACK2 and _held_third and animation.current_animation == "Atack2" and animation.current_animation_position >= ROUND_WAIT:
+		animation.speed_scale = 0.0  # вот-вот станет ясно, круговой это или обычный
+	if velocity.y > 0 and state != DEATH:   # погибший в воздухе падает замертво, а не «летит»
 		animation.play("Fall")
 		
 	move_and_slide()
 	_follow_series()
+
+func _strike_speed() -> float:
+	return SWING_SPEED if state == ATTACK and animation.current_animation_position < SWING_END else STRIKE_SPEED
 
 # Чем дольше герой живёт в лесу, тем лучше лечится сам: через десять ночей — как возле лавки
 func _away_share() -> float:
@@ -336,7 +361,7 @@ func move_state(delta: float):
 		if balls_to_throw() > 0:
 			state = ATTACK3
 		else:
-			hud.hint(Lang.t("Для шара нужен алмаз: %d 💎") % Balance.BALL_DIAMONDS)
+			hud.hint(Lang.t("Для шара нужен алмаз: %d 💎") % Balance.THROW_DIAMONDS)
 	if Input.is_action_just_pressed("laser") and atack_cooldown and _can_cast_laser():
 		state = LASER
 		_laser = MagicLaser.charge(self, func(): return state == LASER)
@@ -365,7 +390,7 @@ func slide_state(delta: float):
 func _on_animation_finished(finished: StringName) -> void:
 	if ACTION_ANIMATION.get(state, "") != String(finished):
 		return
-	var sword := state in [ATTACK, ATTACK1, ATTACK2]
+	var sword := state in [ATTACK, ATTACK1, ATTACK2, ROUND]
 	state = MOVE
 	if sword:
 		atack_freeze()
@@ -399,6 +424,8 @@ func _judge_presses() -> void:
 		var strike := waits
 		waits = 0
 		forgot.emit(strike)
+	if state == DEATH:      # удар наготове не отменяет гибель
+		_strikes.clear()
 	if _strikes.is_empty():
 		return
 	# Нажал быстрее, чем летит палка, — удар не пропадает, а выходит сразу следом
@@ -426,7 +453,7 @@ func _follow_series() -> void:
 		waits = 2
 		_combo_from = _last_press if clock.call() - _last_press < PRESS_MEMORY else clock.call()
 		_strikes.clear()
-	elif state not in [ATTACK, ATTACK1, ATTACK2, MOVE]:   # ранили, подкат, шар
+	elif state not in [ATTACK, ATTACK1, ATTACK2, ROUND, MOVE]:   # ранили, подкат, шар
 		waits = 0
 		_strikes.clear()
 	_was = state
@@ -437,18 +464,83 @@ func _follow_series() -> void:
 		_said = now
 		touched.emit(STRIKE[now])
 
+# Удар прошёл, а игрок держит шаг — не стоим, пока палка вернётся в руку. Серия от этого не рвётся
+func _leave_strike() -> void:
+	velocity.x = 0
+	var now: String = animation.current_animation
+	if ACTION_ANIMATION[state] == now and animation.current_animation_position >= LEAVE_FROM[now] \
+			and _strikes.is_empty() and Input.get_axis("left", "right"):
+		state = MOVE
+		atack_freeze()
+
 func atack_state():
 	damage_current = stick_damage
-	velocity.x = 0
 	animation.play("Atack")
+	_leave_strike()
 
 func atack_1_state():
 	damage_current = stick_damage * 2
 	animation.play("Atack1")
+	_leave_strike()
 
 func atack_2_state():
 	damage_current = stick_damage * 2
 	animation.play("Atack2")
+	_leave_strike()
+	if _was != ATTACK2:
+		_held_third = not combo_free   # на уроке о круговом молчим
+	# палка уже достала (кадр задержался) — это обычный третий, двух ударов сразу не бывает
+	_held_third = _held_third and Input.is_action_pressed("atack") and animation.current_animation_position < TOUCH["Atack2"]
+	if _held_third and since_press() >= ROUND_HOLD and animation.current_animation_position >= 0.1:
+		_start_round()
+
+# ─── Круговой удар ───────────────────────────────────────────────────────────
+
+func _start_round() -> void:
+	_held_third = false
+	state = ROUND
+	disable_hit_box.set_deferred("disabled", true)
+	if not animation.has_animation("Round"):   # кадров у неё нет: позу ставит hero_rig.gd
+		var pause := Animation.new()
+		pause.length = ROUND_TIME
+		animation.get_animation_library("").add_animation("Round", pause)
+	animation.play("Round")
+	_round_from = 0.0
+	_round_struck.clear()
+	RoundStrike.add(self, -1.0 if anim.flip_h else 1.0)
+	Juice.shake(0.3)
+	for way in [-1.0, 1.0]:
+		Juice.spray(Vector2(global_position.x + way * 90.0, Gib.GROUND - 4.0), Spray.DUST, 8, Vector2(way, -0.5))
+
+# Палка летит от лица за спину: сначала достаётся тем, кто спереди, потом — кто сзади
+func round_state() -> void:
+	velocity.x = 0
+	var share: float = animation.current_animation_position / RoundStrike.TIME
+	if _round_from < 0.1 and share >= 0.1:
+		_round_hit(-1.0 if anim.flip_h else 1.0)
+	if _round_from < 0.5 and share >= 0.5:
+		_round_hit(1.0 if anim.flip_h else -1.0)
+	_round_from = share
+	_leave_strike()
+
+func _round_hit(side: float) -> void:
+	var zone := PhysicsShapeQueryParameters2D.new()
+	zone.shape = RectangleShape2D.new()
+	zone.shape.size = Vector2(ROUND_REACH.x, ROUND_REACH.y * 2.0)
+	zone.transform = Transform2D(0.0, global_position + Vector2(side * ROUND_REACH.x / 2.0, -10.0))
+	zone.collision_mask = $AtackDirection/DamageBox/HitBox.collision_mask
+	zone.collide_with_areas = true
+	zone.collide_with_bodies = false
+	for found in get_world_2d().direct_space_state.intersect_shape(zone, 48):
+		# area = Enemy HurtBox -> DamageBox -> AtackDirection -> враг, как у обычного удара
+		var enemy: Node = found["collider"].get_parent().get_parent().get_parent()
+		if enemy == self or enemy in _round_struck or not enemy.has_method("take_damage"):
+			continue
+		_round_struck.append(enemy)
+		Juice.sword_hit(Vector2(found["collider"].global_position.x - side * 14.0, global_position.y - 10.0), side, 1)
+		enemy.take_damage(roundi((round_damage + sword_bonus) * stick_power))
+		if enemy.is_in_group("skeletons") and enemy.alive:
+			enemy.knock(Vector2(side * ROUND_PUSH.x, ROUND_PUSH.y))
 
 func atack_3_state():
 	velocity.x = 0
@@ -692,8 +784,17 @@ func damage_animation(from_x: float, knock: float, hop := 0.0) -> void:
 	_atack_buffered = false
 	# Удар мог прервать замах — выключаем меч, иначе он останется активным
 	disable_hit_box.set_deferred("disabled", true)
-	self.modulate = Color(1,0,0,1)
+	_redden()
+
+func _redden() -> void:
+	modulate = Color(1,0,0,1)
 	create_tween().tween_property(self, "modulate", Color(1,1,1,1), 0.1)
+
+# Удар в спину посреди серии ранит, но не сбивает: иначе, пока враг сзади, до кругового не дойти
+func _back_covered(from_x: float) -> bool:
+	if is_nan(from_x) or not (state in [ATTACK, ATTACK1, ATTACK2] or state == MOVE and waits and since_press() < SERIES_HOLDS):
+		return false
+	return (from_x > global_position.x) == anim.flip_h
 
 func death_state():
 	if not alive:
@@ -704,7 +805,8 @@ func death_state():
 	Juice.slow(0.25, 0.9)
 	var tree = get_tree()
 	animation.play("Death")
-	await animation.animation_finished
+	# Ждём по часам, а не конца анимации: собьётся она — и игра застынет
+	await tree.create_timer(animation.get_animation("Death").length, false).timeout
 	# Остановка игры
 	tree.change_scene_to_file("res://UI/MainMenu/main.tscn")
 
@@ -725,18 +827,24 @@ func take_damage(enemy_damage: int, from_x: float = NAN, knock: float = rebound,
 		enemy_damage = ceili(enemy_damage * Balance.HATLESS_DAMAGE)
 	if enemy_damage <= 0:
 		return  # корзина поглотила удар целиком
+	if not blast and (state == ROUND or state == ATTACK2 and _held_third):
+		return  # палка вертится вокруг: не подойти
+	var steady := not blast and _back_covered(from_x)
 	dazed_left = 0.0  # от удара приходит в себя
 
+	struck.emit(from_x)
 	var blocked := state == BLOCK
 	var sliding := state == SLIDE
 	var lives_before := lives
 	# Устанавливаем состояние урона
-	if not sliding:
+	if not sliding and not steady:
 		state = DAMAGE
 	if blocked:  # за корзиной устоял: толкает, как обычный удар, и не подбрасывает
 		knock = minf(knock, rebound)
 		hop = 0.0
-	if not sliding:
+	if steady:
+		_redden()
+	elif not sliding:
 		damage_animation(from_x, knock, hop)
 	# Вычисляем оставшийся урон после вычитания из текущего здоровья
 	var loss := 0 if Tuning.immortal else enemy_damage
@@ -793,6 +901,7 @@ func take_sting(amount: int) -> void:
 	if health <= amount:
 		take_damage(amount)  # последняя капля — обычный путь: жизни, смерть
 		return
+	struck.emit(NAN)
 	health -= amount
 	Juice.number(global_position + Vector2(0, -45), amount, Color(1.0, 0.3, 0.25))
 	Juice.shake(0.15)
@@ -809,7 +918,7 @@ func bullet_damage() -> void:
 	var balls := balls_to_throw()
 	if balls == 0:
 		return
-	hud.pay({"diamond": balls * Balance.BALL_DIAMONDS})
+	hud.pay({"diamond": Balance.THROW_DIAMONDS})
 	Sounds.play("Корзина_бросок", global_position)
 	Sounds.play("Магический_шар", global_position)
 	var bullet_dir := -1 if anim.flip_h else 1
@@ -827,9 +936,9 @@ func bullet_damage() -> void:
 	Juice.squash(rig, -bullet_dir, 0.15)
 	Juice.spray(from + Vector2(bullet_dir * 62.0, 0.0), Spray.EMBERS, 26, Vector2(bullet_dir, -0.35))
 
-## Сколько шаров вылетит: полная корзина или на сколько хватит алмазов
+## Сколько шаров вылетит: вся корзина, если есть чем заплатить за бросок
 func balls_to_throw() -> int:
-	return mini(extra_balls + 1, floori(float(hud.diamond_count) / Balance.BALL_DIAMONDS))
+	return extra_balls + 1 if hud.diamond_count >= Balance.THROW_DIAMONDS else 0
 
 func _spill_ball(number: int, bullet_dir: int, from_y: float) -> void:
 	Bullet.bullet_spawn(get_parent(), global_position, bullet_dir, from_y, number, ball_reach)

@@ -297,6 +297,12 @@ func _build_tests(column: Node) -> void:
 			_say("Король вышел недалеко от Лукьяна", GOOD)
 		else:
 			_say("Король в этой игре уже выходил", CHANGED))
+	if game and "odd" in game:
+		var nights := _add_row(column)
+		for night in [["Ночь: папоротник", OddNights.Kind.FERN], ["Ночь: гроза", OddNights.Kind.STORM], ["Ночь: туман", OddNights.Kind.FOG]]:
+			_add_test(nights, night[0], func():
+				game.odd.try_now(night[1])
+				_say("Началась. Закрой панель и смотри", GOOD))
 	var shields := _add_row(column)
 	_add_switch(shields, "Лукьян неуничтожим", Tuning.immortal, func(on: bool): Tuning.immortal = on)
 	_add_switch(shields, "Лавка не рушится", Tuning.strong_shop, func(on: bool): Tuning.strong_shop = on)

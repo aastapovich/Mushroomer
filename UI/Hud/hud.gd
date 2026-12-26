@@ -305,7 +305,7 @@ func _add_boss_label(font_size: int, color: Color) -> Label:
 	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return label
 ## Короткая подсказка под верхней строкой HUD
-func hint(text: String) -> void:
+func hint(text: String, hold: float = 1.2) -> void:
 	if not _hint_label:
 		_hint_label = WoodLabel.new()
 		_hint_label.carved = false
@@ -320,7 +320,7 @@ func hint(text: String) -> void:
 	if _hint_tween:
 		_hint_tween.kill()
 	_hint_tween = create_tween()
-	_hint_tween.tween_interval(1.2)
+	_hint_tween.tween_interval(hold)
 	_hint_tween.tween_property(_hint_label, "modulate:a", 0.0, 0.5)
 
 func _on_gold_changed(g_value: int) -> void:

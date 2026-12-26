@@ -109,6 +109,8 @@ func _send(spider: bool, x: float, jump := Vector2.ZERO) -> void:
 	var mob: CharacterBody2D = _make_spider() if spider else _make_skeleton()
 	mob.position = Vector2(x, FLOOR_Y)
 	mob.set("velocity" if spider else "thrown", jump)
+	if not spider:
+		mob.from_ground = jump == Vector2.ZERO
 	mob.died.connect(_on_died.bind(spider))
 	game.get_node("Mobs").add_child(mob)
 	if not spider:

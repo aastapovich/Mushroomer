@@ -1,7 +1,8 @@
 extends Node
 ## Бот-игрок: проходит настоящую игру, нажимая те же действия, что и человек,
 ## и пишет статистику. Запускается через simulate.ps1 в отдельной копии проекта.
-## Параметры после "--": profile=strong|medium|slider|monkey  plan=full|guard  seed=1  minutes=40
+## Параметры после "--": profile=strong|medium|slider|thrower|home|raider|monkey  plan=full|guard|home  seed=1  minutes=40
+## Три робота с разными привычками (tools/simulator/three.py): home — домосед, raider — ломатель, thrower — играет, как автор
 
 const PROFILES := {
 	# reaction — задержка реакции, с; jitter — ошибка во времени удара, с;
@@ -14,11 +15,22 @@ const PROFILES := {
 	# Сильный игрок, который бьёт скелетов подкатом
 	"slider": {"reaction": 0.18, "jitter": 0.03, "miss": 0.04, "guard": 0.9, "watch": 1.0, "worry": 0.75,
 		"early": 30.0, "raid_hp": 0.7, "shopping": 1.0, "magic": 0.9, "loot": 400.0, "slide": true},
+	# Отбивается шарами: алмазы покупает первым делом, а прокачивает на то, что осталось. Так играет автор
+	"thrower": {"reaction": 0.35, "jitter": 0.09, "miss": 0.2, "guard": 0.4, "watch": 5.0, "worry": 0.6,
+		"early": 10.0, "raid_hp": 0.5, "shopping": 1.0, "magic": 1.0, "loot": 300.0, "slide": false, "throws": 0.6},
+	# Домосед: от лавки далеко не отходит, часто на неё смотрит, к дому идёт поздно и окрепнув (plan=home)
+	"home": {"reaction": 0.32, "jitter": 0.08, "miss": 0.17, "guard": 0.5, "watch": 3.0, "worry": 0.7,
+		"early": 30.0, "raid_hp": 0.8, "shopping": 1.0, "magic": 0.5, "loot": 260.0, "slide": false, "bolts": true},
+	# Ломатель: как только нашёлся дом — туда, о лавке вспоминает редко
+	"raider": {"reaction": 0.32, "jitter": 0.08, "miss": 0.17, "guard": 0.4, "watch": 14.0, "worry": 0.45,
+		"early": 0.0, "raid_hp": 0.45, "shopping": 0.8, "magic": 0.5, "loot": 260.0, "slide": false, "bolts": true},
 }
 const SCREEN := 640.0
 const SWORD_REACH := 60.0     # уверенная дальность до центра врага
-const FIRST_HIT := 0.33 / 1.3 # через сколько после нажатия меч бьёт
-const ACTIONS := ["left", "right", "run", "block", "atack", "super_atack", "laser"]
+const FIRST_HIT := 0.17        # через сколько после нажатия меч бьёт
+const ACTIONS := ["left", "right", "run", "block", "atack", "super_atack", "laser", "lightning"]
+const NIGHT_GOLD := 10000     # night=N: одна ночь N, кошелёк бездонный — считаем, во сколько она обходится
+const NIGHT_BONES := 10000
 
 var cfg := {"profile": "strong", "plan": "full", "seed": "1", "minutes": "40"}
 var me: Dictionary
@@ -45,6 +57,7 @@ var _miss_now := 0.0
 var _miss_until := 0.0        # ошибка относится к одному замаху, потом игрок поправляется
 var _raid_house: Node = null
 var _next_trade := 20.0
+var _house_seen := 0          # в какой день нашёлся дом: домосед пойдёт к нему позже
 var _night_known := false
 
 # ── статистика ──
@@ -107,6 +120,8 @@ func _ready() -> void:
 	Hand.wins = Balance.COMBO_WINS        # рука уже набита
 	shop = Signals.shop
 	hud = g.get_node("UI/HUD")
+	if cfg.has("night"):
+		_start_night()
 	_hp_last = p.health
 	_lives_last = p.lives
 	_shop_last = shop.health
@@ -121,6 +136,27 @@ func _ready() -> void:
 		_last_stand(float(cfg["king_falls"]))
 	if cfg.has("siege_house"):
 		_house_fight(g.get_node("House/" + str(cfg["siege_house"])))
+
+# Одна ночь: night=8 gold_ups=3 bone_ups=4. Прокачка — какая обычно бывает к этому дню, в самой ночи её не покупают.
+# Алмазов в запасе нет: всё, что брошено сверх подобранного, пришлось бы купить
+func _start_night() -> void:
+	var gold_ups := int(cfg.get("gold_ups", 1))
+	var bone_ups := int(cfg.get("bone_ups", 1))
+	g.odd._next_day = 999     # обычная ночь: без грозы и тумана
+	g.set_upgrades({"sword": gold_ups, "basket": int(cfg.get("basket", gold_ups)), "lightning": gold_ups, "magnet": gold_ups,
+		"reach": bone_ups, "vitality": bone_ups, "slide": bone_ups, "walls": bone_ups})
+	shop.health = shop.max_value_health
+	p.health = p.max_health
+	Signals.player_health_changed.emit(p.health)
+	if g.current_day >= 5:    # первый дом к этому дню обычно уже пал
+		p.unlock_laser()
+	hud.load_state({"gold": NIGHT_GOLD, "diamond": 0, "killed": 0, "bones_bank": NIGHT_BONES, "skill": 30, "red": int(cfg.get("red", 3))})
+	p.position.x = _shop_x() - 100.0
+	if not g.skip_to_night():   # первая минута игры — ещё та, прошлая ночь
+		g.state = g.NIGHT
+		g._on_day_night_timeout()
+	goal = "guard"
+	_next_trade = 0.0
 
 # Сразу бой у дома: siege_house=MonsterHouse — герой стоит рядом, прогон кончается, когда дом падёт
 func _house_fight(house: Node2D) -> void:
@@ -156,6 +192,9 @@ func _last_stand(x: float) -> void:
 
 # «А что если»: параметры игры, подменённые только на время прогона
 func _apply_what_if() -> void:
+	for pair in str(cfg.get("set", "")).split(",", false):   # set=SIEGE_DIAMONDS:8,DIAMOND_PER_BASKET:3 — числа из balance.gd
+		(Balance as Script).set(pair.get_slice(":", 0), int(pair.get_slice(":", 1)))
+		assert((Balance as Script).get(pair.get_slice(":", 0)) == int(pair.get_slice(":", 1)))
 	var game_keys := {"wave": "skeleton_wave_count", "growth": "skeleton_wave_growth", "wave_max": "skeleton_wave_max"}
 	for key in game_keys:
 		if cfg.has(key):
@@ -200,10 +239,13 @@ func _physics_process(delta: float) -> void:
 		bomb.set_meta("old", true)
 	if cfg.has("trace"):
 		_trace()
-	if g.boss_state == g.Boss.DEFEATED:
+	if g.yaga_state == g.YagaState.BEATEN if "yaga_state" in g else g.boss_state == g.Boss.DEFEATED:   # на болоте после Короля ещё Яга
 		_finish("победа")
 		return
 	_count_income()
+	if cfg.has("night") and t > 1.0 and g._siege_remaining == 0:
+		_finish("отбился")
+		return
 	if t >= float(cfg["minutes"]) * 60.0 or g.current_day > int(cfg.get("days", 999)):
 		_finish("время вышло")
 		return
@@ -278,7 +320,7 @@ func _skeletons(radius := SCREEN) -> Array:
 
 func _mushrooms(radius := SCREEN) -> Array:
 	return g.get_node("Mobs").get_children().filter(func(m):
-		return m.name.begins_with("Mushroom") and m.state != m.State.DEATH and m.flip_sprite.modulate.a > 0.5 and absf(_dx(m)) <= radius)
+		return m.name.begins_with("Mushroom") and m.state not in [m.State.DEATH, m.State.GROW] and absf(_dx(m)) <= radius)
 
 func _king() -> Node2D:
 	if is_instance_valid(g.king) and g.king.alive and absf(_dx(g.king)) <= SCREEN:
@@ -313,6 +355,7 @@ func _choose_goal() -> void:
 		_night_known = _siege_on()
 	var hp: float = float(p.health) / p.max_health
 	var boss_alive: bool = g.boss_state in [g.Boss.ALIVE, g.Boss.LAST_STAND]
+	boss_alive = boss_alive or _yaga() != null
 	var danger: bool = _night_known or _to_siege() < me["early"] or _shop_seen < me["worry"] or boss_alive
 	if danger:
 		goal = "guard"
@@ -322,7 +365,7 @@ func _choose_goal() -> void:
 		return
 	if goal == "raid" and is_instance_valid(_raid_house) and not _raid_house.is_destroyed and hp > 0.3:
 		return
-	if cfg["plan"] == "full" and hp >= me["raid_hp"] and (p.lives >= 2) and t > 25.0:
+	if _may_raid() and hp >= me["raid_hp"] and (p.lives >= 2) and t > 25.0:
 		# Идти к дому, только если до волны есть время дойти и поработать
 		var houses := get_tree().get_nodes_in_group("monster_houses").filter(func(h): return not h.is_destroyed and not h.dormant)
 		houses.sort_custom(func(a, b): return a.home_hearth < b.home_hearth)
@@ -334,12 +377,27 @@ func _choose_goal() -> void:
 				return
 	goal = "farm"
 
+# Домосед ждёт пару дней после находки, ломатель идёт сразу
+func _may_raid() -> bool:
+	if cfg["plan"] == "full":
+		return true
+	if cfg["plan"] != "home":
+		return false
+	if _house_seen == 0 and get_tree().get_nodes_in_group("monster_houses").any(func(h): return not h.is_destroyed and not h.dormant):
+		_house_seen = g.current_day
+	return _house_seen > 0 and g.current_day >= _house_seen + 2 and p.lives >= 3
+
 func _act() -> void:
 	var foe := _pick_foe()
-	if _try_laser() or _try_trade(foe):
+	if _try_laser() or _try_lightning() or _try_trade(foe):
+		return
+	if _yaga() and (foe == null or absf(_dx(foe)) > 130.0):
+		_fight_yaga(_yaga())
 		return
 	if foe:
 		_fight(foe)
+		return
+	if _want_whistle():
 		return
 	for kikimora in get_tree().get_nodes_in_group("kikimoras"):
 		if absf(_dx(kikimora)) < 90.0:
@@ -393,6 +451,52 @@ func _pick_loot() -> Node2D:
 				best = n
 	return best
 
+# ── Баба-яга ────────────────────────────────────────────────────────────────
+
+func _yaga() -> Node2D:
+	if "yaga" in g and is_instance_valid(g.yaga) and g.yaga.alive and not g.yaga.prank:
+		return g.yaga
+	return null
+
+# Подобрать свисток; окреп — свистнуть у лавки утром. Домосед ждёт, пока она прилетит сама
+func _want_whistle() -> bool:
+	if not "has_whistle" in g or not g._calm() or _to_siege() < 60.0:
+		return false
+	if not g.has_whistle and is_instance_valid(g._whistle_loot):
+		_go(g._whistle_loot.global_position.x, 5.0)
+		return true
+	if g.has_whistle and cfg["plan"] == "full" and g.yaga_state == g.YagaState.AWAY and not g._yaga_called and g._whistle_rest <= 0.0 \
+			and p.lives >= 3 and float(p.health) / p.max_health > 0.8:
+		if _go(_shop_x() + 60.0, 70.0):
+			g.blow_whistle()
+		return true
+	return false
+
+# В ступе — шары летят к ней сами, палкой бьёт, когда она повисла низко. Пешком — как обычного врага
+func _fight_yaga(yaga: Node2D) -> void:
+	var dx := _dx(yaga)
+	var dir := 1 if dx > 0 else -1
+	var dist := absf(dx)
+	if not p.atack_cooldown or p.state != p.MOVE:
+		return
+	var low: bool = not yaga.look.in_mortar or yaga.move == yaga.Move.LOW
+	if low and dist < 72.0:
+		if _face(dir):
+			_walk(0)
+			_swing()
+		return
+	if p.balls_to_throw() > 0 and dist > 60.0 and dist < 420.0 and yaga.move in [yaga.Move.HOVER, yaga.Move.LOW, yaga.Move.WALK, yaga.Move.CALL, yaga.Move.WHISTLE] and rng.randf() < 0.5:
+		if _face(dir):
+			_walk(0)
+			_tap("super_atack")
+			s["balls"] += 1
+			_lock = t + 1.2
+		return
+	if low:
+		_walk(dir, dist > 160.0)
+	else:   # от склянок спасаются ногами: туда-сюда возле лавки
+		_go(_shop_x() + 240.0 * (1.0 if fmod(t, 5.0) < 2.5 else -1.0), 20.0)
+
 func _is_king(foe: Node2D) -> bool:
 	return foe.is_in_group("bosses")
 
@@ -418,8 +522,8 @@ func _fight(foe: Node2D) -> void:
 			_lock = t + 0.75
 		return
 	# Магический шар: по боссу, по грибу или когда скелеты идут кучей
-	if p.balls_to_throw() > 0 and dist > 90.0 and dist < 330.0 and (not skeleton or _in_line(dir) >= 2):
-		if rng.randf() < me["magic"] * 0.15:
+	if p.balls_to_throw() > 0 and not (me.has("throws") and skeleton and not _siege_on()) and dist > 90.0 and dist < 330.0 and (not skeleton or me.has("throws") or _in_line(dir) >= 2):
+		if rng.randf() < me.get("throws", me["magic"] * 0.15):
 			if _face(dir):
 				_walk(0)
 				_tap("super_atack")
@@ -475,6 +579,8 @@ func _continue_combo() -> void:
 	var targets: Array = _skeletons(100.0) + _mushrooms(100.0)
 	if _king():
 		targets.append(_king())
+	if _yaga():
+		targets.append(_yaga())
 	if targets.any(anyone) or (goal == "raid" and _at_tree()):
 		_tap("atack", 0.03)
 		s["swings"] += 1
@@ -496,6 +602,13 @@ func _defend() -> void:
 		_judge("king%d" % int(t * 2.0), 0.5, 0.2)
 	if king and king.state == king.State.STOMP and king._state_time < 0.1 and absf(_dx(king)) < king.stomp_radius:
 		_judge("stomp%d" % int(t), king.STOMP_TIME, 0.2)
+	if king is LimpingKing and king.move == king.Move.SWING and king._move_time < 0.1 and absf(_dx(king)) < 175.0:
+		_judge("lame%d" % int(t * 2.0), LimpingKingRig.STRIKE - king._swing_from, 0.2)
+	var yaga := _yaga()
+	if yaga and yaga.move == yaga.Move.WHACK and yaga._time < 0.1 and absf(_dx(yaga)) < 150.0:
+		_judge("whack%d" % int(t * 2.0), YagaRig.WHACK, 0.2)
+	elif yaga and yaga.move == yaga.Move.DIVE and absf(_dx(yaga)) < 380.0:
+		_judge("dive%d" % int(t / 3.0), maxf(absf(_dx(yaga)) - 90.0, 0.0) / yaga.DIVE_SPEED, 0.35)
 	for m in _mushrooms(75.0):
 		if m.state == m.State.ATTACK and m.animation.current_animation_position < 0.3:
 			_judge("m%s%d" % [m.name, int(t)], 0.7 - m.animation.current_animation_position, 0.15)
@@ -574,7 +687,44 @@ func _try_laser() -> bool:
 	_lock = t + 1.3
 	return true
 
+# Молния: рядом хотя бы двое — или один, а шаров нет
+func _try_lightning() -> bool:
+	if not (me.has("throws") or me.has("bolts")) or p.lightning_charge() < 1.0 or p.state != p.MOVE or not p.atack_cooldown:
+		return false
+	var near: int = _skeletons(p.lightning_reach * 1.2).size()
+	if near < 1 or (near < 2 and hud.diamond_count > 0) or rng.randf() > 0.4:
+		return false
+	_walk(0)
+	_tap("lightning")
+	s["bolts"] = s.get("bolts", 0) + 1
+	_lock = t + 1.0
+	return true
+
+# Ночью с бездонным кошельком: алмазы, починка, заряд лазера и жизнь
+func _night_trade(foe: Node2D) -> bool:
+	if t < _next_trade or not g._near_shop or (foe and absf(_dx(foe)) < 140.0):
+		return false
+	var broken: bool = float(shop.health) / shop.max_value_health < 0.7
+	if hud.diamond_count > 2 and not broken:
+		return false
+	_next_trade = t + 3.0
+	g.open_trade()
+	var screen: TradeScreen = g.get_children().filter(func(c): return c is TradeScreen).back()
+	var many := {"repair": 4 if broken else 0, "life": 1 if p.lives <= 2 else 0, "charge": 1 if p.laser_unlocked and p.laser_spare == 0 else 0, "diamond": 10 - hud.diamond_count}
+	for id in many:
+		for i in many[id]:
+			var before := [hud.gold_count, hud.bones_bank_count, hud.red_count]
+			screen.buy(id)
+			if before != [hud.gold_count, hud.bones_bank_count, hud.red_count]:
+				s["buys"][id] = s["buys"].get(id, 0) + 1
+				if id == "diamond" and _income.has(str(g.current_day)):
+					_income[str(g.current_day)]["for_diamonds"] += before[0] - hud.gold_count
+	screen.close()
+	return true
+
 func _try_trade(foe: Node2D) -> bool:
+	if cfg.has("night"):
+		return _night_trade(foe)
 	if t < _next_trade or not g._near_shop or (foe and absf(_dx(foe)) < 300.0):
 		return false
 	_next_trade = t + (25.0 if me["shopping"] >= 1.0 else 60.0)
@@ -583,6 +733,8 @@ func _try_trade(foe: Node2D) -> bool:
 	var order := ["sword", "vitality", "walls", "slide", "basket", "reach", "magnet", "life", "charge", "diamond"]
 	if me["shopping"] < 1.0:
 		order.shuffle()
+	if me.has("throws"):
+		order = ["diamond", "basket", "sword", "reach", "vitality", "walls", "slide", "magnet", "life", "charge", "diamond"]
 	if float(shop.health) / shop.max_value_health < 0.6:
 		order.push_front("repair")
 	g.open_trade()
@@ -590,15 +742,19 @@ func _try_trade(foe: Node2D) -> bool:
 	for c in g.get_children():
 		if c is TradeScreen:
 			screen = c
+	var stock := 5   # столько алмазов берёт сразу; прокачал, что смог, — и на сдачу до десятка
 	for id in order:
-		for i in 6:
+		if id != "diamond": stock = 10
+		for i in 10:
 			var before := [hud.gold_count, hud.bones_bank_count, hud.red_count]
-			if id == "diamond" and (hud.gold_count < 40 or hud.diamond_count >= maxi(6, 2 * (p.extra_balls + 1))):
+			if id == "diamond" and (hud.diamond_count >= stock if me.has("throws") else hud.gold_count < 40 or hud.diamond_count >= 6):
 				break
 			screen.buy(id)
 			if before == [hud.gold_count, hud.bones_bank_count, hud.red_count]:
 				break
 			s["buys"][id] = s["buys"].get(id, 0) + 1
+			if id == "diamond" and _income.has(str(g.current_day)):
+				_income[str(g.current_day)]["for_diamonds"] += before[0] - hud.gold_count
 	screen.close()
 	return true
 
@@ -609,7 +765,7 @@ func _count_income() -> void:
 		_purse = now
 	var day := str(g.current_day)
 	if not _income.has(day):
-		_income[day] = {"gold": 0, "bones": 0, "diamond": 0, "red": 0, "kills": 0, "spent_gold": 0, "spent_bones": 0}
+		_income[day] = {"gold": 0, "bones": 0, "diamond": 0, "red": 0, "kills": 0, "spent_gold": 0, "spent_bones": 0, "for_diamonds": 0}
 	for kind in now:
 		var gain: int = now[kind] - _purse[kind]
 		if gain > 0:

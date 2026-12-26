@@ -189,7 +189,7 @@ static func glint(at: Vector2, size: float, color: Color) -> void:
 
 ## Кукла на миг становится белой
 static func flash(rig: Node2D, color: Color = Color.WHITE, time: float = 0.08) -> void:
-	if _self == null:
+	if _self == null or rig.has_meta(Climb.RISING):  # недовылез: у частей свой материал
 		return
 	for part: Sprite2D in rig.find_children("*", "Sprite2D", true, false):
 		if not part.has_meta(OWN_MATERIAL):

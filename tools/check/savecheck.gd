@@ -198,3 +198,35 @@ func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		bad += 1
 		print("FAIL ", what)
+
+# «Выход» в паузе переспрашивает: остаться, сохранить и выйти, выйти так
+func _leave() -> void:
+	var box: Control = g.pause_menu.get_node("Background/Container")
+	var asks := func(): return g.pause_menu.get_children().filter(func(c): return c is LeaveScreen and not c.is_queued_for_deletion())
+	g._toggle_pause()
+	await _wait(0.3)
+	for button in ["QuitButton", "MenuButton"]:
+		box.get_node(button).pressed.emit()
+		await _wait(0.4)
+		_expect(asks.call().size() == 1 and get_tree().current_scene == g, button + ": сначала вопрос")
+		_expect(get_viewport().gui_get_focus_owner().text == "Остаться", "выбрано «Остаться»")
+		await _shot(button)
+		if button == "QuitButton":
+			Lang._apply("en")
+			await _wait(0.3)
+			await _shot("quit_en")
+			Lang._apply("ru")
+		var esc := InputEventAction.new()
+		esc.action = "ui_cancel"
+		esc.pressed = true
+		Input.parse_input_event(esc)
+		await _wait(0.3)
+		_expect(asks.call().is_empty() and box.visible and get_tree().paused, "Esc — остались на паузе")
+	var path := Saves.at(Saves.MANUAL, 1)
+	_expect(not FileAccess.file_exists(path), "пока не сохраняли")
+	box.get_node("MenuButton").pressed.emit()
+	await _wait(0.2)
+	asks.call()[0].find_children("*", "WoodButton", true, false)[1].pressed.emit()
+	await _wait(1.0)
+	_expect(FileAccess.file_exists(path), "сохранил")
+	_expect(get_tree().current_scene.scene_file_path.contains("MainMenu") and not get_tree().paused, "и вышел в меню")

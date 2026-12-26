@@ -11,6 +11,7 @@
 #   python3 tools/check/check.py home    — возвращение домой: лес, двор, новый дом и забор, стол, кнопки (homecheck.gd)
 #   python3 tools/check/check.py morning — утренние грибы: экран, что даёт каждый, сытая избушка ночью, сохранение (morningcheck.gd)
 #   python3 tools/check/check.py crow    — ворона: уносит шляпу, корзина, палка, удары по коряге, новая шляпа утром, тень Яги (crowcheck.gd)
+#   python3 tools/check/check.py nights  — особенные ночи болота: папоротник, гроза, туман, расписание и сохранение (nightscheck.gd)
 #   python3 tools/check/check.py places  — как начинаются уровни: «Игра», «Загрузить», «Начало болота» (placescheck.gd)
 # Если Godot не нашёлся: добавить  --godot "/путь/к/Godot.app/Contents/MacOS/Godot"
 # Проверяется копия проекта во временной папке: сам проект и сохранения игрока не трогаются.
@@ -34,13 +35,15 @@ KIKIMORA = [('coins', '1280x720'), ('legs', '1280x720'), ('pocket', '1280x720'),
 KING = [('moves', '1280x720'), ('fight', '1280x720'), ('exit', '1280x720')]
 YAGA = [('air', '1280x720'), ('ground', '1280x720'), ('days', '1280x720'), ('whistle', '1280x720')]
 PLACES_SCREENS = [('flow', '1280x720')]
-SAVE = [('morning', '960x540'), ('king', '960x540'), ('whistle', '960x540'), ('yaga', '960x540'), ('screen', '1280x720')]
+SAVE = [('morning', '960x540'), ('king', '960x540'), ('whistle', '960x540'), ('yaga', '960x540'), ('screen', '1280x720'), ('leave', '1024x768')]
 MORNING = [('look16x9', '1280x720'), ('look4x3', '1024x768'), ('look32x9', '2560x720'), ('eat', '960x540'), ('kick', '1280x720'), ('keep', '960x540')]
 MIMIC = [('foe', '1280x720'), ('hurt', '1280x720'), ('joy', '1280x720'), ('bored', '960x540'), ('menu', '1280x720')]
-COMBO = [('lesson', '1280x720'), ('series', '1280x720'), ('look_en4x3', '1024x768'), ('look_ru32x9', '2560x720'),
+COMBO = [('lesson', '1280x720'), ('series', '1280x720'), ('round', '1280x720'), ('look_en4x3', '1024x768'), ('look_ru32x9', '2560x720'),
 	('menu_ru', '1280x720'), ('menu_en4x3', '1024x768'), ('menu_ru32x9', '2560x720')]
 CROW = [('steal', '1280x720'), ('guard', '1280x720'), ('days', '1280x720'), ('look4x3', '1024x768'), ('look32x9', '2560x720'),
 	('shop', '1280x720'), ('shop4x3', '1024x768'), ('shop32x9', '2560x720')]
+NIGHTS = [('fern', '1280x720'), ('storm', '1280x720'), ('fog', '1280x720'), ('days', '960x540'), ('storm32x9', '2560x720'), ('fog4x3', '1024x768')]
+RISE = [('forest', '1280x720'), ('swamp', '1280x720'), ('death', '1280x720')]
 HOME = [('first', '1280x720'), ('first4x3', '1024x768'), ('first32x9', '2560x720'), ('first_esc', '960x540'), ('ru16x9', '1280x720'), ('4x3', '1024x768'), ('esc', '960x540'), ('leave', '1280x720'), ('leave4x3', '1024x768'), ('leave32x9', '2560x720'), ('leave_esc', '960x540')]
 NOISE = re.compile(r'shader cache|resources still|ObjectDB instances')
 LIMIT = 90  # секунд на все окна
@@ -84,8 +87,19 @@ def add_scene(copy, script):
 			'[node name="Check" type="Node"]\nscript = ExtResource("1")\n' % script)
 
 # У каждого окна свои сохранения и настройки
+# На Mac окно Godot само лезет вперёд и мешает тому, кто играет. Прокладка quiet_mac.m делает его невидимым
+def quiet(out):
+	lib = os.path.join(out, 'quiet_%d.dylib' % os.getpid())
+	if not os.path.exists(lib):
+		done = shutil.which('clang') and subprocess.run(['clang', '-dynamiclib', '-fobjc-arc', '-framework', 'Cocoa', '-o', lib, os.path.join(HERE, 'quiet_mac.m')], capture_output=True).returncode == 0
+		if not done:
+			sys.exit('Не собралась прокладка quiet_mac.m: без неё окна вылезут поверх игры. Поставить инструменты: xcode-select --install')
+	return lib
+
 def start(command, name, out):
 	env, home = dict(os.environ), os.path.join(out, 'save_' + name)
+	if sys.platform == 'darwin' and '--headless' not in command:
+		env['DYLD_INSERT_LIBRARIES'] = quiet(out)
 	os.makedirs(home, exist_ok=True)
 	env['APPDATA' if os.name == 'nt' else 'HOME'] = home
 	with open(os.path.join(out, name + '.log'), 'wb') as log, open(os.path.join(out, name + '.err'), 'wb') as err:
@@ -116,7 +130,7 @@ def main():
 	if hasattr(sys.stdout, 'reconfigure'):
 		sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 	args = argparse.ArgumentParser()
-	args.add_argument('what', choices=['lang', 'shots', 'izba', 'admin', 'swamp', 'finale', 'kikimora', 'king', 'yaga', 'home', 'places', 'save', 'morning', 'crow', 'mimic', 'combo'])
+	args.add_argument('what', choices=['lang', 'shots', 'izba', 'admin', 'swamp', 'finale', 'kikimora', 'king', 'yaga', 'home', 'places', 'save', 'morning', 'crow', 'mimic', 'combo', 'nights', 'rise'])
 	args.add_argument('--godot')
 	args.add_argument('--only', help='одно окно или несколько через запятую, например esc,ru16x9')
 	args = args.parse_args()
@@ -125,14 +139,14 @@ def main():
 	copy, out = os.path.join(base, 'project_' + args.what), os.path.join(base, args.what)  # копии разные: можно запускать обе сразу
 	shutil.rmtree(out, ignore_errors=True)
 	os.makedirs(out)
-	script = {'lang': 'langcheck', 'shots': 'shots', 'izba': 'izbacheck', 'admin': 'admincheck', 'swamp': 'swampcheck', 'finale': 'finalecheck', 'kikimora': 'kikimoracheck', 'king': 'kingcheck', 'yaga': 'yagacheck', 'home': 'homecheck', 'places': 'placescheck', 'save': 'savecheck', 'morning': 'morningcheck', 'crow': 'crowcheck', 'mimic': 'mimiccheck', 'combo': 'combocheck'}[args.what]
+	script = {'lang': 'langcheck', 'shots': 'shots', 'izba': 'izbacheck', 'admin': 'admincheck', 'swamp': 'swampcheck', 'finale': 'finalecheck', 'kikimora': 'kikimoracheck', 'king': 'kingcheck', 'yaga': 'yagacheck', 'home': 'homecheck', 'places': 'placescheck', 'save': 'savecheck', 'morning': 'morningcheck', 'crow': 'crowcheck', 'mimic': 'mimiccheck', 'combo': 'combocheck', 'nights': 'nightscheck', 'rise': 'risecheck'}[args.what]
 	copy_project(copy)
 	add_scene(copy, script)
 	if wait({'import': start([godot, '--headless', '--path', copy, '--import'], 'import', out)}, 240):
 		sys.exit('Импорт не закончился за 4 минуты: ' + os.path.join(out, 'import.err'))
-	common = [godot, '--audio-driver', 'Dummy', '--windowed', '--path', copy]
+	common = [godot, '--audio-driver', 'Dummy', '--windowed', '--max-fps', '60', '--path', copy]
 	if args.only:
-		for windows in (SCREENS, IZBA, ADMIN, SWAMP, FINALE, KIKIMORA, KING, YAGA, HOME, PLACES_SCREENS, SAVE, MORNING, CROW, MIMIC, COMBO):
+		for windows in (SCREENS, IZBA, ADMIN, SWAMP, FINALE, KIKIMORA, KING, YAGA, HOME, PLACES_SCREENS, SAVE, MORNING, CROW, MIMIC, COMBO, NIGHTS, RISE):
 			windows[:] = [w for w in windows if w[0] in args.only.split(',')]
 		LANG[:] = [w for w in LANG if w in args.only.split(',')]
 	folder, jobs = 'out=' + out.replace('\\', '/'), {}
@@ -145,8 +159,8 @@ def main():
 	elif args.what == 'admin':
 		for name, size in ADMIN:
 			jobs[name] = start(common + ['--resolution', size, 'res://admincheck.tscn', '--', folder, 'name=' + name], name, out)
-	elif args.what in ('swamp', 'finale', 'kikimora', 'king', 'yaga', 'home', 'places', 'save', 'morning', 'crow', 'mimic', 'combo'):
-		for name, size in {'swamp': SWAMP, 'finale': FINALE, 'kikimora': KIKIMORA, 'king': KING, 'yaga': YAGA, 'home': HOME, 'places': PLACES_SCREENS, 'save': SAVE, 'morning': MORNING, 'crow': CROW, 'mimic': MIMIC, 'combo': COMBO}[args.what]:
+	elif args.what in ('swamp', 'finale', 'kikimora', 'king', 'yaga', 'home', 'places', 'save', 'morning', 'crow', 'mimic', 'combo', 'nights', 'rise'):
+		for name, size in {'swamp': SWAMP, 'finale': FINALE, 'kikimora': KIKIMORA, 'king': KING, 'yaga': YAGA, 'home': HOME, 'places': PLACES_SCREENS, 'save': SAVE, 'morning': MORNING, 'crow': CROW, 'mimic': MIMIC, 'combo': COMBO, 'nights': NIGHTS, 'rise': RISE}[args.what]:
 			jobs[name] = start(common + ['--resolution', size, 'res://%s.tscn' % script, '--', folder, 'name=' + name], name, out)
 	else:
 		for name, size, extra in SCREENS:

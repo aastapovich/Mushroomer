@@ -30,7 +30,7 @@ signal summon_requested(count: int, from: Vector2)
 @export var gold_reward: int = 60
 @export var diamond_reward: int = 10
 
-enum State { WALK, ATTACK, REST, DEATH, SNEEZE, STOMP, LEAP }
+enum State { WALK, ATTACK, REST, DEATH, SNEEZE, STOMP, LEAP, RISE }
 
 const BODY_SCALE := 2.2                    # во сколько раз крупнее скелета
 const FLOOR_Y := 565.0                     # высота центра тела, когда стоит на полу
@@ -44,6 +44,7 @@ const SNEEZE_LENGTH := 1.4
 const MAX_SPIDERS := 12
 const STOMP_TIME := 1.0                    # сколько заносит ногу: время отбежать, закрыться или проскользнуть
 const STOMP_LENGTH := 1.55
+const EMERGE_TIME := 2.2                     # выбирается из-под земли; пока лезет, никого не бьёт и сам неуязвим
 const CROUCH_TIME := 0.5                   # приседает перед прыжком
 const LEAP_SPEED := 520.0
 const LAND_REST := 0.6                     # приходит в себя после приземления
@@ -78,7 +79,8 @@ func _init() -> void:
 	Tuning.apply(self, "king")
 
 func _ready() -> void:
-	if health <= 0:
+	var newborn := health <= 0
+	if newborn:
 		health = king_health  # при загрузке сохранения здоровье задано заранее
 	_summon_left = randf_range(summon_min, summon_max)
 	_sneeze_left = randf_range(sneeze_min, sneeze_max)
@@ -90,7 +92,7 @@ func _ready() -> void:
 	Sounds.ui("Король_рёв")  # слышно, где бы ни был герой
 	_flip(-1 if position.x > 0 else 1)
 	_check_rage()
-	_enter(State.WALK)
+	_enter(State.RISE if newborn else State.WALK)
 
 # Сцена унаследована от обычного скелета — здесь он вырастает до босса
 func _build_body() -> void:
@@ -126,7 +128,7 @@ func _physics_process(delta: float) -> void:
 		State.SNEEZE: _sneeze()
 		State.STOMP:  _stomp(delta)
 		State.LEAP:   _leap()
-	if alive:
+	if alive and state != State.RISE:
 		_summon_left -= delta
 		_stomp_left -= delta
 		_sneeze_left -= delta
@@ -169,6 +171,22 @@ func _enter(new_state: State) -> void:
 			animation_player.play("Idle")
 		State.DEATH:
 			animation_player.play("Death")
+		State.RISE:
+			_climb_out()
+
+# Земля трескается, и он тяжело поднимается из неё
+func _climb_out() -> void:
+	animation_player.play("Idle")
+	hurt_shape.set_deferred("disabled", true)
+	lights.visible = false
+	create_tween().tween_callback(lights.show).set_delay(EMERGE_TIME * 0.5)
+	Juice.ground(GroundFx.CRACK, _ground(), 260.0, Juice.GRAVE, EMERGE_TIME + 0.8)
+	Juice.shake_at(_ground(), 0.6)
+	await Climb.out(rig, SkeletonRig.GROUND, 80.0, EMERGE_TIME).done
+	Juice.shake_at(_ground(), 0.5)
+	hurt_shape.set_deferred("disabled", false)
+	if alive:
+		_enter(State.WALK)
 
 # Герой рядом — бьём его, иначе идём к лавке
 func _pick_target_x() -> float:

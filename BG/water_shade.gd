@@ -41,9 +41,7 @@ static func under(target: Node2D, picture: Texture2D, wide: float, water_from: f
 func _ready() -> void:
 	z_index = -5                   # над водой, позади тропы и героя
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	material = ShaderMaterial.new()
-	material.shader = Shader.new()
-	material.shader.code = LOOK
+	material = SkyBolt.look(LOOK)
 	modulate = Color(TINT, 0.0)
 
 func _process(delta: float) -> void:

@@ -7,6 +7,7 @@ const SWINGS := {
 	"Atack": [0.26, "Палка_взмах_1"],
 	"Atack1": [0.06, "Палка_взмах_2"],
 	"Atack2": [0.16, "Палка_взмах_3"],
+	"Round": [0.0, "Палка_круговой"],
 	"Atack3": [0.1, "Корзина_замах"],
 	"Slide": [0.0, "Скольжение"],
 }
@@ -26,7 +27,7 @@ func _physics_process(delta: float) -> void:
 		_sounded = false  # начался новый удар
 		if now == "Atack" and _since_swing >= CALM:
 			Sounds.play("Палка_достаёт", (get_parent() as Node2D).global_position)
-	_since_swing = 0.0 if now.begins_with("Atack") else _since_swing + delta
+	_since_swing = 0.0 if now.begins_with("Atack") or now == "Round" else _since_swing + delta
 	_name = now
 	_position = at
 	if not _sounded and SWINGS.has(now) and at >= SWINGS[now][0]:

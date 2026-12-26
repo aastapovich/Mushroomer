@@ -5,6 +5,7 @@ extends Cutscene
 ## Порядок придумал автор. Esc — пропустить: рука останется прежней.
 
 const SKELETON := preload("res://Mobs/skeleton.tscn")
+const RISE := 0.5              # за сколько скелет вылезает из земли
 # Большое слово, под ним клавиши
 const KEYS := {
 	"walk": ["Иди", "A  D  или  ←  →"],
@@ -31,6 +32,8 @@ const CLOSE := 52.0                       # …и ближе не подступ
 const THROW := 260.0                      # а в этого бросаем шар
 const PACE := 60.0                        # точек в секунду, как в игре
 const LANDED := 0.08                      # столько ждём, попала ли палка
+const LOST := 0.8                         # столько игрок стоит не там — и у ног появляется стрелка к скелету
+const NUDGE := 0.9                        # раз в столько секунд она толкается: тык-тык
 const STUCK := 3.0                        # удар куда-то пропал — заново
 
 var game: Node2D
@@ -62,6 +65,9 @@ var _sign := Label.new()       # одна надпись посередине: �
 var _sub := Label.new()        # клавиша под ней
 var _pips := Control.new()     # сколько раз уже вышло
 var _tween: Tween
+var _arrow := Control.new()    # куда идти, если скелета потерял
+var _lost: float = 0.0
+var _arrow_time: float = 0.0
 
 func _ready() -> void:
 	super._ready()
@@ -110,6 +116,9 @@ func _build_sign() -> void:
 	_sub.offset_top = 0.0
 	_sub.offset_bottom = 46.0
 	_pips.draw.connect(_draw_pips)
+	_arrow.modulate.a = 0.0
+	_arrow.draw.connect(_draw_arrow)
+	add_child(_arrow)
 	_sign.add_child(_pips)
 	var skip := Wood.text(self, "Esc — пропустить урок", 18, Color(Wood.CREAM, 0.7))
 	skip.add_theme_font_override("font", Wood.TEXT_FONT)
@@ -177,6 +186,7 @@ func _physics_process(delta: float) -> void:
 	_hero.add_health = 0.0         # лишние жизни за урок не капают
 	_watch_keys(delta)
 	_walk_bones(delta)
+	_point_way(delta)
 
 # ─── Клавиши ─────────────────────────────────────────────────────────────────
 
@@ -293,7 +303,7 @@ func _throw_ball() -> void:
 	_show_bones(THROW)
 	var bones := _bones
 	while bones.health == bones.max_health:   # промахнулся — бросай ещё
-		_hud.diamond_count = _diamonds + Balance.BALL_DIAMONDS
+		_hud.diamond_count = _diamonds + Balance.THROW_DIAMONDS
 		await get_tree().process_frame
 	_bones = null
 	_write(BALL[0], DONE, BALL[1])
@@ -314,8 +324,8 @@ func _show_bones(away: float) -> void:
 	_bones.disable_hit_box.disabled = true   # сам не дерётся
 	_bones.anim_flip.flip_h = _side > 0.0
 	_bones.animation_player.play("Walk" if kind == "walk" and away != THROW else "Idle")
-	_bones.modulate.a = 0.3
-	_bones.create_tween().tween_property(_bones, "modulate:a", 1.0, 0.12)
+	_bones._glow_after(RISE)
+	Climb.out(_bones.rig, SkeletonRig.GROUND, _bones.TALL, RISE)
 	Juice.spray(Vector2(_bones.global_position.x, Gib.GROUND - 3.0), Spray.SOULS, 8, Vector2.UP)
 
 func _walk_bones(delta: float) -> void:
@@ -345,6 +355,38 @@ func _remove(bones: Node2D) -> void:
 	bones.queue_free()
 
 # ─── Надпись ─────────────────────────────────────────────────────────────────
+
+# Скелет далеко или за спиной — у ног героя стрелка в его сторону
+func _point_way(delta: float) -> void:
+	var astray := false
+	if _bones and _fate == "":
+		var away := _bones.global_position.x - _hero.global_position.x
+		var far := 350.0 if _sign.text == BALL[0] else (REACH + 16.0 if kind == "stand" else FAR.y + 20.0)
+		var back: bool = (away < 0.0) != _hero.anim.flip_h and absf(away) > 20.0
+		astray = absf(away) > far or back and _hero.state == _hero.MOVE
+		if astray:
+			_arrow.scale.x = signf(away)
+	_lost = _lost + delta if astray else 0.0
+	_arrow.modulate.a = move_toward(_arrow.modulate.a, 1.0 if _lost > LOST else 0.0, delta * 6.0)
+	if _arrow.modulate.a == 0.0:
+		_arrow_time = 0.0
+		return
+	_arrow_time += delta
+	var beat := fmod(_arrow_time, NUDGE)       # два коротких толчка и передышка
+	var push := absf(sin(beat / 0.36 * PI)) if beat < 0.72 * NUDGE else 0.0
+	var at := get_viewport().get_canvas_transform() * Vector2(_hero.global_position.x, Gib.GROUND)
+	_arrow.position = at + Vector2(_arrow.scale.x * (74.0 + 20.0 * push), 4.0)
+	_arrow.queue_redraw()
+
+func _draw_arrow() -> void:
+	var shape := PackedVector2Array([Vector2(0, -9), Vector2(30, -9), Vector2(30, -25), Vector2(66, 0), Vector2(30, 25), Vector2(30, 9), Vector2(0, 9)])
+	var edge := shape.duplicate()
+	edge.append(shape[0])
+	edge.append(shape[1])
+	_arrow.draw_polyline(edge, Wood.DARK, 11.0, true)
+	for corner in shape:
+		_arrow.draw_circle(corner, 5.5, Wood.DARK)
+	_arrow.draw_colored_polygon(shape, COLORS[1])
 
 # Каждый раз появляется заново, с толчком: новое задание не пропустишь
 func _write(words: String, color: Color, key := "", pips := false) -> void:

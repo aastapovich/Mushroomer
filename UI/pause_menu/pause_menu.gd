@@ -7,6 +7,8 @@ signal resume_pressed
 signal menu_pressed
 signal quit_pressed
 
+var save: Callable        # сохранить игру; ставит game.gd. Пустой — здесь сохраняться нельзя
+
 var _level_label: Label
 
 ## Включает always-режим; фокус на первую кнопку ставится при каждом открытии.
@@ -46,7 +48,7 @@ func _notification(what: int) -> void:
 ## Esc на паузе возвращает в игру: game.gd сам стоит на паузе и клавишу не слышит.
 ## Первый Esc сюда не попадает: меню ещё скрыто. Открытые настройки забирают Esc себе.
 func _input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("ui_cancel"):
+	if visible and $Background/Container.visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		resume_pressed.emit()
 
@@ -61,13 +63,12 @@ func _on_controls_button_pressed() -> void:
 func _on_resume_button_pressed():
 	resume_pressed.emit()
 
-## Испускает сигнал выхода в главное меню.
+## Прежде чем уйти в меню или из игры, переспрашиваем: недосохранённое пропадёт
 func _on_menu_button_pressed():
-	menu_pressed.emit()
+	LeaveScreen.open(self, $Background/Container, $Background/Container/MenuButton, "Выйти в меню?", menu_pressed.emit, save)
 
-## Испускает сигнал выхода из игры.
 func _on_quit_button_pressed():
-	quit_pressed.emit()
+	LeaveScreen.open(self, $Background/Container, $Background/Container/QuitButton, "Выйти из игры?", quit_pressed.emit, save)
 
 func _on_open_button_pressed() -> void:
 	# Реализовать позже

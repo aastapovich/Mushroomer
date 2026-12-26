@@ -259,6 +259,18 @@ func _live() -> void:
 	press.call("+10 звёзд")
 	var hud = g.get_node("UI/HUD")
 	_is("деньги", [hud.gold_count, hud.bones_bank_count, hud.skill_count], [500, 500, 10])
+	var thrower = g.player
+	var had := [hud.diamond_count, thrower.extra_balls, thrower.state]
+	hud.diamond_count = 1
+	thrower.extra_balls = 3
+	thrower.state = thrower.ATTACK3
+	_is("на один алмаз — вся корзина", thrower.balls_to_throw(), 4)
+	thrower.bullet_damage()
+	_is("бросок стоит один алмаз", [hud.diamond_count, thrower.balls_to_throw()], [0, 0])
+	_is("алмаз дорожает с корзиной", range(6).map(func(n): return Balance.cost("diamond", n)["gold"]), [10, 15, 20, 25, 30, 35])
+	hud.diamond_count = had[0]
+	thrower.extra_balls = had[1]
+	thrower.state = had[2]
 	_is("теперь не сохраняется", g.get_node("Manager")._save_game("user://trial2.cfg") or FileAccess.file_exists("user://trial2.cfg"), false)
 	await _wait(0.1)
 	await _shot("game_tests")

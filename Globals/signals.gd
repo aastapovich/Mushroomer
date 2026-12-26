@@ -13,6 +13,7 @@ signal red_changed(value: int)
 signal laser_changed(unlocked: bool, charged: bool, spare: int)
 signal boss_health_changed(value: int, max_value: int)
 signal horde_changed(left: int, total: int)
+signal bought(id: String, price: Dictionary)   # купили в лавке (для дневника)
 
 var player = null
 var shop = null

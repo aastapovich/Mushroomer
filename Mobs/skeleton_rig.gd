@@ -90,6 +90,7 @@ func sword_tip() -> Vector2:
 
 ## Скелет рассыпается: все кости разлетаются, сама кукла прячется до возрождения
 func shatter(dir: float, force: float = 1.0) -> void:
+	Climb.stop(self)
 	Juice.unflash(self)  # иначе кости улетят белыми
 	var parts := _parts.values()
 	if _cape:

@@ -173,6 +173,7 @@ func _toggle_pause() -> void:
 	if _defeated:
 		return
 	get_tree().paused = !get_tree().paused
+	pause_menu.save = $Manager._save_game if saving and not Tuning.testing else Callable()
 	pause_menu.visible = get_tree().paused
 
 func _ready() -> void:
@@ -216,6 +217,7 @@ func _ready() -> void:
 	var guide := Guide.new()
 	guide.game = self
 	$UI.add_child(guide)
+	Diary.open(self)   # только пока играют из редактора
 	if Global.only_lesson:   # «Обучение» в главном меню
 		play_lesson.call_deferred()
 	elif show_story and start_day == 1 and not Global.intro_seen and not $Manager.loading:
@@ -322,7 +324,11 @@ func _update_sound() -> void:
 		Sounds.music(siege_music)
 	else:
 		Sounds.music(calm_music)
-	Sounds.ambient("Ночной_лес" if _lights_alpha > 0.5 else "")
+	Sounds.ambient(night_voice())
+
+## Что слышно под музыкой: ночью сверчки
+func night_voice() -> String:
+	return "Ночной_лес" if _lights_alpha > 0.5 else ""
 
 func _update_edge_fade() -> void:
 	if not player:
@@ -657,6 +663,7 @@ func _spawn_siege_skeleton() -> void:
 func _spawn_from_edge(walk_speed: int) -> Node2D:
 	var sk = skeleton_scene.instantiate()
 	sk.speed = walk_speed
+	sk.from_ground = true
 	sk.position = Vector2(siege_spawn_x if skeleton_l_r else -siege_spawn_x, floor_y)
 	skeleton_l_r = not skeleton_l_r
 	$Mobs.add_child(sk)

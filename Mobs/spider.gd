@@ -9,6 +9,7 @@ signal died
 const BITE_DISTANCE := Vector2(16, 40)
 const LIFETIME := 10.0
 const FALL_LIMIT_Y := 900.0
+const GROW_TIME := 0.3        # вылетает крошечным и вырастает на лету
 const SHOP_BITE := 3          # сколько здоровья лавки отгрызает за раз
 const SHOP_BITES := 10        # после стольких укусов выдыхается
 
@@ -17,6 +18,7 @@ var alive: bool = true
 var raider: bool = false
 var _speed: float = randf_range(110.0, 160.0)
 var _age: float = 0.0
+var _grown: float = 0.0
 var _run: float = randf() * TAU
 var _side: float = 1.0
 var _wall: float = randf_range(122.0, 162.0)  # где у лавки встанет: не все в одной точке
@@ -45,6 +47,7 @@ func _ready() -> void:
 		eye.position = Vector2(x, -2.5)
 		eye.color = Color(1.0, 0.3, 0.15)
 		eye.material = glow
+		eye.scale = Vector2.ZERO
 		add_child(eye)
 
 # Меч и шар ищут цель тремя уровнями выше HurtBox — повторяем это устройство
@@ -80,6 +83,10 @@ func _physics_process(delta: float) -> void:
 
 func _process(_delta: float) -> void:
 	queue_redraw()  # не в физике: там при тормозах он рисовался бы по нескольку раз за кадр
+	_grown = minf(_age / GROW_TIME, 1.0)
+	for child in get_children():
+		if child is Polygon2D and child.scale.x < 1.0:
+			child.scale = Vector2.ONE * _grown
 
 func _chase() -> void:
 	var hero = Signals.player
@@ -150,6 +157,7 @@ func die() -> void:
 func _draw() -> void:
 	var ink := Color(0.04, 0.05, 0.06)
 	var side := _side
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * maxf(_grown, 0.05))
 	# Все ножки одним вызовом и без сглаживания: со сглаживанием 20 паучков съедали 150 мс на кадр
 	var legs := PackedVector2Array()
 	for i in 4:

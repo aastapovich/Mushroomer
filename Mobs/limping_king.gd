@@ -85,8 +85,7 @@ func _start(new_move: Move) -> void:
 	match move:
 		Move.COME:
 			look.take(LimpingKingRig.Pose.KNEEL, 0.01)
-			modulate.a = 0.0
-			create_tween().tween_property(self, "modulate:a", 1.0, 0.5)
+			Climb.out(look, 0.0, 190.0, COME_TIME * 0.8)
 			Juice.spray(_ground(), Spray.DUST, 40, Vector2.UP)
 			Juice.spray(_ground(), Spray.WOOD, 24, Vector2.UP)
 			Juice.shake_at(_ground(), 0.6)

@@ -38,6 +38,8 @@ func _go() -> void:
 		await _fight()
 	elif tag == "lesson":
 		await _lesson()
+	elif tag == "round":
+		await _round()
 	else:
 		await _look()
 	print("DONE %s bad=%d" % [tag, bad])
@@ -113,13 +115,13 @@ func _lesson() -> void:
 	await _wait(0.3)
 	await _shot("0_walk")
 	_expect(not g.get_node("UI").visible and hero.combo_free, "игра спрятана")
-	await _hold(["left"], 0.8)
+	await _hold_till(["left"], func(): return lesson._key != "walk")
 	await _until(func(): return lesson._key == "run")
-	await _hold(["right", "run"], 0.9)
+	await _hold_till(["right", "run"], func(): return lesson._key != "run")
 	await _until(func(): return lesson._key == "block")
 	await _wait(0.3)
 	await _shot("1_block")
-	await _hold(["block"], 0.7)
+	await _hold_till(["block"], func(): return lesson._key != "block")
 	await _until(func(): return lesson._key == "slide")
 	Input.action_press("right")
 	await _wait(0.3)
@@ -151,6 +153,17 @@ func _lesson() -> void:
 		while walk and is_instance_valid(bones) and absf(bones.global_position.x - hero.global_position.x) > 80.0:
 			await get_tree().process_frame
 		if made == 1 and walk: await _shot("3_walk_%d" % need)
+		if made == 1 and not walk and need == 2:   # ушёл от скелета — стрелка зовёт назад
+			await _hold(["left"], 1.2)
+			await _wait(1.4)
+			_expect(lesson._arrow.modulate.a == 1.0 and lesson._arrow.scale.x == 1.0, "стрелка показывает на скелета")
+			await _shot("7_arrow")
+			while absf(bones.global_position.x - hero.global_position.x) > 70.0:
+				Input.action_press("right")
+				await get_tree().process_frame
+			Input.action_release("right")
+			await _wait(0.4)
+			_expect(lesson._arrow.modulate.a == 0.0, "дошёл — стрелки нет")
 		if few and need == 3:
 			few = false
 			await _burst(2, 0.2, 0.0)
@@ -223,6 +236,172 @@ func _fight() -> void:
 		_expect(not 2 in strikes, "колотит раз в %.2f с: первых %d, вторых %d" % [every, strikes.count(1), strikes.count(2)])
 		await _wait(0.8)
 
+	await _on_the_run()
+
+# Шаг держат, не отпуская: герой останавливается только на сам удар, серия на ходу не рвётся
+func _on_the_run() -> void:
+	Hand.forget()
+	while hero.state != hero.MOVE or not hero.atack_cooldown or hero.waits:
+		await get_tree().process_frame
+	Input.action_press("right")
+	for count in [1, 3]:
+		await _wait(0.6)
+		strikes.clear()
+		var stood := [0.0]
+		var watch := func(): stood[0] += get_physics_process_delta_time() if hero.velocity.x == 0.0 else 0.0
+		get_tree().physics_frame.connect(watch)
+		await _burst(count, 0.25, 0.25)
+		await _wait(0.8)
+		get_tree().physics_frame.disconnect(watch)
+		_expect(strikes == range(1, count + 1), "на ходу ударов: %s" % [strikes])
+		_expect(stood[0] < (0.3 if count == 1 else 0.85), "стоял %.2f с" % stood[0])
+		_expect(hero.disable_hit_box.disabled, "палка больше не бьёт")
+	Input.action_release("right")
+
+# Круговой удар: третье нажатие держат. Отпустил — обычный третий
+func _round() -> void:
+	Hand.forget()
+	get_tree().process_frame.connect(_notice_stall)
+	hero.forgot.connect(func(strike): print("  серия забыта на ", strike, " в ", Time.get_ticks_msec()))
+	hero.struck.connect(func(from): print("  героя ударили из ", from, ", он в ", hero.global_position.x))
+	for turn in 6:
+		var hold: float = [0.08, 0.35, 0.35, 0.12, 0.35, 0.35][turn]   # на третьем круге без снимков: они тормозят игру
+		var free_at := 0
+		hero.global_position.x = 2150.0
+		hero.anim.flip_h = false
+		hero.flip_atack_collision.rotation_degrees = 0
+		hero.get_node("Camera2D").reset_smoothing()
+		var foes := []
+		for x in [72.0, -100.0, 260.0]:
+			var bones: Node2D = Lesson.SKELETON.instantiate()
+			bones.position = Vector2(2150.0 + x, 618.0)
+			g.get_node("Mobs").add_child(bones)
+			bones.max_health = 1000
+			bones.health = 1000
+			bones.set_physics_process(false)
+			foes.append(bones)
+		await _wait(1.2)
+		strikes.clear()
+		gaps.clear()
+		var saw := [false]
+		await _burst(2, 0.25, 0.0)
+		while (hero.waits != 3 or hero.since_press() < 0.25) and hero.since_press() < 1.5:
+			await get_tree().process_frame
+		if hero.waits != 3: print("  серия пропала: ждёт %d, состояние %d, прошло %.2f, %s, в %d" % [hero.waits, hero.state, hero.since_press(), hero.animation.current_animation, Time.get_ticks_msec()])
+		Input.action_press("atack")
+		hero.note_press()
+		var from := Time.get_ticks_msec()
+		var shots := 0
+		while Time.get_ticks_msec() - from < 1200 or hero.state != hero.MOVE and Time.get_ticks_msec() - from < 4000:   # игра могла притормозить
+			await get_tree().process_frame
+			if Time.get_ticks_msec() - from > hold * 1000.0: Input.action_release("atack")
+			if hero.state == hero.ROUND:
+				if not saw[0]: print("  круговой через ", Time.get_ticks_msec() - from, " мс")
+				saw[0] = true
+				free_at = 0
+				if turn == 1 and shots < 6 and hero.animation.current_animation_position > shots * 0.055:
+					await _shot("%d" % shots)
+					shots += 1
+			elif saw[0] and free_at == 0:
+				free_at = Time.get_ticks_msec() - from
+		var lost := foes.map(func(b): return 1000 - b.health)
+		print("  держал %.2f: удары %s, урон %s, паузы %s" % [hold, strikes, lost, gaps])
+		if hold < 0.2:
+			_expect(not saw[0] and strikes == [1, 2, 3] and lost == [50, 0, 0], "отпустил: обычный третий")
+		else:
+			_expect(saw[0] and strikes == [1, 2] and lost == [30 + hero.round_damage, hero.round_damage, 0], "держит: круговой, досталось и тому, кто сзади")
+		_expect(turn == 1 or hero.disable_hit_box.disabled and hero.state == hero.MOVE and free_at < 800, "герой свободен через %d мс" % free_at)
+		for b in foes: b.queue_free()
+		await _wait(0.4)
+	await _round_alone()
+	await _round_chased()
+	_expect(get_tree().current_scene.find_children("*", "RoundStrike", true, false).is_empty(), "круг растаял")
+
+var _frame_at: int = 0
+
+# Кадр длиннее 90 мс: игрок заметит рывок, а серия может сорваться
+func _notice_stall() -> void:
+	var now := Time.get_ticks_msec()
+	if _frame_at and now - _frame_at > 90:
+		print("  рывок %d мс в %d: скелетов %d, лезут %d" % [now - _frame_at, now, get_tree().get_nodes_in_group("skeletons").size(),
+			get_tree().get_nodes_in_group("skeletons").filter(func(k): return k.rig.has_meta(Climb.RISING)).size()])
+	_frame_at = now
+
+# Перед героем никого: враг только за спиной, вокруг пусто, или герой при этом идёт
+func _round_alone() -> void:
+	for way in ["сзади", "пусто", "на ходу", "спиной и на ходу"]:
+		hero.global_position.x = 2150.0
+		hero.anim.flip_h = false
+		hero.flip_atack_collision.rotation_degrees = 0
+		var bones: Node2D = null
+		if way.contains("з") or way.contains("спиной"):
+			bones = Lesson.SKELETON.instantiate()
+			bones.position = Vector2(2050.0, 618.0)
+			g.get_node("Mobs").add_child(bones)
+			bones.max_health = 1000
+			bones.health = 1000
+			bones.set_physics_process(false)
+		await _wait(1.0)
+		strikes.clear()
+		gaps.clear()
+		if way.contains("ходу"): Input.action_press("right")
+		await _burst(2, 0.25, 0.0)
+		while (hero.waits != 3 or hero.since_press() < 0.25) and hero.since_press() < 1.5:
+			await get_tree().process_frame
+		Input.action_press("atack")
+		hero.note_press()
+		var saw := false
+		var from := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - from < 900:
+			await get_tree().process_frame
+			if Time.get_ticks_msec() - from > 350: Input.action_release("atack")
+			saw = saw or hero.state == hero.ROUND
+		Input.action_release("right")
+		_expect(saw, "круговой, когда %s: удары %s, паузы %s" % [way, strikes, gaps])
+		if bones:
+			print("    урон тому, кто сзади: ", 1000 - bones.health, ", до него ", bones.global_position.x - hero.global_position.x)
+			bones.queue_free()
+		await _wait(0.3)
+
+# Живой скелет подходит сзади: успеет ли герой до него дотянуться
+func _round_chased() -> void:
+	var got := []
+	for away in [45.0, 60.0, 75.0, 90.0, 110.0, 130.0, 160.0, 190.0]:
+		hero.global_position.x = -2150.0
+		hero.anim.flip_h = false
+		hero.flip_atack_collision.rotation_degrees = 0
+		hero.health = hero.max_health
+		await _wait(0.8)
+		var bones: Node2D = Lesson.SKELETON.instantiate()
+		bones.position = Vector2(-2150.0 - away, 618.0)
+		g.get_node("Mobs").add_child(bones)
+		hero.lives = 5
+		var strong: int = bones.health   # обычный скелет: врежется и рассыплется
+		var health: int = hero.health
+		strikes.clear()
+		gaps.clear()
+		await _burst(2, 0.25, 0.0)
+		while (hero.waits != 3 or hero.since_press() < 0.25) and hero.since_press() < 1.2:
+			await get_tree().process_frame
+		Input.action_press("atack")
+		hero.note_press()
+		var saw := false
+		var hurt := false
+		var log := []
+		var from := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - from < 900:
+			await get_tree().process_frame
+			if Time.get_ticks_msec() - from > 350: Input.action_release("atack")
+			var now := "%d %s %.2f h%s w%d sp%.1f" % [hero.state, hero.animation.current_animation, hero.animation.current_animation_position if hero.animation.is_playing() else -1.0, hero._held_third, hero.waits, hero.animation.speed_scale]
+			if log.is_empty() or log[-1].get_slice(" ", 0) != str(hero.state) or log.size() < 14: log.append(now)
+			saw = saw or hero.state == hero.ROUND
+			hurt = hurt or hero.state == hero.DAMAGE
+		_expect(saw and not hurt, "скелет в %d сзади серию не сбил" % away)
+		got.append([away, "круговой" if saw else "сорвался", "ранен" if hurt else "цел", strong - bones.health if is_instance_valid(bones) else strong, strikes.duplicate(), gaps.duplicate(true), "герой потерял %d" % (health - hero.health), log[-1]])
+		if is_instance_valid(bones): bones.queue_free()
+		await _wait(0.3)
+	for line in got: print("скелет идёт сзади: ", line)
+
 # Нажимает три раза с такими паузами и ждёт, чем кончится
 func _series(second: float, third: float) -> void:
 	while hero.state != hero.MOVE or not hero.atack_cooldown or hero.waits:   # после серии герой отдыхает и удар не принимает
@@ -248,6 +427,12 @@ func _until(ready: Callable) -> void:
 		if Time.get_ticks_msec() - from > 6000:
 			_expect(false, "не дождался")
 			return
+
+# Держит, пока игра не заметит: на загрузке кадры идут рывками
+func _hold_till(actions: Array, ready: Callable) -> void:
+	for action in actions: Input.action_press(action)
+	await _until(ready)
+	for action in actions: Input.action_release(action)
 
 func _hold(actions: Array, time: float) -> void:
 	for action in actions: Input.action_press(action)

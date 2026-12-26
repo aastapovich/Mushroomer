@@ -13,6 +13,7 @@ extends "res://game.gd"
 @export var watchers: Array[float] = [900.0, 1700.0, 2600.0, 3500.0, 4500.0]  ## Где в воде сидят кикиморы
 
 @export var yaga_now: bool = false         ## Для пробы: Баба-яга прилетает на бой сразу, в любой день
+@export_enum("Нет", "Цветёт папоротник", "Гроза", "Туман") var night_now: int = 0  ## Для пробы: сразу такая ночь
 
 const NEAR_SHOP := 900.0       # отсюда лавку уже видно: дальше цели обычные
 const KIKIMORA_EVERY := Vector2(9.0, 16.0)  # раз в сколько секунд выныривает кикимора, пока герой на болоте
@@ -53,6 +54,7 @@ var _yaga_called: bool = false # свистнул, она уже летит
 var _hut_told: bool = false    # подсказку про ответный свист уже показали
 var hut: HutWalk
 var treat: MorningTreat        # утренние грибы и угощение избушки
+var odd := OddNights.new()     # папоротник, гроза и туман раз в несколько ночей
 var _ending: float = 14.0      # Яга удрала: столько на то, чтобы собрать добычу, потом спросим, домой ли
 var _home_day: int = 0         # остался: в этот день на рассвете идёт домой
 var _snags: Array[Snag] = []
@@ -65,6 +67,7 @@ func _enter_tree() -> void:
 	if Places.now == 1:   # пришли из меню: пробы из сцены не в счёт
 		start_day = 1
 		yaga_now = false
+		night_now = 0
 	$House/MonsterHouse2.terem = true
 	$House/MonsterHouse2.spider_fury = 2
 	super._enter_tree()
@@ -153,6 +156,8 @@ func _ready() -> void:
 	treat = MorningTreat.new()
 	treat.game = self
 	add_child(treat)
+	odd.game = self
+	add_child(odd)
 	Global.ensure_key("whistle", KEY_R)
 	has_whistle = yaga_now   # для пробы боя свисток уже в кармане
 	super._ready()
@@ -187,14 +192,24 @@ func _ready() -> void:
 	if not Global.intro_seen and not $Manager.loading:   # после поражения сценку не повторяем
 		Global.intro_seen = true
 		_play_scene.call_deferred()
+	elif night_now > 0:
+		_try_night.call_deferred()
 
 func _play_scene() -> void:
 	var scene := SwampIntro.new()
 	scene.game = self
 	scene.finished.connect(func():
 		end_cutscene()
-		day_text_play())
+		day_text_play()
+		if night_now > 0:
+			_try_night())
 	begin_cutscene(scene)
+
+# Проба ночи: Лукьян сразу у лавки
+func _try_night() -> void:
+	player.position.x = -200.0
+	player.get_node("Camera2D").reset_smoothing()
+	odd.try_now(night_now)
 
 func own_goal() -> String:
 	if chasing:
@@ -208,6 +223,8 @@ func own_goal() -> String:
 	for crow in get_tree().get_nodes_in_group("crows"):
 		if crow.has_hat:
 			return "Ворона кружит с твоей шляпой! Сбей её, когда подлетит" if crow is ShopCrow else "Ворона сидит в твоей шляпе! Стукни по коряге"
+	if odd.goal() != "":
+		return odd.goal()
 	if new_hat_waits():
 		return "Лавочник припас новую шляпу"
 	if yaga_state == YagaState.BEATEN and not is_night() and _siege_remaining == 0 and not _siege_coming:
@@ -456,6 +473,7 @@ func _on_yaga_beaten() -> void:
 # Общее (герой, лавка, терем, Король, день) пишет manager.gd, здесь — то, чего нет на первом уровне
 func save_own(cfg: ConfigFile) -> void:
 	treat.save(cfg)
+	odd.save(cfg)
 	var whistle_x: Variant = null
 	if boss_state == Boss.DEFEATED and not has_whistle and is_instance_valid(_whistle_loot):
 		whistle_x = _whistle_loot.position.x
@@ -480,6 +498,7 @@ func save_own(cfg: ConfigFile) -> void:
 
 func load_own(cfg: ConfigFile) -> void:
 	treat.restore(cfg)
+	odd.restore(cfg)
 	_arrived = cfg.get_value("swamp", "arrived", false)
 	has_whistle = cfg.get_value("swamp", "whistle", false)
 	_king_fell_day = cfg.get_value("swamp", "king_fell", 0) if boss_state == Boss.DEFEATED else 0
@@ -625,4 +644,22 @@ func _update_sound() -> void:
 		super._update_sound()
 		return
 	Sounds.music("Музыка_Яга")
-	Sounds.ambient("Ночной_лес" if _lights_alpha > 0.5 else "")
+	Sounds.ambient(night_voice())
+
+## В грозу вместо сверчков дождь
+func night_voice() -> String:
+	return "Дождь" if odd.night is StormNight and odd.night.power > 0.25 else super.night_voice()
+
+# ─── Особенные ночи ──────────────────────────────────────────────────────────
+
+# В туман скелетов меньше
+func start_siege() -> void:
+	var share := wave_share
+	wave_share *= odd.wave()
+	super.start_siege()
+	wave_share = share
+
+# И о второй волне никто не предупредит
+func _announce_second_wave() -> void:
+	if odd.kind != OddNights.Kind.FOG:
+		super._announce_second_wave()
